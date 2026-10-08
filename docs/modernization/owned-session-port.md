@@ -89,3 +89,11 @@ cases pass; the affected lifecycle integration, owned-all handoff, checkout-orig
 and native Headless cookie component suites also pass under PHP8.2.34. Parent
 native failure/shutdown recheck remains separate evidence, not inferred from
 these controlled cases.
+
+A native connection-close probe also found that Router prepares headers outside
+its execution catch: Smart Cache could touch a closed mysqli handle before the
+terminal response check. The existing minimum-priority header cohort guard now
+asserts response health before any admitted header callback. Its regression
+failed before this change and passes afterward; all55 lifecycle cases plus
+lifecycle integration and native-cookie controls pass under PHP8.2.34. This keeps
+the typed failure boundary ahead of WordPress database-dependent formatting.

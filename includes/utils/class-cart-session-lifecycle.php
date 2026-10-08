@@ -414,6 +414,11 @@ final class Cart_Session_Lifecycle {
 	/** Reject a changed specific-hook cohort before its non-owner callbacks run. */
 	public function guard_cohort_entry( $value ) {
 		$this->cohort( false );
+		// Router prepares headers outside its execution catch. Stop before cache
+		// or auth header callbacks can touch a failed native database connection.
+		if ( 'graphql_response_headers_to_send' === current_filter() ) {
+			$this->handler->assert_response_available();
+		}
 		return $value;
 	}
 

@@ -273,6 +273,10 @@ namespace {
 		exit( 3 );
 	}
 	if ( 'header-cohort-changed' === $case ) { add_filter( 'graphql_response_headers_to_send', 'lifecycle_unknown', 5, 1 ); apply_filters( 'graphql_response_headers_to_send', [] ); exit( 3 ); }
+	if ( 'unavailable-before-headers' === $case ) {
+		$handler->broken = true;
+		apply_filters( 'graphql_response_headers_to_send', [] );
+	}
 	if ( 'auth-cohort-changed' === $case ) { add_filter( 'graphql_authentication_error_status_code', 'lifecycle_unknown', 5, 1 ); apply_filters( 'graphql_authentication_error_status_code', 403, new \WP_Error( 'synthetic', 'Synthetic' ) ); exit( 3 ); }
 	$response = new Lifecycle_Response();
 	if ( in_array( $case, [ 'resolver-error-array', 'resolver-error-object' ], true ) ) {
