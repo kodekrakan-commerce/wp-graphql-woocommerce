@@ -69,7 +69,7 @@ final class Cart_Session_Login_Claim {
 				|| ($product->get_manage_stock('edit') && ($product->get_manage_stock('edit')==='parent' || ($product->get_backorders('edit')==='no' && $product->get_stock_quantity('edit')<$line['quantity'])))
 				|| ($product->get_sold_individually('edit') && $line['quantity'] !== 1)) { self::conflict(); }
 			if ($line['variation_id'] && !$product->get_manage_stock('edit')) {
-				$parent=wc_get_product($line['product_id']); if (!$parent || get_class($parent)!=='WC_Product_Variable' || $parent->get_id()!==$line['product_id'] || !self::native_store($parent->get_data_store(),'WC_Product_Data_Store_CPT') || $parent->get_manage_stock('edit')) { self::conflict(); }
+				$parent=wc_get_product($line['product_id']); if (!$parent || get_class($parent)!=='WC_Product_Variable' || $parent->get_id()!==$line['product_id'] || !self::native_store($parent->get_data_store(),'WC_Product_Variable_Data_Store_CPT') || $parent->get_manage_stock('edit')) { self::conflict(); }
 			}
 			$store=$product->get_data_store(); $native_store=$line['variation_id'] ? 'WC_Product_Variation_Data_Store_CPT' : 'WC_Product_Data_Store_CPT';
 			if (!$store || get_class($store) !== 'WC_Data_Store' || !self::native_store($store,$native_store)) { self::conflict(); }
