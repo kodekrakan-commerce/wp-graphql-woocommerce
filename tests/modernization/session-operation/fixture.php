@@ -46,7 +46,7 @@ function operation_fixture( array $options = [] ) {
 	$GLOBALS['op_effects'] = []; $GLOBALS['op_infos'] = [];
 	$handler = new OperationRecordingHandler(); $handler->mode = $options['mode'] ?? true; $handler->failure = $options['failure'] ?? null;
 	$guard = new Cart_Session_Operation( $handler );
-	$schema = BuildSchema::build( <<<'SDL'
+	$sdl = <<<'SDL'
 enum Provider { PASSWORD SITETOKEN }
 input Credentials { accepted: Boolean }
 input LoginInput { provider: Provider!, credentials: Credentials, clientMutationId: String }
@@ -61,12 +61,16 @@ type LogoutPayload { success: Boolean, clientMutationId: String, customer: Custo
 type CartPayload { customer: Customer, success: Boolean }
 type Query { cart: CartPayload, customer: Customer, user: User }
 type Mutation { login(input: LoginInput!): LoginPayload, logout(input: EmptyInput!): LogoutPayload, addToCart(input: EmptyInput!): CartPayload, checkout(input: CheckoutInput!): CartPayload, registerCustomer(input: EmptyInput!): LoginPayload, registerUser(input: EmptyInput!): LoginPayload, createAccount(input: EmptyInput!): LoginPayload, forgetSession(input: EmptyInput!): CartPayload }
-SDL
-	);
-	$schema->getType( 'Provider' )->getValue( 'PASSWORD' )->value = 'password';
-	$schema->getType( 'Provider' )->getValue( 'SITETOKEN' )->value = 'sitetoken';
+SDL;
+	if ( $options['provider_schema'] ?? false ) {
+		$sdl = str_replace('enum Provider { PASSWORD SITETOKEN }', 'enum LoginProviderEnum { PASSWORD SITETOKEN FACEBOOK GOOGLE GITHUB LINKEDIN OAUTH2_GENERIC INSTAGRAM }', $sdl);
+		$sdl = str_replace('input LoginInput { provider: Provider!, credentials: Credentials, clientMutationId: String }', 'input OAuthProviderResponseInput { code: String!, accountRevision: String, state: String } input LoginInput { oauthResponse: OAuthProviderResponseInput, provider: LoginProviderEnum!, credentials: Credentials, clientMutationId: String }', $sdl);
+	}
+	$schema = BuildSchema::build($sdl);
+		$enum = $schema->getType( ($options['provider_schema'] ?? false) ? 'LoginProviderEnum' : 'Provider' );
+	foreach ($enum->getValues() as $value) { $value->value = strtolower(str_replace('_', '-', $value->name)); }
 	foreach ( $schema->getMutationType()->getFields() as $name => $field ) {
-		$mutation = new OperationMutation( $name, static function ( $input ) use ( $name, $options ) {
+		$callback = static function ( $input ) use ( $name, $options ) {
 			$GLOBALS['op_effects'][] = $name;
 			if ( 'login' === $name ) {
 				if ( ! ( $input['credentials']['accepted'] ?? true ) ) { throw new \GraphQL\Error\UserError( 'Synthetic credentials rejected.' ); }
@@ -75,7 +79,9 @@ SDL
 			}
 			if ( 'logout' === $name ) { $GLOBALS['op_user'] = $options['logout_user'] ?? 0; return [ 'success' => true ]; }
 			return [ 'success' => true ];
-		} );
+		};
+		if ( 'login' === $name && ($options['genuine_provider_entry'] ?? false) ) { $callback = \WPGraphQL\Login\Mutation\Login::mutate_and_get_payload(); }
+		$mutation = new OperationMutation($name, $callback);
 		$field->resolveFn = $mutation->resolver();
 	}
 	foreach ( $schema->getQueryType()->getFields() as $name => $field ) {

@@ -15,10 +15,19 @@ require $graphql_root . '/src/Type/WPMutationType.php';
 require $plugin_root . '/includes/data/mutation/class-checkout-mutation.php';
 require $plugin_root . '/includes/utils/class-cart-session-error.php';
 require $plugin_root . '/includes/utils/class-cart-session-operation.php';
+$headless_root = rtrim(getenv('WL_HEADLESS_LOGIN_SOURCE') ?: '', '/');
+if ($headless_root && is_file($headless_root . '/vendor/autoload.php')) {
+	require $headless_root . '/vendor/autoload.php';
+	$pins = json_decode(file_get_contents(__DIR__ . '/session-operation/provider-source-pins.json'), true);
+	if (getenv('WL_PROVIDER_OMIT_PIN')) { unset($pins['WPGraphQL\\Login\\Auth\\OAuthFlow']); }
+	if (getenv('WL_PROVIDER_BAD_PIN')) { $pins['WPGraphQL\\Login\\Auth\\OAuthFlow'] = str_repeat('0', 64); }
+	define('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT', $pins);
+}
 require __DIR__ . '/session-operation/fixture.php';
 require __DIR__ . '/session-operation/cases.php';
 $failures = 0;
 foreach ( operation_cases() as $name => $callback ) {
+	if (getenv('WL_PROVIDER_CASE') && getenv('WL_PROVIDER_CASE') !== $name) { continue; }
 	ob_start();
 	try { $callback(); $ok = true; } catch ( Throwable $error ) { $ok = false; }
 	ob_end_clean();

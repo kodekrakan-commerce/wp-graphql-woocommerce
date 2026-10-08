@@ -1,0 +1,23 @@
+{
+  "WPGraphQL\\Login\\Mutation\\Login": "a636a615bad0047b136662e4dfd3b77779a3a84194321a9160f471644015e6a6",
+  "WPGraphQL\\Login\\Auth\\Auth": "c97d9ca668fab66bceab275dfe1e1ecd046bbb633c354f74c1554f6090deba3f",
+  "WPGraphQL\\Login\\Auth\\OAuthFlow": "20b100856c866f737a1b936aa11a5e79d879b5fb4a57cf10fdb881fc4b377560",
+  "WPGraphQL\\Login\\Auth\\Client": "3b050146cf3690efe5082f0af792137a9b7b33bf107200ba183c8bfe70d4fb13",
+  "WPGraphQL\\Login\\Auth\\ProviderRegistry": "d95ce115c9a10ecacc46013d0141c1826464b6fa7eb765178a5fd876d4bb7788",
+  "WPGraphQL\\Login\\Auth\\User": "b567e04e9a3fb3391f1cff2254cde5a6820df8c2d837bb40847045867589e662",
+  "WPGraphQL\\Login\\Utils\\Utils": "053c4a753e63b524c7ca4e08dab92b62c777e0d3d89a499aae7b3796794bd240",
+  "WPGraphQL\\Login\\Auth\\TokenManager": "ba523d5c3efb68f8553961f2e71a5348a62ea722e7c2d5f3c55e1212dd053c5d",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\ProviderConfig": "1eb328e7c7d05a9881e7c686527ccbbfff98aefdaa067e1d0e68a8f70b545ee4",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\ProviderConfigStaticTrait": "5d369f10f72f6708e0167136420dc0073c1cfaa296b04d882ab76d0ee226c753",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\OAuth2\\OAuth2Config": "c3834d65a1fb2ea396af2e1e8edf1498359cc8332452d35f8da6ddc94cdd44df",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\OAuth2\\Google": "2ffb50432dea243e9e755d5462e9fa7bbe3958fd9b9fa7880d2292e061d5a278",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\OAuth2\\Facebook": "4389df8aadd082a20560b94ce559dddb3f447c42ed09a8ebea939165e12bda6d",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\OAuth2\\GitHub": "c7d7ba5f555f70946bb387bb498856971781fd1828d9da17283e23112a4b234e",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\OAuth2\\LinkedIn": "a0dae558008584296747530df1e735c1cc60296a6a66460385c4c93901c21838",
+  "WPGraphQL\\Login\\Auth\\ProviderConfig\\OAuth2\\Generic": "61ee1b88885d91c9dd5f7fca884de2aa6d76652eb2003bd9f8f6b5e2d131ee69",
+  "WPGraphQL\\Login\\Type\\Input\\OAuthProviderResponseInput": "9d61fbda694cc6a0792e9dad8b9a1882cc1093ea874f1c7a17b3650c62d09991",
+  "WPGraphQL\\Login\\Type\\Enum\\ProviderEnum": "3f03ba087320236037f4b327c9f4f78a028d77e10e89edc56a9f7bde08d8731e",
+  "WPGraphQL\\Login\\Vendor\\Firebase\\JWT\\JWT": "4a1ec9b244e52d295ee4c03adc5d1d79d2e673c9b4213dc5ac6761dfbb2a7156",
+  "WPGraphQL\\Login\\Vendor\\Firebase\\JWT\\Key": "0d073b8e5926003d72d6fbabf2f59203452df17c6429773f0ac2ce6e804facbf",
+  "headless-login-bootstrap": "c805b9f1a08704cb0212db1e5e9ce4b1a39b615eefdf4ed643202bbdba0fefcd"
+}

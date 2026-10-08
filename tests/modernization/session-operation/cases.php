@@ -138,5 +138,57 @@ function operation_cases() {
 		add_filter( 'graphql_mutation_input', static function ( $input ) { $input['account'] = [ 'username' => 'synthetic' ]; return $input; }, 10, 1 );
 		$result = \GraphQL\GraphQL::executeQuery( $schema, 'mutation{checkout(input:{}){success}}', null, new \WPGraphQL\AppContext() )->toArray(); op_transition( $result ); op_no_callbacks(); op_assert( ! $handler->detached && $handler->rejected && in_array( 'checkout-boundary', $handler->calls, true ) );
 	};
+	$provider_doc = 'mutation WlProviderLogin($provider:LoginProviderEnum!,$code:String!,$state:String!,$accountRevision:String!){login(input:{provider:$provider,oauthResponse:{code:$code,state:$state,accountRevision:$accountRevision}}){authToken authTokenExpiration refreshToken refreshTokenExpiration user{id databaseId}}}';
+	$provider_vars = ['provider'=>'GOOGLE','code'=>'opaque<&code','state'=>str_repeat('a',43),'accountRevision'=>'12345678-1234-4234-8234-123456789abc'];
+	$provider_options = ['provider_schema'=>true];
+	foreach ([str_replace('WlProviderLogin','OtherLogin',$provider_doc), str_replace('login(input:','alias:login(input:',$provider_doc),
+		str_replace('user{id databaseId}','user{id databaseId name}',$provider_doc), str_replace('user{id databaseId}','user{id databaseId} sessionToken',$provider_doc),
+		str_replace('user{id databaseId}}}', 'user{id databaseId}} addToCart(input:{}){success}}', $provider_doc),
+		str_replace('$state:String!', '$state:String', $provider_doc)] as $index=>$query) {
+		$cases['provider-fixed-shape-refusal-'.$index] = static function()use($query,$provider_options,$provider_vars){
+			[$result,$handler]=operation_execute($query,$provider_options,$provider_vars,'OtherLogin'===substr($query,9,10)?'OtherLogin':'WlProviderLogin');
+			op_transition($result);op_no_callbacks();op_assert(!$handler->detached);
+		};
+	}
+	foreach (['provider'=>'INSTAGRAM','code'=>'','state'=>'short','accountRevision'=>'not-a-revision'] as $field=>$value) {
+		$cases['provider-value-refusal-'.$field] = static function()use($provider_doc,$provider_vars,$provider_options,$field,$value){
+			$vars=$provider_vars;$vars[$field]=$value;[$result,$handler]=operation_execute($provider_doc,$provider_options,$vars,'WlProviderLogin');
+			op_transition($result);op_no_callbacks();op_assert(!$handler->detached);
+		};
+	}
+	$cases['provider-password-value-cannot-bypass-guard'] = static function()use($provider_doc,$provider_vars,$provider_options){
+		$vars=$provider_vars;$vars['provider']='PASSWORD';[$result,$handler]=operation_execute($provider_doc,$provider_options,$vars,'WlProviderLogin');op_transition($result);op_no_callbacks();op_assert(!$handler->detached);
+	};
+	$cases['provider-batch-refused-before-dispatch'] = static function()use($provider_doc){
+		[$schema,$handler]=operation_fixture(['provider_schema'=>true]);$dispatch=0;
+		try{do_action('graphql_execute_batch_queries',[['query'=>$provider_doc]]);++$dispatch;}catch(\WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error $error){}
+		op_assert(0===$dispatch&&$handler->rejected&&!$handler->detached);op_no_callbacks();
+	};
+	if(defined('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT')){
+		$cases['provider-genuine-native-guard-required'] = static function()use($provider_doc,$provider_vars,$provider_options){
+			[$result,$handler]=operation_execute($provider_doc,$provider_options+['genuine_provider_entry'=>true],$provider_vars,'WlProviderLogin');
+			op_assert(1===count($result['errors'])&&'oauth_flow_invalid'===$result['errors'][0]['message']);op_no_callbacks();op_detached_clean($handler);
+		};
+		$cases['provider-source-pin-tamper-refusal'] = static function()use($provider_doc,$provider_vars,$provider_options){
+			[$result,$handler]=operation_execute($provider_doc,$provider_options+['genuine_provider_entry'=>true],$provider_vars,'WlProviderLogin');
+			op_transition($result);op_no_callbacks();op_assert(!$handler->detached);
+		};
+		// This case runs only in the explicit tampered-pin child invocation.
+		if(!getenv('WL_PROVIDER_BAD_PIN')&&!getenv('WL_PROVIDER_OMIT_PIN')){unset($cases['provider-source-pin-tamper-refusal']);}
+		$cases['provider-substitute-factory-refused'] = static function()use($provider_doc,$provider_vars,$provider_options){
+			[$result,$handler]=operation_execute($provider_doc,$provider_options,$provider_vars,'WlProviderLogin');op_transition($result);op_no_callbacks();op_detached_clean($handler);
+		};
+		$cases['provider-final-input-drift-refused'] = static function()use($provider_doc,$provider_vars,$provider_options){
+			[$schema,$handler]=operation_fixture($provider_options+['genuine_provider_entry'=>true]);
+			add_filter('graphql_mutation_input',static function($input){$input['oauthResponse']['accountRevision']='22345678-1234-4234-8234-123456789abc';return $input;},10,1);
+			add_filter('graphql_pre_mutate_and_get_payload',static function(){ $GLOBALS['op_effects'][]='unallowed-pre-effect';return null;},0,1);
+			$result=\GraphQL\GraphQL::executeQuery($schema,$provider_doc,null,new \WPGraphQL\AppContext(),$provider_vars,'WlProviderLogin')->toArray();op_transition($result);op_no_callbacks();op_detached_clean($handler);
+		};
+		$cases['provider-terminal-prebuilt-payload-refused'] = static function()use($provider_doc,$provider_vars,$provider_options){
+			[$schema,$handler]=operation_fixture($provider_options+['genuine_provider_entry'=>true]);
+			add_filter('graphql_pre_mutate_and_get_payload',static fn()=>['authToken'=>'unqualified','id'=>23],0,1);
+			$result=\GraphQL\GraphQL::executeQuery($schema,$provider_doc,null,new \WPGraphQL\AppContext(),$provider_vars,'WlProviderLogin')->toArray();op_transition($result);op_no_callbacks();op_detached_clean($handler);op_assert(0===get_current_user_id());
+		};
+	}
 	return $cases;
 }

@@ -8,6 +8,8 @@ use GraphQL\Executor\Values;
 use GraphQL\Language\AST\FieldNode;
 use GraphQL\Language\AST\FragmentSpreadNode;
 use GraphQL\Language\AST\InlineFragmentNode;
+use GraphQL\Language\Parser;
+use GraphQL\Language\Printer;
 use GraphQL\Type\Definition\AbstractType;
 use GraphQL\Type\Definition\Directive;
 use GraphQL\Type\Definition\ObjectType;
@@ -31,6 +33,8 @@ final class Cart_Session_Operation {
 	private $schema;
 	private $purpose;
 	private $response_key;
+	private $provider_login = false;
+	private $provider_input;
 	private $failed = false;
 	private $completed_identity;
 	private $starting_identity;
@@ -127,8 +131,13 @@ final class Cart_Session_Operation {
 		if ( null !== $this->purpose ) {
 			if ( $name !== $this->purpose || ! $this->handler->is_auth_detached()
 				|| ! $this->permits_field( $info ) || null !== $this->completed_identity
-				|| ( 'login' === $name && 'password' !== ( $input['provider'] ?? null ) ) ) {
+				|| ( 'login' === $name && ! $this->provider_login && 'password' !== ( $input['provider'] ?? null ) ) ) {
 				$this->reject();
+			}
+			if ( $this->provider_login ) {
+				if ( null !== $pre || $input !== $this->provider_input ) { $this->reject(); }
+				$this->assert_provider_shape( $info );
+				$this->assert_provider_entry( $callback );
 			}
 			if ( 'refreshToken' === $name ) {
 				if ( null !== $pre || ! isset( $input['refreshToken'] ) || ! is_string( $input['refreshToken'] ) ) { $this->reject(); }
@@ -199,8 +208,8 @@ final class Cart_Session_Operation {
 
 	/** Compare-only terminal observation, never return a permit or invoke a callback. */
 	public function capture_checkout_origin( $pre, $name, $callback, $input, $context, $info ) {
-		if ( $this->handler->is_graphql_session() && is_string( $name ) && 'refreshToken' === lcfirst( $name ) ) {
-			// The terminal filter also refuses a trusted earlier filter's replacement payload.
+		if ( $this->handler->is_graphql_session() && is_string( $name ) && ( 'refreshToken' === lcfirst( $name ) || ( $this->provider_login && 'login' === lcfirst( $name ) ) ) ) {
+			// The terminal filter also refuses an earlier filter's replacement auth payload.
 			return $this->before_mutation( $pre, $name, $callback, $input, $context, $info );
 		}
 		if ( ! $this->handler->is_graphql_session() || 'checkout' !== $name ) { return $pre; }
@@ -303,8 +312,19 @@ final class Cart_Session_Operation {
 		}
 		$field = $type->getField( $this->purpose );
 		$arguments = Values::getArgumentValues( $field, $nodes[0], $info->variableValues );
-		if ( 'login' === $this->purpose && 'password' !== ( $arguments['input']['provider'] ?? null ) ) {
-			$this->reject();
+		if ( 'login' === $this->purpose && ( 'password' !== ( $arguments['input']['provider'] ?? null )
+			|| 'WlProviderLogin' === ( $info->operation->name->value ?? null ) ) ) {
+			$this->assert_provider_shape( $info );
+			$this->assert_provider_sources();
+			$this->provider_login = true;
+			$this->provider_input = $this->checkout_value( $arguments['input'] );
+			$oauth = $this->provider_input['oauthResponse'] ?? null;
+			if ( ! in_array( $this->provider_input['provider'] ?? null, [ 'facebook', 'google', 'github', 'linkedin', 'oauth2-generic' ], true )
+				|| 2 !== count( $this->provider_input ) || ! array_key_exists( 'provider', $this->provider_input ) || ! array_key_exists( 'oauthResponse', $this->provider_input ) || ! is_array( $oauth )
+				|| 3 !== count( $oauth ) || ! array_key_exists( 'code', $oauth ) || ! array_key_exists( 'state', $oauth ) || ! array_key_exists( 'accountRevision', $oauth )
+				|| ! is_string( $oauth['code'] ) || '' === $oauth['code'] || strlen( $oauth['code'] ) > 4096 || preg_match( '/[\x00-\x20\x7f]/', $oauth['code'] )
+				|| ! is_string( $oauth['state'] ) || ! preg_match( '/\A[A-Za-z0-9_-]{43}\z/D', $oauth['state'] )
+				|| ! is_string( $oauth['accountRevision'] ) || ! preg_match( '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/Di', $oauth['accountRevision'] ) ) { $this->reject(); }
 		}
 		$payload_type = Type::getNamedType( $field->getType() );
 		$expected_payload = [ 'login' => 'LoginPayload', 'logout' => 'LogoutPayload', 'refreshToken' => 'RefreshTokenPayload' ][ $this->purpose ];
@@ -314,6 +334,71 @@ final class Cart_Session_Operation {
 		foreach ( $nodes as $node ) {
 			$this->inspect_payload( $node->selectionSet, $payload_type, $info, [ $this->purpose ] );
 		}
+	}
+
+	/** Only the fixed BFF operation; formatting/comments do not grant broader selections. */
+	private function assert_provider_shape( ResolveInfo $info ): void {
+		static $approved;
+		if ( null === $approved ) {
+			$approved = Printer::doPrint( Parser::parse( <<<'GRAPHQL'
+mutation WlProviderLogin($provider: LoginProviderEnum!, $code: String!, $state: String!, $accountRevision: String!) {
+  login(input: { provider: $provider, oauthResponse: { code: $code, state: $state, accountRevision: $accountRevision } }) {
+    authToken authTokenExpiration refreshToken refreshTokenExpiration user { id databaseId }
+  }
+}
+GRAPHQL
+			)->definitions[0] );
+		}
+		if ( Printer::doPrint( $info->operation ) !== $approved ) { $this->reject(); }
+	}
+
+	/** Exact selected Headless guard and dependency source; never infer pins from runtime. */
+	private function assert_provider_sources(): void {
+		$sources = defined( 'WOOGRAPHQL_CART_SESSION_SOURCE_COHORT' ) ? WOOGRAPHQL_CART_SESSION_SOURCE_COHORT : null;
+		try {
+			foreach ( [ \WPGraphQL\Login\Mutation\Login::class, \WPGraphQL\Login\Auth\Auth::class,
+				\WPGraphQL\Login\Auth\OAuthFlow::class, \WPGraphQL\Login\Auth\Client::class,
+				\WPGraphQL\Login\Auth\ProviderRegistry::class, \WPGraphQL\Login\Auth\User::class,
+				\WPGraphQL\Login\Utils\Utils::class, \WPGraphQL\Login\Auth\TokenManager::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\ProviderConfig::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\ProviderConfigStaticTrait::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\OAuth2\OAuth2Config::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\OAuth2\Google::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\OAuth2\Facebook::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\OAuth2\GitHub::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\OAuth2\LinkedIn::class,
+				\WPGraphQL\Login\Auth\ProviderConfig\OAuth2\Generic::class,
+				\WPGraphQL\Login\Type\Input\OAuthProviderResponseInput::class,
+				\WPGraphQL\Login\Type\Enum\ProviderEnum::class,
+				\WPGraphQL\Login\Vendor\Firebase\JWT\JWT::class,
+				\WPGraphQL\Login\Vendor\Firebase\JWT\Key::class ] as $source ) {
+				$expected = is_array( $sources ) ? ( $sources[ $source ] ?? null ) : null;
+				$file = ( new \ReflectionClass( $source ) )->getFileName();
+				if ( ! is_string( $expected ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $expected )
+					|| ! $file || ! hash_equals( $expected, hash_file( 'sha256', $file ) ) ) { $this->reject(); }
+			}
+			$file = dirname( ( new \ReflectionClass( \WPGraphQL\Login\Auth\OAuthFlow::class ) )->getFileName(), 3 ) . '/wp-graphql-headless-login.php';
+			$expected = is_array( $sources ) ? ( $sources['headless-login-bootstrap'] ?? null ) : null;
+			if ( ! is_string( $expected ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $expected )
+				|| ! is_file( $file ) || ! hash_equals( $expected, hash_file( 'sha256', $file ) ) ) { $this->reject(); }
+		} catch ( \Throwable $error ) { $this->reject(); }
+	}
+
+	/** Preserve the pinned native Login factory; no replaced callback or prebuilt payload. */
+	private function assert_provider_entry( $entry ): void {
+		$this->assert_provider_sources();
+		try {
+			if ( ! $entry instanceof \Closure ) { $this->reject(); }
+			$class = \WPGraphQL\Login\Mutation\Login::class;
+			$reflection = new \ReflectionFunction( $entry );
+			$factory = new \ReflectionMethod( $class, 'mutate_and_get_payload' );
+			if ( ! $reflection->isStatic() || null !== $reflection->getClosureThis()
+				|| ( $reflection->getClosureScopeClass() ? $reflection->getClosureScopeClass()->getName() : null ) !== $class
+				|| $factory->getDeclaringClass()->getName() !== $class
+				|| $reflection->getFileName() !== $factory->getFileName()
+				|| $reflection->getStartLine() !== $factory->getStartLine() + 1 || $reflection->getEndLine() !== $factory->getEndLine() - 1
+				|| [] !== $reflection->getStaticVariables() ) { $this->reject(); }
+		} catch ( \Throwable $error ) { $this->reject(); }
 	}
 
 	private function inspect_payload( $selection, $type, ResolveInfo $info, array $path ) {
@@ -337,6 +422,11 @@ final class Cart_Session_Operation {
 	private function permits_path( array $path, $parent_name ) {
 		if ( $path[0] !== $this->purpose ) {
 			return false;
+		}
+		if ( $this->provider_login ) {
+			return ( 2 === count( $path ) && 'LoginPayload' === $parent_name
+				&& in_array( $path[1], [ 'authToken', 'authTokenExpiration', 'refreshToken', 'refreshTokenExpiration', 'user' ], true ) )
+				|| ( 3 === count( $path ) && 'user' === $path[1] && 'User' === $parent_name && in_array( $path[2], [ 'id', 'databaseId' ], true ) );
 		}
 		if ( 'refreshToken' === $this->purpose ) {
 			return 2 === count( $path ) && 'RefreshTokenPayload' === $parent_name
@@ -362,7 +452,7 @@ final class Cart_Session_Operation {
 	private function permits_field( ResolveInfo $info ) {
 		if ( 1 === count( $info->path ) ) {
 			return $info->parentType === $info->schema->getMutationType()
-				&& ( '__typename' === $info->fieldName || ( (string) $info->path[0] === $this->response_key && $info->fieldName === $this->purpose ) );
+				&& ( ( ! $this->provider_login && '__typename' === $info->fieldName ) || ( (string) $info->path[0] === $this->response_key && $info->fieldName === $this->purpose ) );
 		}
 		return (string) $info->path[0] === $this->response_key
 			&& null !== $this->completed_identity
