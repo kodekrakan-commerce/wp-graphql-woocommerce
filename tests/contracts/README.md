@@ -1,0 +1,43 @@
+# Selected source component contracts
+
+These contracts carry the retained owned-session invariants into the actual
+1.0.3-derived owner. They use the existing PHP subprocess/contract harness;
+individual files identify real native components and controlled seams. Passing
+these tests does not qualify an installed WordPress stack, database concurrency,
+authentication, payment provider or browser journey.
+
+Supply unpacked, reviewed sources (not a production installation):
+
+```sh
+export WL_WORDPRESS_SOURCE=/path/to/wordpress-7.1.3
+export WL_WOOCOMMERCE_SOURCE=/path/to/woocommerce-11.2.0
+export WL_WPGRAPHQL_SOURCE=/path/to/wp-graphql-2.23.1
+export WL_MU_PLUGINS_SOURCE=/path/to/selected-mu-source
+export WL_MU_SOURCE="$WL_MU_PLUGINS_SOURCE"
+export WL_SETTINGS_SOURCE=/path/to/selected-settings-source
+export WL_HEADLESS_LOGIN_SOURCE=/path/to/official-headless-login-0.4.4
+
+for contract in tests/contracts/*-contract.php \
+  tests/modernization/session-handler-contract.php \
+  tests/modernization/session-operation-contract.php \
+  tests/modernization/checkout-session-error-contract.php \
+  tests/modernization/checkout-error-causality-contract.php \
+  tests/modernization/free-order-completion-contract.php \
+  tests/modernization/session-queue.php; do
+  php "$contract" || exit 1
+done
+```
+
+PHP 8.2 is the native target; the 2026-10-08 local selected-component run used
+PHP 8.4.11. Set optional `WL_WOOGRAPHQL_BASELINE_SOURCE` to an exported historical 0.21.2.2
+bundled dependency root at `63202b2` (the later contract donor already uses JWT7) to run same-key old-library/new-handler token replay and default-key refusal
+controls. `WL_WOOGRAPHQL_SOURCE` defaults to this owner.
+
+Some lifecycle integration fixtures retain native refresh helper cases for the
+later repaired Headless integration. The donor's native-refresh runner was not
+carried: it requires a different repaired source/pin cohort and is not selected
+stack evidence. The unchanged native-cookie component is explicitly bounded.
+Do not use the historical protected 8106 checkout harness/database.
+
+Keep runtime lifecycle admission fail closed: these controlled test manifests
+and source pins are not a generator for installed source/callback trust.

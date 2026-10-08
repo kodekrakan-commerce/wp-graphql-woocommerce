@@ -12,6 +12,7 @@ namespace WPGraphQL\WooCommerce\Utils;
  * Class - Session_Transaction_Manager
  */
 class Session_Transaction_Manager {
+	private $owned_graphql = false;
 	/**
 	 * The request's transaction ID. Shared across all mutations in the same HTTP request.
 	 *
@@ -54,7 +55,7 @@ class Session_Transaction_Manager {
 
 	/**
 	 * Singleton retriever and cleaner.
-	 * Should not be called anywhere but in the session handler init function.
+	 * Legacy compatibility only; the owned GraphQL handler does not create this queue.
 	 *
 	 * @param \WPGraphQL\WooCommerce\Utils\QL_Session_Handler $session_handler  WooCommerce Session Handler instance.
 	 *
@@ -63,6 +64,8 @@ class Session_Transaction_Manager {
 	public static function get( &$session_handler ) {
 		if ( is_null( self::$instance ) ) {
 			self::$instance = new self( $session_handler );
+		} elseif ( self::$instance->session_handler !== $session_handler ) {
+			throw new Cart_Session_Transition_Error();
 		}
 
 		return self::$instance;
@@ -75,6 +78,12 @@ class Session_Transaction_Manager {
 	 */
 	public function __construct( &$session_handler ) {
 		$this->session_handler = $session_handler;
+		if ( $session_handler->is_graphql_session() ) {
+			$this->owned_graphql = true;
+			$this->session_handler->assert_session_ready();
+			$this->session_handler->assert_owned_scope();
+			return;
+		}
 
 		add_action( 'graphql_before_resolve_field', [ $this, 'update_transaction_queue' ], 10, 4 );
 		add_action( 'graphql_mutation_response', [ $this, 'complete_mutation' ], 20, 6 );
@@ -267,6 +276,7 @@ class Session_Transaction_Manager {
 
 	/** @return void Run before WordPress/WooCommerce shutdown persistence callbacks. */
 	public function guard_shutdown_saves() {
+		if ( $this->owned_graphql ) { return; }
 		if ( $this->has_failed || ( $this->is_queued && ( ! $this->is_active || ! $this->owns_execution_lock() ) ) ) {
 			$this->disable_session_saves();
 		}
@@ -286,6 +296,11 @@ class Session_Transaction_Manager {
 	 * @return void
 	 */
 	public function update_transaction_queue( $source, $args, $context, $info ) {
+		if ( $this->owned_graphql ) {
+			$this->session_handler->assert_session_ready();
+			$this->session_handler->assert_owned_scope();
+			return;
+		}
 		if ( ! in_array( $info->fieldName, self::get_session_mutations(), true ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 			return;
 		}
@@ -341,6 +356,7 @@ class Session_Transaction_Manager {
 	 * @return bool
 	 */
 	public function next_transaction() {
+		if ( $this->owned_graphql ) { throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE ); }
 		if ( $this->is_active ) {
 			return true;
 		}
@@ -383,6 +399,7 @@ class Session_Transaction_Manager {
 	 * @return array
 	 */
 	public function get_transaction_queue() {
+		if ( $this->owned_graphql ) { throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE ); }
 		$already_locked = $this->queue_locked;
 		if ( ! $already_locked && ! $this->acquire_lock() ) {
 			$this->fail_transaction();
@@ -426,6 +443,7 @@ class Session_Transaction_Manager {
 	 * @return void
 	 */
 	public function complete_mutation( $payload, $input, $unfiltered_input, $context, $info, $mutation ) {
+		if ( $this->owned_graphql ) { return; }
 		// Bail if transaction not started.
 		if ( is_null( $this->transaction_id ) || ! $this->is_active || $this->has_failed ) {
 			return;
@@ -459,6 +477,7 @@ class Session_Transaction_Manager {
 	 * @return void
 	 */
 	public function pop_transaction_id() {
+		if ( $this->owned_graphql ) { return; }
 		if ( null === $this->transaction_id || ! $this->is_queued ) {
 			return;
 		}
@@ -500,6 +519,7 @@ class Session_Transaction_Manager {
 	 * @return void
 	 */
 	public function save_transaction_queue( $queue = [] ) {
+		if ( $this->owned_graphql ) { throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE ); }
 		$already_locked = $this->queue_locked;
 		if ( ! $already_locked && ! $this->acquire_lock() ) {
 			$this->fail_transaction();
@@ -522,6 +542,7 @@ class Session_Transaction_Manager {
 
 	/** @return void Refresh only this request's owned head. */
 	public function set_timestamp() {
+		if ( $this->owned_graphql ) { throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE ); }
 		if ( ! $this->is_active || ! $this->acquire_lock() ) {
 			$this->fail_transaction();
 		}

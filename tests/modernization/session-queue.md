@@ -1,9 +1,12 @@
-# Session queue candidate: bounded evidence and qualification hold
+# Legacy queue compatibility: bounded source evidence
 
-This is a source-only compatibility patch over the imported official WooGraphQL
-1.0.3 asset, baseline `db04ae143e0def0c1dac3bf2c55e1f89a2f3a295`. It does not
-qualify or activate the candidate. The platform B1a fixture remains on
-WooGraphQL 0.21.2.2 until the integrated candidate passes its remaining gates.
+The selected owned GraphQL lifecycle uses one checked owned-all storage scope,
+not this queue. The actual handler no longer creates this manager. Explicit
+legacy manager calls retain their native compatibility behavior; GraphQL calls
+assert the existing owned scope and cannot enqueue or finalize another writer.
+The owned-handler contracts cover that GraphQL refusal. This document's queue
+cases use controlled native-cookie seams and do not qualify native concurrency.
+See [the port mapping](../../docs/modernization/owned-session-port.md).
 
 Run the native regressions without WordPress, Docker, Composer or vendor changes:
 
@@ -35,11 +38,11 @@ when a manager waits. Queue writes assert successful mutex ownership. It tests:
 - Forced persistent-cache reads and targeted request-local `notoptions` repair.
 - Admission coverage for `checkout`, `addCartItems` and `fillCart`.
 - Enqueue/admission queue persistence failures that reject execution and stale saves.
-- The production QL handler non-HTTP `init()` registers `save_data` at priority
-  20; admission/ownership failures remove that callback and prevent dirty-cart
-  shutdown persistence. The new regression failed before removing priority 20.
+- Ordinary native-cookie handler init preserves its priority-20 session save,
+  creates no queue manager and registers no GraphQL mutation persistence callback.
 
-Owner run: PHP 8.4.11, all 13 scenarios pass. PHP 8.2 and actual HTTP/WordPress/
+
+Owner run: PHP 8.4.11, all 13 scenarios pass. Actual PHP 8.2 HTTP/WordPress/
 WooCommerce/MySQL/cache integration are required separately; these doubles do
 not establish those integrations or physical parallel execution.
 

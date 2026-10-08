@@ -273,7 +273,8 @@ class Compatibility {
 		);
 
 		if ( ! wc_graphql_is_session_handler_disabled() ) {
-			$token_type = woographql_setting( 'set_session_token_type', 'legacy' );
+			// WL exposes its single reviewed JWT transport regardless of unsupported settings.
+			$token_type = 'legacy';
 			if ( in_array( $token_type, [ 'legacy', 'both' ], true ) ) {
 				register_graphql_field(
 					'LoginPayload',
@@ -287,7 +288,7 @@ class Compatibility {
 							/** @var \WPGraphQL\WooCommerce\Utils\QL_Session_Handler $session */
 							$session = \WC()->session;
 
-							return apply_filters( 'graphql_customer_session_token', $session->build_token() );
+							return $session->build_customer_token();
 						},
 					]
 				);

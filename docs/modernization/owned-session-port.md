@@ -1,0 +1,74 @@
+# Bounded owned-session port
+
+Source base: `a03794934147412fbe3702564df68d00f2b00570` (upstream 1.0.3-derived).
+Immutable contract donor: `77afba51fd36380eb413fe09e59682e264fe3f85`.
+The donor's whole changed 0.21 files were not installed over the 1.x source.
+
+| Actual source seam | Carried contract |
+| --- | --- |
+| `includes/utils/class-cart-session-{error,operation,storage,http-boundary,lifecycle}.php` | Typed failure; selected root/invocation provenance; checked owned-all storage; nonstreaming response/failure cleanup; finite source/callback admission, creation/adoption/order/retirement lifecycle. |
+| `includes/utils/class-ql-session-handler.php` | Admission before persisted reads; strict identity and key/token validation; prepared credentials; owned storage through flush; detached authentication fences; armed transfer/account creation, captured customer/order receiver, free/deferred completion and cart retirement proofs. |
+| `includes/utils/class-session-transaction-manager.php` | Legacy native compatibility queue remains an explicit seam. GraphQL callers assert the existing owned-all scope and cannot enqueue, persist or finalize independently. The handler creates no manager on either GraphQL or ordinary native-cookie init. |
+| `includes/class-wp-graphql-woocommerce.php` | Loads the five utilities before the actual 1.x session handler. |
+| `includes/type/object/class-customer-type.php`, `includes/class-compatibility.php` | Existing Customer/User/LoginPayload JWT fields read the single prepared token. No removed legacy JWT filter file is reintroduced; no Store API field activation. |
+| `includes/data/mutation/class-checkout-mutation.php` | Preserve native WP_Error validation/phone/notices; protected account creation, exact order receiver and fresh metadata readback; authoritative needs_payment and literal native free completion; protected deferral and negotiated ordinary pending Stripe retirement. |
+| `includes/mutation/class-checkout.php` | Bind the actual 1.x closure/root; revalidate protected success after hooks; retain typed failure/cause and durable order; finalize checkout provenance. |
+
+The fresh metadata lookup is retained for 1.x compatibility. Its ID, customer,
+key, currency, total, status, operation UUID and complete metadata must agree
+with the captured native receiver. It never replaces that protected receiver for
+subsequent writes or payment. Ordinary 1.x checkouts still use the refreshed
+object. Public validation error/notices formatting and existing account payload
+semantics remain at the selected base.
+
+## Transport and admission
+
+Only the existing Woo JWT transport is admitted. Unsupported configured
+`set_session_token_type` values fail before protected access; an alternate
+`HTTP_CART_TOKEN` header is invalid. Store API validator/emitter compatibility
+methods explicitly refuse that authority. Customer token resolvers are pure
+prepared reads; signing and customer-token filtering occur in operation
+preparation, once.
+
+`WOOGRAPHQL_CART_SESSION_SOURCE_COHORT` and
+`WOOGRAPHQL_CART_SESSION_CALLBACK_COHORT` must be supplied by the separately
+reviewed finite integration adapter. The source default is `[]`. Historical donor
+hash constants describe the required source groups, not default admission.
+Unknown relevant callbacks remain unavailable. No installed-file inventory is
+promoted automatically into trusted runtime configuration. The one current
+literal pending-status exception is WooCommerce 11.2.0 DraftOrders SHA256
+`ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45`; its append callback
+was reviewed against the historical source before the component pin changed.
+
+## Focused evidence, 2026-10-08
+
+The selected component sources are WordPress 7.1.3, WooCommerce 11.2.0 and
+WPGraphQL 2.23.1 unpacked from the held inputs. Headless native cookie calling is
+only an unchanged official 0.4.4 component control. Settings and MU source are
+explicit supplied owner inputs. Tests use the existing PHP contract harness,
+controlled SQL/cache/identity/lifecycle seams and real selected native methods
+where the individual test declares them. Static test-source pins bind reviewed
+components/substitutes; they do not authorize runtime callbacks.
+
+The full selected component set passed under local PHP 8.4.11. Representative
+counts: 91 handler/admission, 81 transfer, 75 creation, 48 checkout-order storage,
+50 protected payment/readback, 34 retirement, 38 pending callback cohort,
+87 paid callback cohort and 176 empty-hook cohort cases; storage, lifecycle,
+HTTP boundary, origin, owned-all handoff, native order/pending/customer adoption,
+operation, error-causality and free-order controls passed as well. The actual
+1.x Customer/User/LoginPayload token resolvers and no-second-manager controls
+pass within 89 owned-handler cases. An additional historical `63202b2` vendor
+export passed all 94 handler cases, including same-key old/new replay/rollback and
+short-default token refusal. The legacy queue harness passes 13 controlled cases, including preservation of ordinary
+native-cookie persistence without creating a manager. All 25 bundled dependency
+files match their original manifest, PHP syntax checks pass and diff whitespace
+checks pass.
+
+PHP 8.2 and the actual selected installed fixture are not claimed by this local
+run. Native bootstrap/HTTP, overlapping cart A/B requests plus a fresh C read,
+failure/shutdown no-write, actual database disconnect/cache behavior, account
+creation/adoption/renewal, invalid/retired bearer and cart retirement require the
+parent's new synthetic fixture and reviewed adapter. Native renewal must use the
+repaired selected Headless payload; the old donor native-refresh runner/pins were
+not carried as a runnable selected-stack test. Provider acceptance stays in M5.
+CPT/single-site is the initial bounded target; HPOS remains separate.

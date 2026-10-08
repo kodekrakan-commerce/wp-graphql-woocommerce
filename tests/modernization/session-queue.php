@@ -1,5 +1,5 @@
 <?php
-/** Standalone regression tests of the production queue and QL session handler. */
+/** Native non-GraphQL compatibility queue regression. Admission/SQL/hooks are controlled seams; protected GraphQL uses the owned lifecycle contracts. */
 namespace GraphQL\Error {
 	class UserError extends \RuntimeException {}
 }
@@ -136,7 +136,15 @@ namespace {
 	require __DIR__ . '/../../includes/utils/class-session-transaction-manager.php';
 	class TestSession extends \WPGraphQL\WooCommerce\Utils\QL_Session_Handler {
 		public $reloads = 0;
-		public function __construct( $customer ) { $this->_customer_id = $customer; $this->_data = $this->get_session( $customer ); }
+		public function __construct( $customer ) {
+			parent::__construct();
+			$this->_customer_id = $customer;
+			// Explicit independently admitted native-cookie seam; not a GraphQL grant.
+			foreach ( [ 'session_admitted' => true, 'native_cookie_mode' => true, 'admitted_customer_id' => (string) $customer ] as $name => $value ) {
+				( new \ReflectionProperty( \WPGraphQL\WooCommerce\Utils\QL_Session_Handler::class, $name ) )->setValue( $this, $value );
+			}
+			$this->_data = $this->get_session( $customer );
+		}
 		public function reload_data() { ++$this->reloads; parent::reload_data(); }
 		// Keep token initialization at the external boundary; init() hook registration is real.
 		public function init_session_token() {}
@@ -173,12 +181,12 @@ namespace {
 			$instance = new \ReflectionProperty( \WPGraphQL\WooCommerce\Utils\Session_Transaction_Manager::class, 'instance' );
 			$instance->setValue( null, null );
 			$session->init();
-			$manager = \WPGraphQL\WooCommerce\Utils\Session_Transaction_Manager::get( $session );
+			$manager = null;
 		} else {
 			add_action( 'shutdown', [ $session, 'save_data' ] );
 			$manager = new \WPGraphQL\WooCommerce\Utils\Session_Transaction_Manager( $session );
 		}
-		$manager->transaction_id = $transaction;
+		if ( $manager ) { $manager->transaction_id = $transaction; }
 		$GLOBALS['contexts'][$id]['manager'] = $manager;
 		return $manager;
 	}
@@ -310,26 +318,16 @@ namespace {
 			check( ! isset( $GLOBALS['sessions'][$id] ), 'Failed admission never saves preloaded dirty session' );
 		}
 	};
-	$tests['production non-HTTP init priority-20 save is suppressed after admission or ownership failure'] = function () {
-		foreach ( ['admission', 'ownership'] as $failure ) {
-			$id = 'native-' . $failure;
-			$m = request( $id, $id, null, true );
-			$save_callback = [ WC()->session, 'save_data' ];
-			check( in_array( $save_callback, $GLOBALS['contexts'][$id]['hooks']['shutdown'][20] ?? [], true ), 'Production QL init registers priority-20 save' );
-			if ( 'admission' === $failure ) {
-				WC()->session->set( 'cart', ['stale'] );
-				$GLOBALS['wpdb']->fail_queue_lock = true;
-				busy( function () use ( $m ) { resolve( $m ); } );
-			} else {
-				resolve( $m ); WC()->session->set( 'cart', ['stale'] );
-				foreach ( $GLOBALS['locks'] as $key => $owner ) { if ( $id === $owner ) { unset( $GLOBALS['locks'][$key] ); } }
-				$m->guard_shutdown_saves();
-			}
-			check( ! in_array( $save_callback, $GLOBALS['contexts'][$id]['hooks']['shutdown'][20] ?? [], true ), 'Rejected native priority-20 callback is removed' );
-			do_action( 'shutdown' );
-			check( ! isset( $GLOBALS['sessions'][$id] ) && 0 === WC()->session->saves, 'Native shutdown cannot persist rejected dirty cart' );
-			$GLOBALS['wpdb']->fail_queue_lock = false; $m->pop_transaction_id();
-		}
+	$tests['native cookie init preserves native save without a GraphQL queue'] = function () {
+		$id = 'native-cookie';
+		check( null === request( $id, $id, null, true ), 'Native init has no manager' );
+		$instance = new \ReflectionProperty( \WPGraphQL\WooCommerce\Utils\Session_Transaction_Manager::class, 'instance' );
+		check( null === $instance->getValue(), 'Native init never creates a queue manager' );
+		check( empty( $GLOBALS['contexts'][$id]['hooks']['graphql_mutation_response'] ), 'No GraphQL queue callback on native request' );
+		WC()->session->set( 'cart', ['native-cart'] );
+		do_action( 'shutdown' );
+		check( ['native-cart'] === $GLOBALS['sessions'][$id]['cart'], 'Ordinary native cookie persistence remains active' );
+		check( ! isset( $GLOBALS['queues'][key_for( $id )] ), 'Native persistence creates no transaction queue' );
 	};
 	foreach ( $tests as $name => $test ) { $test(); echo "PASS $name\n"; }
 	check( ! $GLOBALS['locks'], 'All locks released by cleanup' );
