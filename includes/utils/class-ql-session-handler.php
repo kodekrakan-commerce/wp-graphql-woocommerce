@@ -99,6 +99,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	private $checkout_attempt;
 	private $buy_now;
 	private $login_claim_credential_expiry;
+	private $persistent_cart_callback;
 	private $buy_now_data_active = false;
 	/** Sticky before ordinary cart retirement: late errors cannot purge its order. */
 	private $ordinary_checkout_retirement_order_id = 0;
@@ -211,9 +212,10 @@ class QL_Session_Handler extends WC_Session_Handler {
 			);
 			$this->owned_lifecycle->install();
 		}
-		add_filter( 'woocommerce_persistent_cart_enabled', function ( $enabled ) {
-			return $this->session_access_allowed() ? $enabled : false;
-		} );
+		if (null===$this->persistent_cart_callback) {
+			$this->persistent_cart_callback = function ( $enabled ) { return $this->session_access_allowed() ? $enabled : false; };
+			add_filter( 'woocommerce_persistent_cart_enabled', $this->persistent_cart_callback );
+		}
 		// WC initializes outside Router's exception boundary: install guards first,
 		// quarantine early failures, and report them during GraphQL execution.
 		if ( $this->graphql_mode ) { add_action( 'do_graphql_request', [ $this, 'assert_session_ready' ], PHP_INT_MIN, 0 ); }
@@ -944,6 +946,8 @@ class QL_Session_Handler extends WC_Session_Handler {
 		return true;
 	}
 
+	/** Compare-only qualification of this exact native read-only initialization closure. */
+	public function is_persistent_cart_callback($callback): bool { return $this->persistent_cart_callback instanceof \Closure && $callback===$this->persistent_cart_callback; }
 	public function qualify_login_claim_boundary(): void { $this->owned_lifecycle->qualify_login_claim_boundary(); }
 	public function prepare_login_claim($input,$context,$info): array {
 		$this->owned_operation->enter_claim_preparation($input,$context,$info);

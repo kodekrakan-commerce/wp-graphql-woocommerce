@@ -81,8 +81,12 @@ SDL;
 			return [ 'success' => true ];
 		};
 		if ( 'login' === $name && ($options['genuine_provider_entry'] ?? false) ) { $callback = \WPGraphQL\Login\Mutation\Login::mutate_and_get_payload(); }
-		$mutation = new OperationMutation($name, $callback);
-		$field->resolveFn = $mutation->resolver();
+		if ('login'===$name && ($options['genuine_provider_entry'] ?? false)) {
+			$mutation=(new \ReflectionClass(\WPGraphQL\Type\WPMutationType::class))->newInstanceWithoutConstructor();
+			(new \ReflectionProperty($mutation,'mutation_name'))->setValue($mutation,'Login');
+			(new \ReflectionProperty($mutation,'config'))->setValue($mutation,['mutateAndGetPayload'=>$callback]);
+			$field->resolveFn=(new \ReflectionMethod($mutation,'get_resolver'))->invoke($mutation);
+		} else { $mutation = new OperationMutation($name, $callback); $field->resolveFn = $mutation->resolver(); }
 	}
 	foreach ( $schema->getQueryType()->getFields() as $name => $field ) {
 		$field->resolveFn = static function () use ( $name ) { $GLOBALS['op_effects'][] = $name; return []; };

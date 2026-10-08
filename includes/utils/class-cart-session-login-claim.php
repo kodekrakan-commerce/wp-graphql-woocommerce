@@ -28,6 +28,15 @@ final class Cart_Session_Login_Claim {
 		if (get_class($GLOBALS['wpdb'])!==\WLCommerce\Database\Guarded_WPDB::class) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 		Cart_Session_Storage::inspect_login_claim($token,$revision,(int)get_current_blog_id());
 	}
+	public static function buy_now_metadata_matches(\WC_Order $order,array $record): bool {
+		$expected=['_woonuxt_buy_now_attempt'=>$record['owner'],'_woonuxt_buy_now_fingerprint'=>$record['fingerprint'],'_woonuxt_deferred_payment'=>'yes']; $seen=[];
+		foreach ($order->get_meta_data() as $meta) {
+			if (!($meta instanceof \WC_Meta_Data) || get_class($meta)!=='WC_Meta_Data') { return false; }
+			if (array_key_exists($meta->key,$expected)) { if (isset($seen[$meta->key]) || !is_int($meta->id) || $meta->id<=0 || $meta->value!==$expected[$meta->key]) { return false; } $seen[$meta->key]=true; }
+		}
+		return count($seen)===count($expected);
+	}
+	public static function native_order($order): bool { return $order instanceof \WC_Order && in_array(get_class($order),['WC_Order',\Automattic\WooCommerce\Admin\Overrides\Order::class],true); }
 	public static function native_store($store,string $class): bool {
 		return $store && get_class($store)==='WC_Data_Store' && $store->get_current_class_name()===$class && get_class((new \ReflectionProperty(\WC_Data_Store::class,'instance'))->getValue($store))===$class;
 	}
@@ -59,6 +68,9 @@ final class Cart_Session_Login_Claim {
 				|| (!$line['variation_id'] && $line['variation'] !== []) || $product->get_price('edit')==='' || !in_array($product->get_stock_status('edit'),['instock','onbackorder'],true)
 				|| ($product->get_manage_stock('edit') && ($product->get_manage_stock('edit')==='parent' || ($product->get_backorders('edit')==='no' && $product->get_stock_quantity('edit')<$line['quantity'])))
 				|| ($product->get_sold_individually('edit') && $line['quantity'] !== 1)) { self::conflict(); }
+			if ($line['variation_id'] && !$product->get_manage_stock('edit')) {
+				$parent=wc_get_product($line['product_id']); if (!$parent || get_class($parent)!=='WC_Product_Variable' || $parent->get_id()!==$line['product_id'] || !self::native_store($parent->get_data_store(),'WC_Product_Data_Store_CPT') || $parent->get_manage_stock('edit')) { self::conflict(); }
+			}
 			$store=$product->get_data_store(); $native_store=$line['variation_id'] ? 'WC_Product_Variation_Data_Store_CPT' : 'WC_Product_Data_Store_CPT';
 			if (!$store || get_class($store) !== 'WC_Data_Store' || !self::native_store($store,$native_store)) { self::conflict(); }
 			if (!is_string($line['data_hash'] ?? null) || $line['data_hash'] !== wc_get_cart_item_data_hash($product)) { self::conflict(); }
@@ -98,6 +110,12 @@ final class Cart_Session_Login_Claim {
 			}
 			$effective[$key]=$line;
 		}
+		$quantities=[];
+		foreach ($effective as $line) { $id=$line['variation_id'] ?: $line['product_id']; $quantities[$id]=($quantities[$id] ?? 0)+$line['quantity']; if (!is_int($quantities[$id])) { self::conflict(); } }
+		// Reuse the exact native receiver checks for shared stock across custom keys.
+		$stock_cart=$effective;
+		foreach ($stock_cart as &$line) { $line['quantity']=$quantities[$line['variation_id'] ?: $line['product_id']]; } unset($line);
+		self::cart($stock_cart);
 		$coupons=[];
 		foreach ([self::field($account,'applied_coupons',[]),self::field($guest,'applied_coupons',[])] as $list) {
 			if ($list===null) { continue; } if (!is_array($list) || !array_is_list($list) || count($list)>20) { self::conflict(); }
@@ -118,7 +136,7 @@ final class Cart_Session_Login_Claim {
 			foreach ($entries as $id=>$hash) {
 				if (!is_int($id) || $id<=0 || !is_string($hash) || !preg_match('/\A[a-f0-9]{64}\z/D',$hash)) { self::conflict(); }
 				$order=wc_get_order($id); $store=$order ? $order->get_data_store() : null;
-				if (!$order || get_class($order)!=='WC_Order' || !$store || get_class($store)!=='WC_Data_Store' || !self::native_store($store,'WC_Order_Data_Store_CPT')
+				if (!$order || !self::native_order($order) || !$store || get_class($store)!=='WC_Data_Store' || !self::native_store($store,'WC_Order_Data_Store_CPT')
 					|| !in_array($order->get_customer_id('edit'),[0,$user],true) || !hash_equals($hash,hash('sha256',$order->get_order_key('edit')))
 					|| (isset($receipts[$id]) && $receipts[$id]!==$hash)) { self::conflict(); }
 				$receipts[$id]=$hash;

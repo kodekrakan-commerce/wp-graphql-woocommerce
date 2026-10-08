@@ -1,7 +1,7 @@
 {
-  "WPGraphQL\\Login\\Mutation\\Login": "a636a615bad0047b136662e4dfd3b77779a3a84194321a9160f471644015e6a6",
-  "WPGraphQL\\Login\\Auth\\Auth": "c97d9ca668fab66bceab275dfe1e1ecd046bbb633c354f74c1554f6090deba3f",
-  "WPGraphQL\\Login\\Auth\\OAuthFlow": "20b100856c866f737a1b936aa11a5e79d879b5fb4a57cf10fdb881fc4b377560",
+  "WPGraphQL\\Login\\Mutation\\Login": "b0a92296637137be8fc170433b493a30a615f5fd9cbc149f6e2131ff972a021e",
+  "WPGraphQL\\Login\\Auth\\Auth": "48010930cd82c9caaa29faea5acb42b9b2415818fe5acb749a9fcbdfc95ce3b0",
+  "WPGraphQL\\Login\\Auth\\OAuthFlow": "afe33a2be1e1ec7db6ec8db0e68c7db47bd06ff9a167b9624421a9c902b98b8f",
   "WPGraphQL\\Login\\Auth\\Client": "3b050146cf3690efe5082f0af792137a9b7b33bf107200ba183c8bfe70d4fb13",
   "WPGraphQL\\Login\\Auth\\ProviderRegistry": "d95ce115c9a10ecacc46013d0141c1826464b6fa7eb765178a5fd876d4bb7788",
   "WPGraphQL\\Login\\Auth\\User": "b567e04e9a3fb3391f1cff2254cde5a6820df8c2d837bb40847045867589e662",

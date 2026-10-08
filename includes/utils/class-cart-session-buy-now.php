@@ -142,42 +142,54 @@ final class Cart_Session_Buy_Now {
 		return [ 'owner'=>(int)\get_current_user_id(), 'currency'=>strtolower( \get_woocommerce_currency() ), 'billing'=>$billing, 'shipping'=>$shipping,
 			'lines'=>$lines, 'fees'=>$fees, 'rates'=>$rates, 'tax'=>$tax, 'totals'=>array_map( [ self::class, 'decimal' ], [ $cart->get_total( 'edit' ), $cart->get_discount_total(), $cart->get_discount_tax(), $cart->get_shipping_total(), $cart->get_shipping_tax(), $cart->get_cart_contents_tax() + $cart->get_fee_tax() ] ) ];
 	}
-	private function shape_items( \WC_Order $order, string $type, array &$seen ): array {
-		// Qualify before the native factory/data-store/metadata callbacks can run.
-		$this->lifecycle->qualify_buy_now_item_sources();
+
+	private static function native_shape_items( \WC_Order $order, string $type, array &$seen ): array {
 		$map = [ 'line_item'=>[ 'WC_Order_Item_Product', 'WC_Order_Item_Product_Data_Store', 'order-item-product' ],
 			'fee'=>[ 'WC_Order_Item_Fee', 'WC_Order_Item_Fee_Data_Store', 'order-item-fee' ],
 			'shipping'=>[ 'WC_Order_Item_Shipping', 'WC_Order_Item_Shipping_Data_Store', 'order-item-shipping' ],
 			'tax'=>[ 'WC_Order_Item_Tax', 'WC_Order_Item_Tax_Data_Store', 'order-item-tax' ] ];
 		$items = $order->get_items( $type );
-		if ( ! is_array( $items ) ) { $this->fail(); }
+		if ( ! is_array( $items ) ) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 		foreach ( $items as $key=>$item ) {
-			if ( ! is_object( $item ) || get_class( $item ) !== $map[$type][0] || $type !== $item->get_type() ) { $this->fail(); }
+			if ( ! is_object( $item ) || get_class( $item ) !== $map[$type][0] || $type !== $item->get_type() ) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 			$store = $item->get_data_store();
 			if ( ! $store instanceof \WC_Data_Store || get_class( $store ) !== 'WC_Data_Store'
-				|| $store->get_current_class_name() !== $map[$type][1] || self::property( $store, 'object_type' ) !== $map[$type][2] ) { $this->fail(); }
+				|| $store->get_current_class_name() !== $map[$type][1] || self::property( $store, 'object_type' ) !== $map[$type][2] ) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 			$receiver = self::property( $store, 'instance' );
-			if ( ! is_object( $receiver ) || get_class( $receiver ) !== $map[$type][1] ) { $this->fail(); }
+			if ( ! is_object( $receiver ) || get_class( $receiver ) !== $map[$type][1] ) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 			$id = $item->get_id(); $owner = $item->get_order_id( 'edit' ); $order_id = $order->get_id();
 			if ( ! is_int( $id ) || ! is_int( $owner ) || $owner !== $order_id
-				|| ( $order_id > 0 ? ( $id <= 0 || ! is_int( $key ) || $key !== $id || isset( $seen[$id] ) ) : 0 !== $id ) ) { $this->fail(); }
+				|| ( $order_id > 0 ? ( $id <= 0 || ! is_int( $key ) || $key !== $id || isset( $seen[$id] ) ) : 0 !== $id ) ) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 			if ( $id > 0 ) { $seen[$id] = true; }
 		}
-		$this->lifecycle->qualify_buy_now_item_sources();
 		return $items;
 	}
 	private function order_shape( \WC_Order $order, array $billing_keys, array $shipping_keys ): array {
+		$this->lifecycle->qualify_buy_now_item_sources();
+		try { $shape=self::receipt_order_shape($order,$billing_keys,$shipping_keys); }
+		catch (\Throwable $error) { $this->fail(); }
+		$this->lifecycle->qualify_buy_now_item_sources(); return $shape;
+	}
+
+	private static function receipt_order_shape( \WC_Order $order, array $billing_keys, array $shipping_keys ): array {
 		$seen = [];
-		$lines = []; foreach ( $this->shape_items( $order, 'line_item', $seen ) as $i ) { $t=$i->get_taxes( 'edit' ); $lines[] = [ $i->get_product_id( 'edit' ), $i->get_variation_id( 'edit' ), $i->get_quantity( 'edit' ), self::decimal( $i->get_subtotal( 'edit' ) ), self::decimal( $i->get_total( 'edit' ) ), self::decimal( $i->get_subtotal_tax( 'edit' ) ), self::decimal( $i->get_total_tax( 'edit' ) ), self::taxes( $t['subtotal'] ), self::taxes( $t['total'] ) ]; }
-		$fees = []; foreach ( $this->shape_items( $order, 'fee', $seen ) as $i ) { $fees[] = [ $i->get_name( 'edit' ), $i->get_tax_class( 'edit' ), $i->get_tax_status( 'edit' ), self::decimal( $i->get_total( 'edit' ) ), self::decimal( $i->get_total_tax( 'edit' ) ), self::taxes( $i->get_taxes( 'edit' )['total'] ) ]; }
-		$rates = []; foreach ( $this->shape_items( $order, 'shipping', $seen ) as $i ) { $rates[] = [ $i->get_method_title( 'edit' ), $i->get_method_id( 'edit' ), (int)$i->get_instance_id( 'edit' ), self::decimal( $i->get_total( 'edit' ) ), self::taxes( $i->get_taxes( 'edit' )['total'] ) ]; }
-		$tax = []; foreach ( $this->shape_items( $order, 'tax', $seen ) as $i ) { $tax[] = [ (int)$i->get_rate_id( 'edit' ), self::decimal( $i->get_tax_total( 'edit' ) ), self::decimal( $i->get_shipping_tax_total( 'edit' ) ) ]; }
+		$lines = []; foreach ( self::native_shape_items( $order, 'line_item', $seen ) as $i ) { $t=$i->get_taxes( 'edit' ); $lines[] = [ $i->get_product_id( 'edit' ), $i->get_variation_id( 'edit' ), $i->get_quantity( 'edit' ), self::decimal( $i->get_subtotal( 'edit' ) ), self::decimal( $i->get_total( 'edit' ) ), self::decimal( $i->get_subtotal_tax( 'edit' ) ), self::decimal( $i->get_total_tax( 'edit' ) ), self::taxes( $t['subtotal'] ), self::taxes( $t['total'] ) ]; }
+		$fees = []; foreach ( self::native_shape_items( $order, 'fee', $seen ) as $i ) { $fees[] = [ $i->get_name( 'edit' ), $i->get_tax_class( 'edit' ), $i->get_tax_status( 'edit' ), self::decimal( $i->get_total( 'edit' ) ), self::decimal( $i->get_total_tax( 'edit' ) ), self::taxes( $i->get_taxes( 'edit' )['total'] ) ]; }
+		$rates = []; foreach ( self::native_shape_items( $order, 'shipping', $seen ) as $i ) { $rates[] = [ $i->get_method_title( 'edit' ), $i->get_method_id( 'edit' ), (int)$i->get_instance_id( 'edit' ), self::decimal( $i->get_total( 'edit' ) ), self::taxes( $i->get_taxes( 'edit' )['total'] ) ]; }
+		$tax = []; foreach ( self::native_shape_items( $order, 'tax', $seen ) as $i ) { $tax[] = [ (int)$i->get_rate_id( 'edit' ), self::decimal( $i->get_tax_total( 'edit' ) ), self::decimal( $i->get_shipping_tax_total( 'edit' ) ) ]; }
 		$billing = []; $shipping = [];
 		foreach ( $billing_keys as $key ) { $billing[$key] = $order->{'get_billing_' . $key}( 'edit' ); }
 		foreach ( $shipping_keys as $key ) { $shipping[$key] = is_callable( [ $order, 'get_shipping_' . $key ] ) ? $order->{'get_shipping_' . $key}( 'edit' ) : (string)$order->get_meta( '_shipping_' . $key, true, 'edit' ); }
 		return [ 'owner'=>(int)$order->get_customer_id( 'edit' ), 'currency'=>strtolower( $order->get_currency( 'edit' ) ), 'billing'=>$billing, 'shipping'=>$shipping,
 			'lines'=>$lines, 'fees'=>$fees, 'rates'=>$rates, 'tax'=>$tax, 'totals'=>array_map( [ self::class, 'decimal' ], [ $order->get_total( 'edit' ), $order->get_discount_total( 'edit' ), $order->get_discount_tax( 'edit' ), $order->get_shipping_total( 'edit' ), $order->get_shipping_tax( 'edit' ), $order->get_cart_tax( 'edit' ) ] ) ];
 	}
+
+	/** Read-only proof for a qualified claim scope; finite native items/receivers only. */
+	public static function receipt_proof(\WC_Order $order): string {
+		$keys=['first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone'];
+		return self::digest(self::receipt_order_shape($order,$keys,$keys));
+	}
+
 	public function reserve( string $attempt, string $fingerprint, array $shape ): void {
 		if ( ! $this->active || $this->record || 'woonuxt_create_buy_now_order' !== $this->name ) { $this->fail(); }
 		$this->expected = $shape; $this->record = $this->storage->reserve_buy_now_attempt( $attempt, $fingerprint, self::digest( $shape ) );

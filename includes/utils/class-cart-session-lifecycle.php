@@ -281,6 +281,7 @@ final class Cart_Session_Lifecycle {
 
 	/** Exact known owner callbacks are not a file-wide whitelist. */
 	private function owned_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
+		if ($hook==='woocommerce_persistent_cart_enabled' && method_exists($this->handler,'is_persistent_cart_callback') && $this->handler->is_persistent_cart_callback($callback)) { $this->qualified_source(QL_Session_Handler::class,$digests); return $priority===10 && $arguments===1; }
 		if ( 'all' === $hook && [ $this, 'guard_sanitizer_dispatch' ] === $callback ) {
 			return PHP_INT_MIN === $priority && 1 === $arguments;
 		}
@@ -541,15 +542,15 @@ final class Cart_Session_Lifecycle {
 		if ($this->terminal || $this->frozen === null) { $this->reject(); }
 		$this->cohort(false);
 		if ($this->handler->is_auth_detached() && ((\WC()->session ?? null)!==$this->handler || (\WC()->cart ?? null)!==$this->cart || (\WC()->customer ?? null)!==$this->customer)) { $this->reject(); }
-		foreach ([Cart_Session_Login_Claim::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
+		foreach ([Cart_Session_Login_Claim::class, Cart_Session_Buy_Now::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
 			\WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class, \WPGraphQL\Type\WPMutationType::class,
 			\WPGraphQL\Utils\InstrumentSchema::class, \WPGraphQL\Login\Mutation\Login::class, \WPGraphQL\Login\Auth\Auth::class,
 			\WPGraphQL\Login\Auth\OAuthFlow::class, 'WP_User', 'WC_Cart', 'WC_Cart_Session', 'WC_Product_Factory', 'WC_Product', 'WC_Product_Simple', 'WC_Product_Variation', 'WC_Product_Variable', 'WC_Product_Grouped', 'WC_Product_External', 'WC_Data_Store_WP', 'WC_Object_Data_Store_Interface', 'WC_Product_Data_Store_Interface', 'Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait',
 			'WC_Data', 'WC_Meta_Data', 'WC_Abstract_Legacy_Product', 'WC_Legacy_Coupon', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Order_Data_Store_Interface', 'WC_Coupon_Data_Store_Interface',
-			'WC_Data_Store', 'WC_Product_Data_Store_CPT', 'WC_Product_Variation_Data_Store_CPT', 'WC_Order', 'WC_Abstract_Order', 'WC_Order_Factory', 'WC_Order_Data_Store_CPT',
+			'WC_Data_Store', 'WC_Product_Data_Store_CPT', 'WC_Product_Variation_Data_Store_CPT', 'WC_Order', 'Automattic\\WooCommerce\\Admin\\Overrides\\Order', 'Automattic\\WooCommerce\\Admin\\Overrides\\OrderTraits', 'WC_Abstract_Order', 'WC_Order_Factory', 'WC_Order_Data_Store_CPT',
 			'WC_Coupon', 'WC_Coupon_Data_Store_CPT', 'WC_DateTime', 'function:wc_get_order', 'function:wc_get_product', 'function:wc_get_cart_item_data_hash', 'function:wc_format_coupon_code'] as $source) { $this->qualified_source($source); }
 	}
-	public function begin_login_claim_reads(): void { $this->qualify_login_claim_boundary(); if ($this->login_claim_reads || !$this->handler->is_auth_detached()) { $this->reject(); } $this->login_claim_reads=true; }
+	public function begin_login_claim_reads(): void { $this->qualify_login_claim_boundary(); if ($this->login_claim_reads || !$this->handler->is_auth_detached()) { $this->reject(); } $this->login_claim_reads=true; try { $this->qualify_buy_now_item_sources(); } catch(\Throwable $error) { $this->login_claim_reads=false; throw $error; } }
 	public function end_login_claim_reads(): void { $this->login_claim_reads=false; }
 	public function flush_login_claim_cart(): void {
 		$this->assert_objects(); $this->qualify_login_claim_boundary(); $this->cart_session->set_session();
@@ -564,7 +565,7 @@ final class Cart_Session_Lifecycle {
 	}
 	/** Exact Woo11.2 projection receivers and factories, including native metadata readers. */
 	public function qualify_buy_now_item_sources(): void {
-		$this->assert_objects(); $this->cohort( false );
+		if (!$this->login_claim_reads) { $this->assert_objects(); } $this->cohort( false );
 		foreach ( [ 'WC_Order_Factory', 'WC_Order_Item', 'WC_Order_Item_Product', 'WC_Order_Item_Fee', 'WC_Order_Item_Shipping', 'WC_Order_Item_Tax',
 			'WC_Data_Store', 'WC_Data_Store_WP', 'Abstract_WC_Order_Item_Type_Data_Store', 'WC_Order_Item_Data_Store',
 			'WC_Order_Item_Product_Data_Store', 'WC_Order_Item_Fee_Data_Store', 'WC_Order_Item_Shipping_Data_Store', 'WC_Order_Item_Tax_Data_Store',
@@ -578,7 +579,7 @@ final class Cart_Session_Lifecycle {
 	/** Refuse a foreign constructor at the last native selector, before it executes. */
 	public function guard_buy_now_data_stores( $stores ) {
 		$this->require_tail( 'woocommerce_data_stores', 'guard_buy_now_data_stores' );
-		if ( $this->handler->get_buy_now() ) {
+		if ( $this->handler->get_buy_now() || $this->login_claim_reads ) {
 			if ( ! is_array( $stores ) ) { $this->handler->fail_buy_now(); }
 			foreach ( self::BUY_NOW_ITEM_STORES as $type=>$class ) { if ( ( $stores[$type] ?? null ) !== $class ) { $this->handler->fail_buy_now(); } }
 		}
@@ -587,7 +588,7 @@ final class Cart_Session_Lifecycle {
 	}
 	public function guard_buy_now_item_store( $store ) {
 		$hook = \current_filter(); $this->require_tail( $hook, 'guard_buy_now_item_store' );
-		if ( $this->handler->get_buy_now() ) {
+		if ( ($this->handler->get_buy_now() || $this->login_claim_reads) ) {
 			$expected = self::BUY_NOW_ITEM_STORES[ substr( $hook, 12, -11 ) ] ?? null;
 			if ( null === $expected || $expected !== $store ) { $this->handler->fail_buy_now(); }
 		}
@@ -595,12 +596,12 @@ final class Cart_Session_Lifecycle {
 	}
 	public function guard_buy_now_item_metadata( $check ) {
 		$this->require_tail( 'get_order_item_metadata', 'guard_buy_now_item_metadata' );
-		if ( $this->handler->get_buy_now() && null !== $check ) { $this->handler->fail_buy_now(); }
+		if ( ($this->handler->get_buy_now() || $this->login_claim_reads) && null !== $check ) { $this->handler->fail_buy_now(); }
 		return $check;
 	}
 	public function guard_buy_now_item_classname( $class, $type, $id ) {
 		$this->require_tail( 'woocommerce_get_order_item_classname', 'guard_buy_now_item_classname' );
-		if ( $this->handler->get_buy_now() ) {
+		if ( ($this->handler->get_buy_now() || $this->login_claim_reads) ) {
 			$expected = [ 'line_item'=>'WC_Order_Item_Product', 'product'=>'WC_Order_Item_Product', 'fee'=>'WC_Order_Item_Fee', 'shipping'=>'WC_Order_Item_Shipping', 'tax'=>'WC_Order_Item_Tax' ][$type] ?? null;
 			if ( null === $expected || $expected !== $class ) { $this->handler->fail_buy_now(); }
 		}
@@ -619,7 +620,7 @@ final class Cart_Session_Lifecycle {
 	}
 	public function guard_login_claim_order_class($class,$type,$id) {
 		$this->require_tail('woocommerce_order_class','guard_login_claim_order_class');
-		if ($this->login_claim_reads && $class!=='WC_Order') { $this->reject(); } return $class;
+		if ($this->login_claim_reads && (!is_string($class) || !in_array(ltrim($class,'\\'),['WC_Order',\Automattic\WooCommerce\Admin\Overrides\Order::class],true))) { $this->reject(); } return $class;
 	}
 	public function guard_login_claim_post_metadata($check) {
 		$this->require_tail('get_post_metadata','guard_login_claim_post_metadata');

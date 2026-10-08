@@ -6,6 +6,8 @@ define('WL_NATIVE_ORDER_BOOTSTRAP_ONLY',true);require __DIR__.'/cart-session-nat
 require getenv('WL_BUY_NOW_ADAPTER_SOURCE')?:dirname(__DIR__,2).'/includes/utils/class-cart-session-buy-now.php';require __DIR__.'/cart-session-transfer-fixtures.php';
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now;use WPGraphQL\WooCommerce\Utils\Cart_Session_Storage;
 function storage_expect($condition){owned_expect($condition);}function storage_unavailable($call){owned_error($call);}
+const BUY_ORDER_CUTOVER='{"schema":1,"kind":"login_claim_buy_now_cutover","site":1,"inventory_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ready":true}';
+define('WOOGRAPHQL_LOGIN_CLAIM_CUTOVER_SHA256',hash('sha256',BUY_ORDER_CUTOVER));
 function wc_get_order_status_name($status){return $status;}
 function get_woocommerce_currencies(){return ['EUR'=>'Euro','USD'=>'Dollar'];}
 function wc_get_price_decimals(){return 2;}
@@ -20,7 +22,7 @@ final class BuyOrderStore {
  function read_items(){return [];}
 }
 function buy_order_fixture(){
- [$h]=owned_start(17);$db=new Transfer_Contract_Database();$GLOBALS['wpdb']=$db;$storage=new Cart_Session_Storage('17','wp_woocommerce_sessions',17);$storage->acquire();save_property($h,'owned_storage',$storage);
+ [$h]=owned_start(17);$db=new Transfer_Contract_Database();$db->ledger['wl_login_claim_buy_now_cutover_v1']=['value'=>BUY_ORDER_CUTOVER,'autoload'=>'no'];$GLOBALS['wpdb']=$db;$storage=new Cart_Session_Storage('17','wp_woocommerce_sessions',17);$storage->acquire();save_property($h,'owned_storage',$storage);
  $scope=new Cart_Session_Buy_Now($h,$storage,$h->get_owned_lifecycle(),'woonuxt_create_buy_now_order');save_property($h,'buy_now',$scope);save_property($scope,'active',true);
  $keys=['first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone'];$address=array_fill_keys($keys,'');
  $shape=['owner'=>17,'currency'=>'eur','billing'=>$address,'shipping'=>$address,'lines'=>[],'fees'=>[],'rates'=>[],'tax'=>[],'totals'=>['5','0','0','0','0','0']];
