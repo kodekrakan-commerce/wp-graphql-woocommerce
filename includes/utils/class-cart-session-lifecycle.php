@@ -794,6 +794,14 @@ final class Cart_Session_Lifecycle {
 			// data or any token already serialized by an earlier sibling field.
 			$this->boundary->discard( [ 'errors' => $this->rejected_response_errors( $response ) ], $status );
 		}
+		// GraphQL catches ordinary resolver/hook exceptions in ExecutionResult.
+		// A dirty cart must not be persisted merely because HTTP serialization can
+		// still succeed. Checkout creation retains its stricter durable-order path.
+		if ( $this->handler->has_owned_scope() && ! $this->handler->has_checkout_creation()
+			&& ( ( $response instanceof \GraphQL\Executor\ExecutionResult && ! empty( $response->errors ) )
+				|| ( is_array( $response ) && ! empty( $response['errors'] ) ) ) ) {
+			$this->boundary->discard( [ 'errors' => $this->rejected_response_errors( $response ) ], $status );
+		}
 		if ( $this->handler->has_checkout_creation() ) {
 			$plain = $response;
 			if ( is_object( $plain ) ) {

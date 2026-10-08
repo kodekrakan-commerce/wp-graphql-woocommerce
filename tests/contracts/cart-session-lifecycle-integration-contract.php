@@ -10,7 +10,7 @@
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
 const INTEGRATION_FIXTURE_SHA = 'c059845e60afe390e4aa7a085681fe78795514c5500b57f36d6fc2e2935b577c';
 const INTEGRATION_ADAPTER_SHA = '93c174b81d2f93da8d4c406f234a336abc823ea350ec346af2b7863f9de00254';
-const INTEGRATION_LIFECYCLE_SHA = 'ee53931b82c8a3239d6ad4e31fbbde0207cabe45fca2bf7d366103ebde2f3a57';
+const INTEGRATION_LIFECYCLE_SHA = '2bd06b461fcddf5472584227b88e01f01399572769ce91ff13467792ab2acc28';
 const INTEGRATION_HANDLER_SHA = '55cf7e9163fcd0422acde85471fc57c6e36e893032735074b3d3858629d40355';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';

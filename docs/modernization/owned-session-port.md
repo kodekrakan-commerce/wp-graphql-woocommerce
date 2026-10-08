@@ -72,3 +72,20 @@ parent's new synthetic fixture and reviewed adapter. Native renewal must use the
 repaired selected Headless payload; the old donor native-refresh runner/pins were
 not carried as a runnable selected-stack test. Provider acceptance stays in M5.
 CPT/single-site is the initial bounded target; HPOS remains separate.
+
+## Native resolver-error correction
+
+The selected PHP8.2/WordPress fixture exposed an inherited response-finalization
+gap: an ordinary exception after `addToCart` became a GraphQL error result, but
+the lifecycle still flushed the dirty cart because no identity-rejection flag
+was set. `send_response` now discards the owned cart scope and partial response
+data on ordinary array/ExecutionResult errors. Protected checkout creation keeps
+its stricter existing durable-order failure path. Detached authentication has no
+owned cart scope and is unchanged.
+
+Two genuine GraphQL executor cases reproduce the defect before the correction
+and assert zero customer/cart/cookie/complete writers afterward. All54 lifecycle
+cases pass; the affected lifecycle integration, owned-all handoff, checkout-origin
+and native Headless cookie component suites also pass under PHP8.2.34. Parent
+native failure/shutdown recheck remains separate evidence, not inferred from
+these controlled cases.

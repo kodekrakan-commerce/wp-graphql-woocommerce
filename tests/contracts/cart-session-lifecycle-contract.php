@@ -7,7 +7,7 @@
  * Set WL_WORDPRESS_SOURCE, WL_WPGRAPHQL_SOURCE, WL_MU_PLUGINS_SOURCE. PHP8.2+.
  */
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
-const LIFECYCLE_FIXTURE_SHA = '841231c9498836bbc3c37e390011d885863f03120c7e0853fd8e0f98b7f71bb4';
+const LIFECYCLE_FIXTURE_SHA = '405df869719a8a66531f7bfedfbb6e6e9abfa9aec5d312d92fea4780a88d3ed6';
 const LIFECYCLE_WP_HOOK_SHA = 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e';
 $endpoint = __DIR__ . '/cart-session-lifecycle-fixtures.php';
 $owner = dirname( __DIR__, 2 );
@@ -119,6 +119,15 @@ foreach ( [ 'transition-partial-response' => 'WL_CART_SESSION_TRANSITION_INVALID
 		[ $body, $state ] = lifecycle_child( $case ); $response = json_decode( $body, true );
 		lifecycle_expect( is_array( $response ) && ! isset( $response['data'] ) && $expected_code === $response['errors'][0]['extensions']['code'] );
 		lifecycle_expect( ( 'initial-invalid-no-scope' === $case ? ! in_array( 'synthetic.earlier.resolver', $state['events'], true ) : in_array( 'synthetic.earlier.resolver', $state['events'], true ) ) && [ 'scope.discard' ] === lifecycle_events( $state, [ 'scope.discard', 'scope.complete', 'customer.save', 'cart.set_session', 'cart.cookies', 'handler.shutdown.save' ] ) );
+	} );
+}
+
+foreach ( [ 'resolver-error-array', 'resolver-error-object' ] as $case ) {
+	lifecycle_case( $case . ' discards dirty cart after an ordinary resolver failure', function () use ( $case ) {
+		[ $body, $state ] = lifecycle_child( $case ); $response = json_decode( $body, true );
+		lifecycle_expect( is_array( $response ) && [ 'errors' ] === array_keys( $response ) && ! empty( $response['errors'] ) );
+		lifecycle_expect( in_array( 'synthetic.cart.changed', $state['events'], true ) );
+		lifecycle_expect( [ 'scope.discard' ] === lifecycle_events( $state, [ 'scope.discard', 'scope.complete', 'customer.save', 'cart.set_session', 'cart.persistent', 'cart.cookies', 'handler.shutdown.save' ] ) );
 	} );
 }
 

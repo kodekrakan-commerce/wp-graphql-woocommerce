@@ -196,6 +196,7 @@ namespace {
 	define( 'WOOGRAPHQL_CART_SESSION_CALLBACK_COHORT', $manifest );
 	$fixture_hash = getenv( 'WL_LIFECYCLE_FIXTURE_SHA' );
 	$sources = [ 'WP_Hook' => 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e' ];
+	$sources['GraphQL\\Executor\\ExecutionResult'] = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 	foreach ( [ 'WPGraphQL\\Router', 'WC_Customer', 'WC_Cart', 'WC_Cart_Session', 'WC_Payment_Gateways', QL_Session_Handler::class ] as $class ) { $sources[ $class ] = $fixture_hash; }
 	if ( 'source-wrong' === $case ) { $sources['WC_Customer'] = str_repeat( '0', 64 ); }
 	if ( 'source-missing' === $case ) { unset( $sources['WC_Cart'] ); }
@@ -274,6 +275,19 @@ namespace {
 	if ( 'header-cohort-changed' === $case ) { add_filter( 'graphql_response_headers_to_send', 'lifecycle_unknown', 5, 1 ); apply_filters( 'graphql_response_headers_to_send', [] ); exit( 3 ); }
 	if ( 'auth-cohort-changed' === $case ) { add_filter( 'graphql_authentication_error_status_code', 'lifecycle_unknown', 5, 1 ); apply_filters( 'graphql_authentication_error_status_code', 403, new \WP_Error( 'synthetic', 'Synthetic' ) ); exit( 3 ); }
 	$response = new Lifecycle_Response();
+	if ( in_array( $case, [ 'resolver-error-array', 'resolver-error-object' ], true ) ) {
+		$schema = new \GraphQL\Type\Schema( [ 'query' => new \GraphQL\Type\Definition\ObjectType( [
+			'name' => 'LifecycleFailedQuery', 'fields' => [
+				'changed' => [ 'type' => \GraphQL\Type\Definition\Type::string(), 'resolve' => static function () {
+					lifecycle_event( 'synthetic.cart.changed' ); return 'private-partial-data';
+				} ],
+				'failed' => [ 'type' => \GraphQL\Type\Definition\Type::string(), 'resolve' => static function () {
+					throw new \RuntimeException( 'Synthetic resolver failure' );
+				} ],
+			] ] ) ] );
+		$response = \GraphQL\GraphQL::executeQuery( $schema, '{ changed failed }' );
+		if ( 'resolver-error-array' === $case ) { $response = $response->toArray(); }
+	}
 	if ( in_array( $case, [ 'transition-partial-response', 'invalid-partial-response', 'initial-invalid-no-scope' ], true ) ) {
 		$schema = new \GraphQL\Type\Schema( [ 'query' => new \GraphQL\Type\Definition\ObjectType( [
 			'name' => 'LifecycleSyntheticQuery', 'fields' => [
