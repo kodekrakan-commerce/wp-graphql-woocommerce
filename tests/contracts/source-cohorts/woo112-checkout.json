@@ -1,0 +1,499 @@
+{
+  "schema": 1,
+  "versions": {
+    "wordpress": "7.1.3",
+    "woocommerce": "11.2.0",
+    "wpgraphql": "2.23.1",
+    "stripe": "11.0.1"
+  },
+  "woographql_application_revision": "9c2d5a46009f1ad54e66f4e760b43142835e9e42",
+  "scope": "Finite selected source pins and four reviewed callback descriptors; merge explicitly after reviewing actual participating callbacks. Not a runtime inventory or automatic admission. CPT/single-site only; external payment/issuer and HPOS remain gates.",
+  "source_sha256": {
+    "WP_User": "a6330b51ec04dbfe0b968a1130148aedb63e28b64fc533f24c1da563e11d5fe2",
+    "WP_Session_Tokens": "0708de7171949675139eda1e476935763f65e8a3a0cf40fc534dfffa00fb04cb",
+    "WP_User_Meta_Session_Tokens": "bd32717507322f0e15234d546c4938c8e2d092d7166d4055f8ec6815ed09daa8",
+    "WP_Hook": "b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e",
+    "function:wp_validate_auth_cookie": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777",
+    "function:wp_set_current_user": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777",
+    "function:wp_set_auth_cookie": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777",
+    "function:wp_generate_auth_cookie": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777",
+    "function:wp_insert_user": "c837321fbf722f89a080324f3c742b0c44e5853c9bd6d305cb894b5f664fc6cc",
+    "function:add_metadata": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e",
+    "function:update_metadata_by_mid": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e",
+    "function:delete_metadata_by_mid": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e",
+    "WC_Customer": "b5ca455f8880dc96317df3fe108a37174eb810b9a962e4a3c681bff36949c0ba",
+    "WC_Cart": "3c86fdbc3e587a402380cf29f71af017a3aca19b4dd02bf29ea096d017dbe9a9",
+    "WC_Cart_Session": "f704d0402be4460b63883765395165f69aae18184db4582f498137ce62f492d9",
+    "WC_Payment_Gateways": "5cafb8ae2ee340945438b9d27bebd6a635a87163efec3f08ff5164eaea4eea21",
+    "WC_Checkout": "37dc2a28f4399e1cdad226b4c73e35e37be4ed7a98197f840ac15376af664a1b",
+    "WC_Order": "82e7d9d5dc26bbce34a10d381d1fe1d18d3a3e16839b1524ff68920deefbfc39",
+    "WC_Abstract_Order": "76abebbe8b17f0c4ae2c11e462cb0c379df57c3a84ecc81461671d9be7dade8c",
+    "WC_Data_Store": "e7b9c236bb0d879c5388ba7bfe0ff0afb7775c085422d33e6206481a32178f43",
+    "WC_Order_Data_Store_CPT": "d842b74f819839f58aa476a895c8a4c3de9b74b61fcd267a2180f15dd2f05826",
+    "Abstract_WC_Order_Data_Store_CPT": "6170144e3c69a10166bbec11bba2d6d24f020ffc0e94e9252cbe573c52a49caf",
+    "WC_Data": "7a9c9f5150506a1d86324f9d95c5f6ed5db8b73ed0d3fdd0ebb341ec7b0f2daf",
+    "WC_Meta_Data": "8aa027314ad537d2dfe5207f1e8372ae14f061aacb6e5da20dac7dd1e45f4d3a",
+    "WC_Data_Store_WP": "b0be67d82d0c1f21e1cfe0077dde94855d1689e0aa6f714bb536297399e39778",
+    "Automattic\\WooCommerce\\Blocks\\Domain\\Services\\DraftOrders": "ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45",
+    "function:wc_create_new_customer": "123d157d214fd618700f4dc95866fe61da71b907eb198fbcf9989f93c1dcf72b",
+    "function:wc_set_customer_auth_cookie": "123d157d214fd618700f4dc95866fe61da71b907eb198fbcf9989f93c1dcf72b",
+    "function:wc_update_user_last_active": "123d157d214fd618700f4dc95866fe61da71b907eb198fbcf9989f93c1dcf72b",
+    "function:wc_get_order_statuses": "9065831bb61e74c99b25c3a50f91d17b1a08ceba1708a26adf18d84583575407",
+    "function:wc_get_is_paid_statuses": "9065831bb61e74c99b25c3a50f91d17b1a08ceba1708a26adf18d84583575407",
+    "WPGraphQL\\AppContext": "ddf6a8696e7e134452e6de07f11f8168dd45da70d81529c5829ccce7a43480b3",
+    "WPGraphQL\\Data\\Loader\\AbstractDataLoader": "2608a64e9a4d41c0ffd5883fb49636b2301204ab133e4aa6ac5f175a4a09c93c",
+    "WPGraphQL\\Router": "4c85426fdc7223c69358ed70e68ba45e4c5f632a4234f860ebba41d68ec32ea7",
+    "WPGraphQL\\Type\\WPMutationType": "33bfcaeec264a56c94367a9d49dfa61d1e9f21d24acfe903adca9fc4295207e7",
+    "WPGraphQL\\Utils\\InstrumentSchema": "6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c",
+    "GraphQL\\Executor\\ExecutionResult": "899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9",
+    "WPGraphQL\\Data\\Loader\\CommentAuthorLoader": "b73ccb698526698bd2615288cd78187c52094c7d46f4411ca824ff00eb9e356f",
+    "WPGraphQL\\Data\\Loader\\CommentLoader": "793a48ea40ab9c2a3be7beac3775ae5d90e84aa6200316a1eb4d215d9797356e",
+    "WPGraphQL\\Data\\Loader\\EnqueuedScriptLoader": "9c01c4c0c385a9109cdfa83f81b6685306b018cbf864b08ae8034882e269b152",
+    "WPGraphQL\\Data\\Loader\\EnqueuedStylesheetLoader": "253f5fef0dad620ef6b49ad2f3a156f7ab4012296d27636e6cee4205db91b5b4",
+    "WPGraphQL\\Data\\Loader\\PluginLoader": "d0af8b6f9d3ed8602d68db720aaab56d76cff9e21798066ce11ec8033c92d24e",
+    "WPGraphQL\\Data\\Loader\\PostObjectLoader": "d91328d5f9b34494a6278d07c86a2a9a9fea96c721ddc99fad3f64edf3598137",
+    "WPGraphQL\\Data\\Loader\\PostTypeLoader": "212200aa7eda16eaad16ef963d7531c771ee3bfc8a59fce9a6a571087159d31d",
+    "WPGraphQL\\Data\\Loader\\SettingGroupLoader": "3ac18997db5a377fe2ef2e5ead5cb3ebbbe4982cba749dfc04878ae005fe6be8",
+    "WPGraphQL\\Data\\Loader\\TaxonomyLoader": "c7a0a66d4e9235de98c740188cd8fde2edcc874e56be874e25d805fb49a0b5d7",
+    "WPGraphQL\\Data\\Loader\\TermObjectLoader": "54f61cdcb8aa8b6a8361c82321083245680b3e06dcf7bb87531731c5be8b116a",
+    "WPGraphQL\\Data\\Loader\\ThemeLoader": "e26efa40620368295f6a7e32a20133912b9beb984e248edfbf747a10247d139c",
+    "WPGraphQL\\Data\\Loader\\UserLoader": "97dc7607f99810380d107e691d41bfc8f1212c7ea704428754ce88ff850dee78",
+    "WPGraphQL\\Data\\Loader\\UserRoleLoader": "15a7844c064dfe8dc4865c91432eae6940fdd5c7d061522608357b139d14678f",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_CPT_Loader": "f9f671474d073cd8a46944e6fdbca64e4f6bfe9592e3646957564b998248c138",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Cart_Item_Loader": "fc602b09b3d906eae7e3daf20a11acb4d5e41610460a5f54d9bd43a08091cd2f",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Customer_Loader": "126a846b2f77eb960e7cbf5e048ce76e73937131a7ad2da0d8b58df6d23c1f7a",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Downloadable_Item_Loader": "c553bfb4b0cb20a3bf1193fb75620cfaedb1b870ab3e6f7c4ff3e78799ecd495",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Order_Item_Loader": "5e127c91c9879f2d27191a682e0377ead312d5e7281e37b386ad2ac3e036bc57",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Shipping_Method_Loader": "228a3cb91a0db76a01927f85185f95586dd7bde23338a134261ae3be6e30b3fd",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Shipping_Zone_Loader": "461cff852d363bf346bf24cf76e50b557fd6ba898a978b0ecdcad78a3b7751ff",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Tax_Class_Loader": "0554b0805159fb901a8ea2ec080f360ed1c301979aeb384bd4e275c2b331c0bb",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Tax_Rate_Loader": "37c3a19d7ef2116b5e517345733eda3095dd31d4ebc0a33b1a994b8ba01938e3",
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_DB_Loader": "f12de6c856d28404678476f809bf03dbe0d2298b4c5b3403ad410361a3211645",
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": "ae334f69ff880bd6831cd3f8cfdfab3b44fc022808f264fc42b15c77bb81c726",
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": "3696cb64a6c85579ff9d016ec9a8ed6ede364899fc122ccdda69e6e37e8fd9ae",
+    "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": "55cf7e9163fcd0422acde85471fc57c6e36e893032735074b3d3858629d40355",
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage": "9a0117d8951c0ef31e68deacba2d7d74d83782f990aa8fc48e7bbd69998ba299",
+    "WPGraphQL\\WooCommerce\\Mutation\\Checkout": "52fc1c1c8d497d62b5dd245a2d341b083c37d88d74f39e5def83d50fbf6ebd5c",
+    "WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation": "cb5ea92edaf1a756112f7a1dc3c5ea26cd51451c303217a59f9521500264d304",
+    "function:woonuxt_defer_stripe_checkout": "b3d303c87fae46e7525a1de580ce61d10df12db7aa4c4920bf98eee1e96c794e",
+    "WC_Stripe": "64ef1e94320c3f31148853427891086b5e7e4e7264385e8768d92634c0e78dfd",
+    "WC_Stripe_Express_Checkout_Element": "13fa1375b35201b543421df152de79415fc5020ff7b03ad5c328ae2531c97e18"
+  },
+  "files": {
+    "WP_User": {
+      "root": "wordpress",
+      "path": "wp-includes/class-wp-user.php",
+      "sha256": "a6330b51ec04dbfe0b968a1130148aedb63e28b64fc533f24c1da563e11d5fe2"
+    },
+    "WP_Session_Tokens": {
+      "root": "wordpress",
+      "path": "wp-includes/class-wp-session-tokens.php",
+      "sha256": "0708de7171949675139eda1e476935763f65e8a3a0cf40fc534dfffa00fb04cb"
+    },
+    "WP_User_Meta_Session_Tokens": {
+      "root": "wordpress",
+      "path": "wp-includes/class-wp-user-meta-session-tokens.php",
+      "sha256": "bd32717507322f0e15234d546c4938c8e2d092d7166d4055f8ec6815ed09daa8"
+    },
+    "WP_Hook": {
+      "root": "wordpress",
+      "path": "wp-includes/class-wp-hook.php",
+      "sha256": "b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e"
+    },
+    "function:wp_validate_auth_cookie": {
+      "root": "wordpress",
+      "path": "wp-includes/pluggable.php",
+      "sha256": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777"
+    },
+    "function:wp_set_current_user": {
+      "root": "wordpress",
+      "path": "wp-includes/pluggable.php",
+      "sha256": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777"
+    },
+    "function:wp_set_auth_cookie": {
+      "root": "wordpress",
+      "path": "wp-includes/pluggable.php",
+      "sha256": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777"
+    },
+    "function:wp_generate_auth_cookie": {
+      "root": "wordpress",
+      "path": "wp-includes/pluggable.php",
+      "sha256": "3a2482a65b50d62ebae75a728be98b78985d3a3f5a3e007cb2d0c1338bf05777"
+    },
+    "function:wp_insert_user": {
+      "root": "wordpress",
+      "path": "wp-includes/user.php",
+      "sha256": "c837321fbf722f89a080324f3c742b0c44e5853c9bd6d305cb894b5f664fc6cc"
+    },
+    "function:add_metadata": {
+      "root": "wordpress",
+      "path": "wp-includes/meta.php",
+      "sha256": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e"
+    },
+    "function:update_metadata_by_mid": {
+      "root": "wordpress",
+      "path": "wp-includes/meta.php",
+      "sha256": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e"
+    },
+    "function:delete_metadata_by_mid": {
+      "root": "wordpress",
+      "path": "wp-includes/meta.php",
+      "sha256": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e"
+    },
+    "WC_Customer": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-customer.php",
+      "sha256": "b5ca455f8880dc96317df3fe108a37174eb810b9a962e4a3c681bff36949c0ba"
+    },
+    "WC_Cart": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-cart.php",
+      "sha256": "3c86fdbc3e587a402380cf29f71af017a3aca19b4dd02bf29ea096d017dbe9a9"
+    },
+    "WC_Cart_Session": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-cart-session.php",
+      "sha256": "f704d0402be4460b63883765395165f69aae18184db4582f498137ce62f492d9"
+    },
+    "WC_Payment_Gateways": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-payment-gateways.php",
+      "sha256": "5cafb8ae2ee340945438b9d27bebd6a635a87163efec3f08ff5164eaea4eea21"
+    },
+    "WC_Checkout": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-checkout.php",
+      "sha256": "37dc2a28f4399e1cdad226b4c73e35e37be4ed7a98197f840ac15376af664a1b"
+    },
+    "WC_Order": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-order.php",
+      "sha256": "82e7d9d5dc26bbce34a10d381d1fe1d18d3a3e16839b1524ff68920deefbfc39"
+    },
+    "WC_Abstract_Order": {
+      "root": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-order.php",
+      "sha256": "76abebbe8b17f0c4ae2c11e462cb0c379df57c3a84ecc81461671d9be7dade8c"
+    },
+    "WC_Data_Store": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-data-store.php",
+      "sha256": "e7b9c236bb0d879c5388ba7bfe0ff0afb7775c085422d33e6206481a32178f43"
+    },
+    "WC_Order_Data_Store_CPT": {
+      "root": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-data-store-cpt.php",
+      "sha256": "d842b74f819839f58aa476a895c8a4c3de9b74b61fcd267a2180f15dd2f05826"
+    },
+    "Abstract_WC_Order_Data_Store_CPT": {
+      "root": "woocommerce",
+      "path": "includes/data-stores/abstract-wc-order-data-store-cpt.php",
+      "sha256": "6170144e3c69a10166bbec11bba2d6d24f020ffc0e94e9252cbe573c52a49caf"
+    },
+    "WC_Data": {
+      "root": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-data.php",
+      "sha256": "7a9c9f5150506a1d86324f9d95c5f6ed5db8b73ed0d3fdd0ebb341ec7b0f2daf"
+    },
+    "WC_Meta_Data": {
+      "root": "woocommerce",
+      "path": "includes/class-wc-meta-data.php",
+      "sha256": "8aa027314ad537d2dfe5207f1e8372ae14f061aacb6e5da20dac7dd1e45f4d3a"
+    },
+    "WC_Data_Store_WP": {
+      "root": "woocommerce",
+      "path": "includes/data-stores/class-wc-data-store-wp.php",
+      "sha256": "b0be67d82d0c1f21e1cfe0077dde94855d1689e0aa6f714bb536297399e39778"
+    },
+    "Automattic\\WooCommerce\\Blocks\\Domain\\Services\\DraftOrders": {
+      "root": "woocommerce",
+      "path": "src/Blocks/Domain/Services/DraftOrders.php",
+      "sha256": "ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45"
+    },
+    "function:wc_create_new_customer": {
+      "root": "woocommerce",
+      "path": "includes/wc-user-functions.php",
+      "sha256": "123d157d214fd618700f4dc95866fe61da71b907eb198fbcf9989f93c1dcf72b"
+    },
+    "function:wc_set_customer_auth_cookie": {
+      "root": "woocommerce",
+      "path": "includes/wc-user-functions.php",
+      "sha256": "123d157d214fd618700f4dc95866fe61da71b907eb198fbcf9989f93c1dcf72b"
+    },
+    "function:wc_update_user_last_active": {
+      "root": "woocommerce",
+      "path": "includes/wc-user-functions.php",
+      "sha256": "123d157d214fd618700f4dc95866fe61da71b907eb198fbcf9989f93c1dcf72b"
+    },
+    "function:wc_get_order_statuses": {
+      "root": "woocommerce",
+      "path": "includes/wc-order-functions.php",
+      "sha256": "9065831bb61e74c99b25c3a50f91d17b1a08ceba1708a26adf18d84583575407"
+    },
+    "function:wc_get_is_paid_statuses": {
+      "root": "woocommerce",
+      "path": "includes/wc-order-functions.php",
+      "sha256": "9065831bb61e74c99b25c3a50f91d17b1a08ceba1708a26adf18d84583575407"
+    },
+    "WPGraphQL\\AppContext": {
+      "root": "wpgraphql",
+      "path": "src/AppContext.php",
+      "sha256": "ddf6a8696e7e134452e6de07f11f8168dd45da70d81529c5829ccce7a43480b3"
+    },
+    "WPGraphQL\\Data\\Loader\\AbstractDataLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/AbstractDataLoader.php",
+      "sha256": "2608a64e9a4d41c0ffd5883fb49636b2301204ab133e4aa6ac5f175a4a09c93c"
+    },
+    "WPGraphQL\\Router": {
+      "root": "wpgraphql",
+      "path": "src/Router.php",
+      "sha256": "4c85426fdc7223c69358ed70e68ba45e4c5f632a4234f860ebba41d68ec32ea7"
+    },
+    "WPGraphQL\\Type\\WPMutationType": {
+      "root": "wpgraphql",
+      "path": "src/Type/WPMutationType.php",
+      "sha256": "33bfcaeec264a56c94367a9d49dfa61d1e9f21d24acfe903adca9fc4295207e7"
+    },
+    "WPGraphQL\\Utils\\InstrumentSchema": {
+      "root": "wpgraphql",
+      "path": "src/Utils/InstrumentSchema.php",
+      "sha256": "6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c"
+    },
+    "GraphQL\\Executor\\ExecutionResult": {
+      "root": "wpgraphql",
+      "path": "vendor/webonyx/graphql-php/src/Executor/ExecutionResult.php",
+      "sha256": "899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9"
+    },
+    "WPGraphQL\\Data\\Loader\\CommentAuthorLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/CommentAuthorLoader.php",
+      "sha256": "b73ccb698526698bd2615288cd78187c52094c7d46f4411ca824ff00eb9e356f"
+    },
+    "WPGraphQL\\Data\\Loader\\CommentLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/CommentLoader.php",
+      "sha256": "793a48ea40ab9c2a3be7beac3775ae5d90e84aa6200316a1eb4d215d9797356e"
+    },
+    "WPGraphQL\\Data\\Loader\\EnqueuedScriptLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/EnqueuedScriptLoader.php",
+      "sha256": "9c01c4c0c385a9109cdfa83f81b6685306b018cbf864b08ae8034882e269b152"
+    },
+    "WPGraphQL\\Data\\Loader\\EnqueuedStylesheetLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/EnqueuedStylesheetLoader.php",
+      "sha256": "253f5fef0dad620ef6b49ad2f3a156f7ab4012296d27636e6cee4205db91b5b4"
+    },
+    "WPGraphQL\\Data\\Loader\\PluginLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/PluginLoader.php",
+      "sha256": "d0af8b6f9d3ed8602d68db720aaab56d76cff9e21798066ce11ec8033c92d24e"
+    },
+    "WPGraphQL\\Data\\Loader\\PostObjectLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/PostObjectLoader.php",
+      "sha256": "d91328d5f9b34494a6278d07c86a2a9a9fea96c721ddc99fad3f64edf3598137"
+    },
+    "WPGraphQL\\Data\\Loader\\PostTypeLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/PostTypeLoader.php",
+      "sha256": "212200aa7eda16eaad16ef963d7531c771ee3bfc8a59fce9a6a571087159d31d"
+    },
+    "WPGraphQL\\Data\\Loader\\SettingGroupLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/SettingGroupLoader.php",
+      "sha256": "3ac18997db5a377fe2ef2e5ead5cb3ebbbe4982cba749dfc04878ae005fe6be8"
+    },
+    "WPGraphQL\\Data\\Loader\\TaxonomyLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/TaxonomyLoader.php",
+      "sha256": "c7a0a66d4e9235de98c740188cd8fde2edcc874e56be874e25d805fb49a0b5d7"
+    },
+    "WPGraphQL\\Data\\Loader\\TermObjectLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/TermObjectLoader.php",
+      "sha256": "54f61cdcb8aa8b6a8361c82321083245680b3e06dcf7bb87531731c5be8b116a"
+    },
+    "WPGraphQL\\Data\\Loader\\ThemeLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/ThemeLoader.php",
+      "sha256": "e26efa40620368295f6a7e32a20133912b9beb984e248edfbf747a10247d139c"
+    },
+    "WPGraphQL\\Data\\Loader\\UserLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/UserLoader.php",
+      "sha256": "97dc7607f99810380d107e691d41bfc8f1212c7ea704428754ce88ff850dee78"
+    },
+    "WPGraphQL\\Data\\Loader\\UserRoleLoader": {
+      "root": "wpgraphql",
+      "path": "src/Data/Loader/UserRoleLoader.php",
+      "sha256": "15a7844c064dfe8dc4865c91432eae6940fdd5c7d061522608357b139d14678f"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_CPT_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-cpt-loader.php",
+      "sha256": "f9f671474d073cd8a46944e6fdbca64e4f6bfe9592e3646957564b998248c138"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Cart_Item_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-cart-item-loader.php",
+      "sha256": "fc602b09b3d906eae7e3daf20a11acb4d5e41610460a5f54d9bd43a08091cd2f"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Customer_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-customer-loader.php",
+      "sha256": "126a846b2f77eb960e7cbf5e048ce76e73937131a7ad2da0d8b58df6d23c1f7a"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Downloadable_Item_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-downloadable-item-loader.php",
+      "sha256": "c553bfb4b0cb20a3bf1193fb75620cfaedb1b870ab3e6f7c4ff3e78799ecd495"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Order_Item_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-order-item-loader.php",
+      "sha256": "5e127c91c9879f2d27191a682e0377ead312d5e7281e37b386ad2ac3e036bc57"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Shipping_Method_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-shipping-method-loader.php",
+      "sha256": "228a3cb91a0db76a01927f85185f95586dd7bde23338a134261ae3be6e30b3fd"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Shipping_Zone_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-shipping-zone-loader.php",
+      "sha256": "461cff852d363bf346bf24cf76e50b557fd6ba898a978b0ecdcad78a3b7751ff"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Tax_Class_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-tax-class-loader.php",
+      "sha256": "0554b0805159fb901a8ea2ec080f360ed1c301979aeb384bd4e275c2b331c0bb"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Tax_Rate_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-tax-rate-loader.php",
+      "sha256": "37c3a19d7ef2116b5e517345733eda3095dd31d4ebc0a33b1a994b8ba01938e3"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_DB_Loader": {
+      "root": "woographql",
+      "path": "includes/data/loader/class-wc-db-loader.php",
+      "sha256": "f12de6c856d28404678476f809bf03dbe0d2298b4c5b3403ad410361a3211645"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": {
+      "root": "woographql",
+      "path": "includes/utils/class-cart-session-operation.php",
+      "sha256": "ae334f69ff880bd6831cd3f8cfdfab3b44fc022808f264fc42b15c77bb81c726"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
+      "root": "woographql",
+      "path": "includes/utils/class-cart-session-lifecycle.php",
+      "sha256": "3696cb64a6c85579ff9d016ec9a8ed6ede364899fc122ccdda69e6e37e8fd9ae"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
+      "root": "woographql",
+      "path": "includes/utils/class-ql-session-handler.php",
+      "sha256": "55cf7e9163fcd0422acde85471fc57c6e36e893032735074b3d3858629d40355"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage": {
+      "root": "woographql",
+      "path": "includes/utils/class-cart-session-storage.php",
+      "sha256": "9a0117d8951c0ef31e68deacba2d7d74d83782f990aa8fc48e7bbd69998ba299"
+    },
+    "WPGraphQL\\WooCommerce\\Mutation\\Checkout": {
+      "root": "woographql",
+      "path": "includes/mutation/class-checkout.php",
+      "sha256": "52fc1c1c8d497d62b5dd245a2d341b083c37d88d74f39e5def83d50fbf6ebd5c"
+    },
+    "WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation": {
+      "root": "woographql",
+      "path": "includes/data/mutation/class-checkout-mutation.php",
+      "sha256": "cb5ea92edaf1a756112f7a1dc3c5ea26cd51451c303217a59f9521500264d304"
+    },
+    "function:woonuxt_defer_stripe_checkout": {
+      "root": "settings",
+      "path": "includes/deferred-checkout.php",
+      "sha256": "b3d303c87fae46e7525a1de580ce61d10df12db7aa4c4920bf98eee1e96c794e"
+    },
+    "WC_Stripe": {
+      "root": "stripe",
+      "path": "includes/class-wc-stripe.php",
+      "sha256": "64ef1e94320c3f31148853427891086b5e7e4e7264385e8768d92634c0e78dfd"
+    },
+    "WC_Stripe_Express_Checkout_Element": {
+      "root": "stripe",
+      "path": "includes/payment-methods/class-wc-stripe-express-checkout-element.php",
+      "sha256": "13fa1375b35201b543421df152de79415fc5020ff7b03ad5c328ae2531c97e18"
+    }
+  },
+  "callback_descriptors": [
+    {
+      "hook": "wc_order_statuses",
+      "kind": "method",
+      "class": "Automattic\\WooCommerce\\Blocks\\Domain\\Services\\DraftOrders",
+      "method": "register_draft_order_status",
+      "instance": true,
+      "priority": 10,
+      "accepted_args": 1,
+      "sha256": "ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45",
+      "stable_registry": true,
+      "nonstreaming": true
+    },
+    {
+      "hook": "woocommerce_valid_order_statuses_for_payment",
+      "kind": "method",
+      "class": "Automattic\\WooCommerce\\Blocks\\Domain\\Services\\DraftOrders",
+      "method": "append_draft_order_post_status",
+      "instance": true,
+      "priority": 999,
+      "accepted_args": 1,
+      "sha256": "ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45",
+      "stable_registry": true,
+      "nonstreaming": true
+    },
+    {
+      "hook": "woocommerce_valid_order_statuses_for_payment_complete",
+      "kind": "method",
+      "class": "Automattic\\WooCommerce\\Blocks\\Domain\\Services\\DraftOrders",
+      "method": "append_draft_order_post_status",
+      "instance": true,
+      "priority": 999,
+      "accepted_args": 1,
+      "sha256": "ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45",
+      "stable_registry": true,
+      "nonstreaming": true
+    },
+    {
+      "hook": "graphql_woocommerce_checkout_payment_result",
+      "kind": "function",
+      "function": "woonuxt_defer_stripe_checkout",
+      "priority": 10,
+      "accepted_args": 4,
+      "sha256": "b3d303c87fae46e7525a1de580ce61d10df12db7aa4c4920bf98eee1e96c794e",
+      "stable_registry": true,
+      "nonstreaming": true
+    }
+  ],
+  "callback_review_candidates": [
+    {
+      "class": "WC_Stripe",
+      "method": "add_gateways",
+      "hook": "woocommerce_payment_gateways",
+      "priority": 10,
+      "accepted_args": 1,
+      "sha256": "64ef1e94320c3f31148853427891086b5e7e4e7264385e8768d92634c0e78dfd",
+      "disposition": "Uses the configured main gateway and UPE method instances. Preserve the already reviewed native cart/gateway configuration and receiver; this record does not activate additional gateways.",
+      "admission": "Parent must reconcile exact observed receiver/registry with existing reviewed fixture. Not part of callback_descriptors."
+    },
+    {
+      "class": "WC_Stripe_Express_Checkout_Element",
+      "method": "add_order_meta",
+      "hook": "woocommerce_checkout_order_processed",
+      "priority": 10,
+      "accepted_args": 2,
+      "sha256": "13fa1375b35201b543421df152de79415fc5020ff7b03ad5c328ae2531c97e18",
+      "disposition": "Early return for JSON GraphQL with no express_checkout_type/payment_method POST fields. If those fields exist it may save another order object/custom metadata; that express flow is not qualified by order-first deferral. Do not activate from this source record.",
+      "admission": "Parent must reconcile exact observed receiver/registry with existing reviewed fixture. Not part of callback_descriptors."
+    }
+  ]
+}

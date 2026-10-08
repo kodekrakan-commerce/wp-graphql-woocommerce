@@ -6,6 +6,7 @@ const WL_NATIVE_PENDING_SOURCE_FUNCTIONS = true;
 const WL_NATIVE_ORDER_BOOTSTRAP_ONLY = true;
 require __DIR__ . '/cart-session-native-order-save-contract.php';
 const PENDING_NATIVE_PINS = [
+ 'woocommerce.php'=>'b97e23b83646512983e727db33d855031aed42d8d9729fea8cf99977479d809c',
  'includes/abstracts/abstract-wc-data.php'=>'7a9c9f5150506a1d86324f9d95c5f6ed5db8b73ed0d3fdd0ebb341ec7b0f2daf',
  'includes/abstracts/abstract-wc-order.php'=>'76abebbe8b17f0c4ae2c11e462cb0c379df57c3a84ecc81461671d9be7dade8c',
  'includes/class-wc-order.php'=>'82e7d9d5dc26bbce34a10d381d1fe1d18d3a3e16839b1524ff68920deefbfc39',
@@ -23,7 +24,8 @@ foreach ( PENDING_NATIVE_PINS as $path=>$hash ) {
  if (!is_file($wc.'/'.$path) || !hash_equals($hash,hash_file('sha256',$wc.'/'.$path))) { fwrite(STDERR,"Pinned native pending source differs.\n");exit(2); }
 }
 foreach ( ['includes/interfaces/class-wc-object-data-store-interface.php', 'includes/interfaces/class-wc-abstract-order-data-store-interface.php', 'includes/interfaces/class-wc-order-data-store-interface.php', 'includes/class-wc-data-store.php', 'includes/data-stores/class-wc-data-store-wp.php', 'includes/data-stores/abstract-wc-order-data-store-cpt.php', 'includes/data-stores/class-wc-order-data-store-cpt.php', 'includes/wc-order-functions.php'] as $path ) { require $wc.'/'.$path; }
-define('WC_VERSION','10.6.0');
+// Selected native source is pinned above; this constant remains a declared bootstrap seam.
+define('WC_VERSION','11.2.0');
 function _x($s,...$args){return $s;}
 function wc_get_price_decimals(){return 2;}
 function get_woocommerce_currencies(){return ['EUR'=>'Euro'];}
@@ -75,7 +77,7 @@ $cases=[];
 $cases['unmodified native constructor/CPT seam reproduces raw empty despite persisted pending']=function(){
  [$h,$o,$sink,$a,$q]=pending_fixture(false);owned_expect(''===$o->get_status('edit') && 'pending'===$o->get_status());
  owned_expect(91===$o->save() && ''===$o->get_status('edit') && 'wc-pending'===$GLOBALS['pending_posts'][0]['post_status']);
- owned_expect(1===$sink->creates && 0===$sink->updates && []===$q->calls && '10.6.0'===$o->get_version('edit'));
+ owned_expect(1===$sink->creates && 0===$sink->updates && []===$q->calls && '11.2.0'===$o->get_version('edit'));
 };
 $cases['captured fresh positive Stripe materializes before sole native save with no transition']=function(){
  [$h,$o,$sink,$a,$q]=pending_fixture();owned_expect(''===$o->get_status('edit'));
@@ -84,7 +86,7 @@ $cases['captured fresh positive Stripe materializes before sole native save with
  owned_expect(false===(new ReflectionProperty($o,'status_transition'))->getValue($o));
  pending_save($h,$o,$a);$h->begin_checkout_deferred_payment($o);
  owned_expect('pending'===$o->get_status('edit') && 'wc-pending'===$GLOBALS['pending_posts'][0]['post_status'] && count($GLOBALS['pending_posts'])===1);
- owned_expect(1===$sink->creates && 0===$sink->updates && '10.6.0'===$o->get_version('edit') && null===$o->get_date_paid('edit') && ''===$o->get_transaction_id('edit') && !$o->is_paid());
+ owned_expect(1===$sink->creates && 0===$sink->updates && '11.2.0'===$o->get_version('edit') && null===$o->get_date_paid('edit') && ''===$o->get_transaction_id('edit') && !$o->is_paid());
  owned_expect([]===$GLOBALS['notes'] && []===$GLOBALS['pending_effects']);
 };
 $cases['actual native DraftOrders append preserves materialization and sole pending CPT save']=function(){
