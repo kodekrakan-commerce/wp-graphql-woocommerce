@@ -67,6 +67,10 @@ final class Cart_Session_Lifecycle {
 	private function dormant_login_claim_selector(string $hook): bool {
 		return false===$this->login_claim_reads && in_array($hook,self::LOGIN_CLAIM_SELECTORS,true);
 	}
+	/** Scope presence includes buy-now resume/readback outside its scratch DATA view. */
+	private function dormant_protected_data_store_selector(): bool {
+		return null===$this->handler->get_buy_now() && false===$this->login_claim_reads;
+	}
 	private const OWN_CALLBACKS = [
 		'graphql_process_http_request_response' => 'send_response',
 		'graphql_response_headers_to_send' => 'send_early_auth_response',
@@ -492,7 +496,7 @@ final class Cart_Session_Lifecycle {
 
 	/** Reject a changed specific-hook cohort before its non-owner callbacks run. */
 	public function guard_cohort_entry( $value ) {
-		if ($this->dormant_login_claim_selector(current_filter())) { return $value; }
+		if ($this->dormant_login_claim_selector(current_filter()) || (current_filter()==='woocommerce_data_stores' && $this->dormant_protected_data_store_selector())) { return $value; }
 		$this->cohort( false );
 		// Router prepares headers outside its execution catch. Stop before cache
 		// or auth header callbacks can touch a failed native database connection.
@@ -589,6 +593,7 @@ final class Cart_Session_Lifecycle {
 		'order-item-fee'=>'WC_Order_Item_Fee_Data_Store', 'order-item-shipping'=>'WC_Order_Item_Shipping_Data_Store', 'order-item-tax'=>'WC_Order_Item_Tax_Data_Store' ];
 	/** Refuse a foreign constructor at the last native selector, before it executes. */
 	public function guard_buy_now_data_stores( $stores ) {
+		if ($this->dormant_protected_data_store_selector()) { return $stores; }
 		$this->require_tail( 'woocommerce_data_stores', 'guard_buy_now_data_stores' );
 		if ( $this->handler->get_buy_now() || $this->login_claim_reads ) {
 			if ( ! is_array( $stores ) ) { $this->handler->fail_buy_now(); }

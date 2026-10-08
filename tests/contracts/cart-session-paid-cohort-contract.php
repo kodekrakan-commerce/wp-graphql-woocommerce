@@ -5,8 +5,8 @@
 namespace WPGraphQL\WooCommerce\Utils {
  final class QL_Session_Handler {
   public bool $failed=false;
-  public bool $buy_now=false;
-  function get_buy_now(){return $this->buy_now;}
+  public $buy_now=null;
+  function get_buy_now(){return $this->buy_now ?: null;}
   function fail_buy_now():never{$this->fail_checkout_order();}
   function protects_checkout_order(){return true;}
   function fail_checkout_order():never{$this->failed=true;throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
