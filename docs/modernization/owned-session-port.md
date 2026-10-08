@@ -97,3 +97,18 @@ asserts response health before any admitted header callback. Its regression
 failed before this change and passes afterward; all55 lifecycle cases plus
 lifecycle integration and native-cookie controls pass under PHP8.2.34. This keeps
 the typed failure boundary ahead of WordPress database-dependent formatting.
+
+### Conditional native form callbacks
+
+An explicit callback record may declare `requires_absent_post_keys`, a nonempty
+unique list of literal form keys. Qualification checks absence by key (including
+null/empty values) on every cohort observation, before any frozen receiver is
+accepted. Invalid predicates fail closed. This admits a reviewed callback's inert
+JSON path without admitting its separate native form behavior. The Stripe11.0.1
+Express `add_order_meta` receiver requires `express_checkout_type` to be absent;
+its native form branch remains unqualified. This is a request predicate in
+addition to the exact source/receiver/registry bindings, never their replacement.
+
+The focused17-case regression uses the actual qualification method and controlled
+handler/callback seams; it fails the pre-fix lifecycle at the first supplied form
+key. Native Stripe/WordPress HTTP is a separate qualification gate.

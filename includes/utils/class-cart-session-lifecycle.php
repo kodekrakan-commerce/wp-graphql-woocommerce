@@ -259,6 +259,19 @@ final class Cart_Session_Lifecycle {
 				|| ( $record['priority'] ?? null ) !== $priority || ( $record['accepted_args'] ?? null ) !== $arguments
 				|| ( 'woocommerce_checkout_order_exception' === $hook && true !== ( $record['preserves_created_order'] ?? null ) )
 				|| true !== ( $record['stable_registry'] ?? null ) || true !== ( $record['nonstreaming'] ?? null ) ) { continue; }
+			// Some installed callbacks are inert only outside a native form path.
+			// Recheck the declared request predicate on every cohort observation,
+			// including after a prior successful qualification or registry freeze.
+			if ( array_key_exists( 'requires_absent_post_keys', $record ) ) {
+				$keys = $record['requires_absent_post_keys'];
+				if ( ! is_array( $keys ) || ! array_is_list( $keys ) || [] === $keys || ! is_array( $_POST ?? [] ) ) { continue; }
+				$seen = [];
+				foreach ( $keys as $key ) {
+					if ( ! is_string( $key ) || ! preg_match( '/\A[a-zA-Z_][a-zA-Z0-9_]{0,127}\z/D', $key )
+						|| in_array( $key, $seen, true ) || array_key_exists( $key, $_POST ?? [] ) ) { continue 2; }
+					$seen[] = $key;
+				}
+			}
 			try {
 				$receiver = null;
 				if ( 'closure' === ( $record['kind'] ?? null ) && $callback instanceof \Closure ) {
