@@ -142,13 +142,33 @@ final class Cart_Session_Lifecycle {
 		throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
 	}
 
-	private function qualified_source( string $class ): void {
+	/** Raw digests belong only to one synchronous cohort scan, never an admission result. */
+	private function source_digest( string $file, ?array &$digests = null ): string|false {
+		$local = str_starts_with( $file, '/' ) && ! str_contains( $file, "\0" );
+		if ( null !== $digests && $local && isset( $digests[ $file ] ) ) { return $digests[ $file ]; }
+		$digest = hash_file( 'sha256', $file );
+		if ( null !== $digests && $local && is_string( $digest ) && is_file( $file ) ) { $digests[ $file ] = $digest; }
+		return $digest;
+	}
+
+	/** Reflection can execute an autoloader. No earlier/later digest crosses that boundary. */
+	private function source_reflection( string $class, ?array &$digests = null, ?string $method = null ): \ReflectionClass|\ReflectionMethod {
+		$autoload = ! class_exists( $class, false ) && ! interface_exists( $class, false ) && ! trait_exists( $class, false );
+		if ( $autoload && null !== $digests ) { $digests = []; }
+		try {
+			return null === $method ? new \ReflectionClass( $class ) : new \ReflectionMethod( $class, $method );
+		} finally {
+			if ( $autoload && null !== $digests ) { $digests = []; }
+		}
+	}
+
+	private function qualified_source( string $class, ?array &$digests = null ): void {
 		try {
 			$expected = is_array( $this->sources ) ? ( $this->sources[ $class ] ?? null ) : null;
 			$file = str_starts_with( $class, 'function:' )
-				? ( new \ReflectionFunction( substr( $class, 9 ) ) )->getFileName() : ( new \ReflectionClass( $class ) )->getFileName();
+				? ( new \ReflectionFunction( substr( $class, 9 ) ) )->getFileName() : $this->source_reflection( $class, $digests )->getFileName();
 			if ( ! is_string( $expected ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $expected )
-				|| ! $file || ! hash_equals( $expected, hash_file( 'sha256', $file ) ) ) {
+				|| ! $file || ! hash_equals( $expected, $this->source_digest( $file, $digests ) ) ) {
 				$this->reject();
 			}
 		} catch ( \Throwable $error ) {
@@ -223,7 +243,7 @@ final class Cart_Session_Lifecycle {
 	}
 
 	/** Exact known owner callbacks are not a file-wide whitelist. */
-	private function owned_callback( string $hook, $callback, int $priority, int $arguments ): bool {
+	private function owned_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
 		if ( 'all' === $hook && [ $this, 'guard_sanitizer_dispatch' ] === $callback ) {
 			return PHP_INT_MIN === $priority && 1 === $arguments;
 		}
@@ -241,18 +261,18 @@ final class Cart_Session_Lifecycle {
 		}
 		if ( 'graphql_response_headers_to_send' === $hook
 			&& [ $this->handler, 'add_prepared_session_header' ] === $callback ) {
-			$this->qualified_source( QL_Session_Handler::class );
+			$this->qualified_source( QL_Session_Handler::class, $digests );
 			return 10 === $priority && 1 === $arguments;
 		}
 		if ( $this->handler->is_cart_operation_callback( $hook, $callback, $priority, $arguments ) ) {
-			$this->qualified_source( Cart_Session_Operation::class );
+			$this->qualified_source( Cart_Session_Operation::class, $digests );
 			return true;
 		}
 		return false;
 	}
 
 	/** Explicit installation records pin location, signature, effects and receiver. */
-	private function qualified_callback( string $hook, $callback, int $priority, int $arguments ): bool {
+	private function qualified_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
 		if ( 'woocommerce_before_order_object_save' === $hook && PHP_INT_MIN === $priority ) { return false; }
 		foreach ( $this->manifest as $index => $record ) {
 			if ( ! is_array( $record ) || ( $record['hook'] ?? null ) !== $hook
@@ -284,14 +304,14 @@ final class Cart_Session_Lifecycle {
 					$class = is_object( $callback[0] ) ? get_class( $callback[0] ) : $callback[0];
 					if ( $class !== ( $record['class'] ?? null ) || $callback[1] !== ( $record['method'] ?? null )
 						|| is_object( $callback[0] ) !== ( $record['instance'] ?? null ) ) { continue; }
-					$reflection = new \ReflectionMethod( $class, $callback[1] );
+					$reflection = $this->source_reflection( $class, $digests, $callback[1] );
 					$receiver = is_object( $callback[0] ) ? $callback[0] : null;
 				} elseif ( 'function' === ( $record['kind'] ?? null ) && is_string( $callback ) && $callback === ( $record['function'] ?? null ) ) {
 					$reflection = new \ReflectionFunction( $callback );
 				} else { continue; }
 				$file = $reflection->getFileName(); $hash = $record['sha256'] ?? null;
 				if ( ! $file || ! is_string( $hash ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $hash )
-					|| ! hash_equals( $hash, hash_file( 'sha256', $file ) ) ) { continue; }
+					|| ! hash_equals( $hash, $this->source_digest( $file, $digests ) ) ) { continue; }
 				$binding = [ $callback, $receiver ];
 				if ( isset( $this->receivers[ $index ] ) && $this->receivers[ $index ] !== $binding ) { continue; }
 				$this->receivers[ $index ] = $binding;
@@ -361,7 +381,8 @@ final class Cart_Session_Lifecycle {
 
 	/** Compare registry objects AND their ordered callback/priority/argument entries. */
 	private function cohort( bool $freeze ): void {
-		$this->qualified_source( 'WP_Hook' );
+		$digests = [];
+		$this->qualified_source( 'WP_Hook', $digests );
 		$empty_state = $this->empty_hook_state();
 		$current = [];
 		foreach ( $this->cohort_hooks() as $hook ) {
@@ -373,8 +394,8 @@ final class Cart_Session_Lifecycle {
 					if ( ! is_int( $priority ) ) { $this->reject(); }
 					foreach ( $callbacks as $id => $entry ) {
 						$callback = $entry['function'] ?? null; $arguments = $entry['accepted_args'] ?? null;
-						if ( ! is_int( $arguments ) || ( ! $this->owned_callback( $hook, $callback, (int) $priority, $arguments )
-							&& ! $this->qualified_callback( $hook, $callback, (int) $priority, $arguments ) ) ) { $this->reject(); }
+						if ( ! is_int( $arguments ) || ( ! $this->owned_callback( $hook, $callback, (int) $priority, $arguments, $digests )
+							&& ! $this->qualified_callback( $hook, $callback, (int) $priority, $arguments, $digests ) ) ) { $this->reject(); }
 						$entries[] = [ (int) $priority, $id, $arguments, $callback ];
 					}
 				}

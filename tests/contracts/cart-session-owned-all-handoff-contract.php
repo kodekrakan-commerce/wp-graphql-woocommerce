@@ -3,7 +3,7 @@
  * claim. PHP8.2+, WL_WORDPRESS_SOURCE, WL_MU_PLUGINS_SOURCE, WL_WPGRAPHQL_SOURCE.
  * Expected source pins are literal independent runner inputs, never runtime trust. */
 error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0');
-const HANDOFF_LIFECYCLE_SHA='4437b9a8acd4f2c1c561ae8872af66ea7388c01559bd0f58bce509193213f7ec';
+const HANDOFF_LIFECYCLE_SHA='0bf18f091ed68c8d438d293a5a7d47c4c65f6208de9f9668b2e6a68d0b681714';
 const HANDOFF_FIXTURE_SHA='ec61102328bd6c17cc6d64a4d8853b8b6d63729d74b3bd68d3192e4435dd013f';
 const HANDOFF_PINS=[
     'wpdb'=>'e15403e90032dd0508811301505e491d4212de5152581a98f51b744a1a3903bd',

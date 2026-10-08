@@ -41,3 +41,13 @@ Do not use the historical protected 8106 checkout harness/database.
 
 Keep runtime lifecycle admission fail closed: these controlled test manifests
 and source pins are not a generator for installed source/callback trust.
+
+`cart-session-source-digest-contract.php` uses the actual retained lifecycle and
+selected WP_Hook with disposable PHP files/autoloaders. Its namespace `hash_file`
+counter always invokes native SHA256; it is test instrumentation, never shipped
+behavior. It verifies pass-local reuse while preserving independent expected-pin
+comparisons, fresh later/standalone checks, source drift/failure, live POST
+predicates, separate pathname identities and autoload/reentry boundaries. A host
+UID that can read mode0000 reports the unreadable-file case as skipped explicitly.
+It needs only `WL_WORDPRESS_SOURCE` and `WL_WPGRAPHQL_SOURCE` from the inputs above;
+it does not bootstrap a site, access a database or measure request latency.

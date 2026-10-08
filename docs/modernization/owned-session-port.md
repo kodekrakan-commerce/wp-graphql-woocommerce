@@ -112,3 +112,33 @@ addition to the exact source/receiver/registry bindings, never their replacement
 The focused17-case regression uses the actual qualification method and controlled
 handler/callback seams; it fails the pre-fix lifecycle at the first supplied form
 key. Native Stripe/WordPress HTTP is a separate qualification gate.
+
+### Digests within one synchronous cohort observation
+
+One `cohort()` call now passes an empty local raw SHA256 map through its source
+and callback checks. Identical absolute local-file pathnames are read once in
+that observation; every record still validates and compares its own expected
+pin. Different pathnames, including hard links, are separate keys, and wrappers
+retain uncached reads. No digest survives the scan or a later observation, even
+in the same request. Standalone source/callback checks still read afresh.
+
+Reflection of an unloaded class clears the map before and after the potential
+autoloader, including a throw. POST/empty-hook predicates, signatures, source
+locations, receivers, priority/arity, registry identity and ordered freeze checks
+remain live on every observation. Guarded-wpdb and its before-query checks are
+unchanged. This is neither a request-wide admission cache nor atomic attestation
+against an independently changing filesystem.
+
+The new22-case source-digest contract passes on host PHP8.4.11 with zero skips,
+using the actual lifecycle/WP_Hook, disposable PHP source files and a namespace
+counter that always forwards to native `hash_file`. It covers conflicting pins,
+fresh standalone/later scans, same-size drift with preserved mtime, removed,
+unreadable and replaced files, failed reads, POST drift, separate path identities,
+reentry and autoload return/throw boundaries. Temporary controls that omit either
+autoload clearing boundary, retain a static map, or skip an individual pin all
+fail. The unchanged POST/paid/pending/empty-hook/gateway contracts pass too.
+Including lifecycle, lifecycle-integration, checkout-origin and owned-all handoff,
+the focused host run passes513cases. The independent source-contract review
+found no actionable defects in the digest change or its new controls.
+These are source-component results, not installed WordPress/DB/HTTP acceptance
+or proof of a checkout latency cause. Parent owns native PHP8.2 binding/timing.
