@@ -98,6 +98,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	private $guest_marker_rejected_closed = false;
 	private $checkout_attempt;
 	private $buy_now;
+	private $login_claim_credential_expiry;
 	private $buy_now_data_active = false;
 	/** Sticky before ordinary cart retirement: late errors cannot purge its order. */
 	private $ordinary_checkout_retirement_order_id = 0;
@@ -307,6 +308,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 			$this->admitted_customer_id   = $this->_customer_id;
 			$this->_session_issued       = $token->iat;
 			$this->_session_expiration   = $token->exp;
+			$this->login_claim_credential_expiry = $token->exp;
 			$this->_session_expiring     = $token->exp - 3600;
 			$this->_has_token            = true;
 			$this->acquire_owned_storage();
@@ -940,6 +942,24 @@ class QL_Session_Handler extends WC_Session_Handler {
 			return false;
 		}
 		return true;
+	}
+
+	public function qualify_login_claim_boundary(): void { $this->owned_lifecycle->qualify_login_claim_boundary(); }
+	public function prepare_login_claim($input,$context,$info): array {
+		$this->owned_operation->enter_claim_preparation($input,$context,$info);
+		$this->assert_session_ready(); $this->assert_owned_scope(); $this->qualify_login_claim_boundary();
+		if ($this->admitted_user_id !== 0 || !$this->_has_token || !is_int($this->login_claim_credential_expiry) || $this->login_claim_credential_expiry <= time()) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+		Cart_Session_Login_Claim::revision($input['accountRevision'] ?? null);
+		$this->owned_lifecycle->flush_login_claim_cart(); $this->save_data();
+		$result=$this->owned_storage->prepare_login_claim($input['accountRevision'],$this->login_claim_credential_expiry,(int)get_current_blog_id());
+		$this->owned_operation->finish_claim_preparation(); return $result;
+	}
+	public function authenticated_login_claim(): void {
+		$frame=$this->owned_operation->consume_login_claim();
+		if (!$this->auth_detached || !$this->owned_finalized || !$this->owned_storage) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
+		$this->owned_lifecycle->begin_login_claim_reads();
+		try { $this->owned_storage->claim_login_cart($frame['claim']['token'],$frame['claim']['revision'],$frame['user']->ID,(int)get_current_blog_id()); }
+		finally { $this->owned_lifecycle->end_login_claim_reads(); }
 	}
 
 	public function detach_for_auth() {

@@ -167,6 +167,7 @@ if ( ! class_exists( '\WPGraphQL\WooCommerce\WP_GraphQL_WooCommerce' ) ) :
 			require $include_directory_path . 'utils/class-cart-session-operation.php';
 			require $include_directory_path . 'utils/class-cart-session-storage.php';
 			require $include_directory_path . 'utils/class-cart-session-buy-now.php';
+			require $include_directory_path . 'utils/class-cart-session-login-claim.php';
 			require $include_directory_path . 'utils/class-cart-session-http-boundary.php';
 			require $include_directory_path . 'utils/class-cart-session-lifecycle.php';
 			require $include_directory_path . 'utils/class-ql-session-handler.php';
@@ -353,6 +354,7 @@ if ( ! class_exists( '\WPGraphQL\WooCommerce\WP_GraphQL_WooCommerce' ) ) :
 			require $include_directory_path . 'mutation/class-cart-update-item-quantities.php';
 			require $include_directory_path . 'mutation/class-cart-update-shipping-method.php';
 			require $include_directory_path . 'mutation/class-checkout.php';
+			require $include_directory_path . 'mutation/class-prepare-guest-cart-claim.php';
 			require $include_directory_path . 'mutation/class-coupon-create.php';
 			require $include_directory_path . 'mutation/class-coupon-delete.php';
 			require $include_directory_path . 'mutation/class-coupon-update.php';

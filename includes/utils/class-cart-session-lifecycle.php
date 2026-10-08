@@ -75,6 +75,10 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_order-item-tax_data_store' => 'guard_buy_now_item_store',
 		'woocommerce_get_order_item_classname' => 'guard_buy_now_item_classname',
 		'get_order_item_metadata' => 'guard_buy_now_item_metadata',
+		'woocommerce_product_class'=>'guard_login_claim_product_class', 'woocommerce_order_class'=>'guard_login_claim_order_class',
+		'woocommerce_product_data_store'=>'guard_login_claim_store', 'woocommerce_product-variation_data_store'=>'guard_login_claim_store',
+		'woocommerce_coupon_data_store'=>'guard_login_claim_store', 'woocommerce_order_data_store'=>'guard_login_claim_store',
+		'get_post_metadata'=>'guard_login_claim_post_metadata',
 		'woocommerce_new_customer_data' => 'guard_checkout_customer_data',
 		'secure_auth_cookie' => 'capture_secure_auth', 'secure_logged_in_cookie' => 'capture_secure_logged_in',
 		'set_auth_cookie' => 'capture_auth_cookie', 'set_logged_in_cookie' => 'capture_logged_in_cookie',
@@ -93,6 +97,11 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_data_stores', 'woocommerce_order-item_data_store', 'woocommerce_order-item-product_data_store',
 		'woocommerce_order-item-fee_data_store', 'woocommerce_order-item-shipping_data_store', 'woocommerce_order-item-tax_data_store',
 		'woocommerce_get_order_item_classname', 'get_order_item_metadata',
+		'woocommerce_product_class', 'woocommerce_product_data_store', 'woocommerce_product-variation_data_store', 'woocommerce_coupon_data_store', 'woocommerce_cart_id', 'woocommerce_cart_item_data_to_validate', 'woocommerce_product_variation_get_attributes', 'woocommerce_coupon_code', 'woocommerce_persistent_cart_enabled',
+		'get_post_metadata', 'woocommerce_order_class', 'woocommerce_order_data_store', 'woocommerce_order_get_status', 'woocommerce_order_is_paid_statuses',
+		'wp_login', 'authenticate', 'wp_authenticate_user', 'wp_authenticate',
+		'graphql_login_client_init', 'graphql_login_validate_client', 'graphql_login_before_authenticate', 'graphql_login_authenticated_user_data', 'graphql_login_after_authenticate',
+		'graphql_login_pre_get_user_from_data', 'graphql_login_get_user_from_data', 'graphql_login_mapped_user_data', 'graphql_login_create_user_data', 'graphql_login_payload', 'graphql_login_after_successful_login',
 		'graphql_mutation_input', 'graphql_pre_mutate_and_get_payload',
 		'graphql_mutation_payload', 'graphql_mutation_response',
 		'woocommerce_new_customer_data', 'woocommerce_register_post', 'woocommerce_registration_errors',
@@ -129,6 +138,7 @@ final class Cart_Session_Lifecycle {
 	private $customer;
 	private $cart;
 	private $cart_session;
+	private $login_claim_reads=false;
 	private $auth_error;
 	private $auth_status;
 	private $manifest = [];
@@ -219,6 +229,10 @@ final class Cart_Session_Lifecycle {
 			'woocommerce_order-item-tax_data_store' => [ 'guard_buy_now_item_store', 1 ],
 			'woocommerce_get_order_item_classname' => [ 'guard_buy_now_item_classname', 3 ],
 			'get_order_item_metadata' => [ 'guard_buy_now_item_metadata', 1 ],
+			'woocommerce_product_class'=>['guard_login_claim_product_class',4], 'woocommerce_order_class'=>['guard_login_claim_order_class',3],
+			'woocommerce_product_data_store'=>['guard_login_claim_store',1], 'woocommerce_product-variation_data_store'=>['guard_login_claim_store',1],
+			'woocommerce_coupon_data_store'=>['guard_login_claim_store',1], 'woocommerce_order_data_store'=>['guard_login_claim_store',1],
+			'get_post_metadata'=>['guard_login_claim_post_metadata',1],
 			'secure_auth_cookie' => [ 'capture_secure_auth', 2 ], 'secure_logged_in_cookie' => [ 'capture_secure_logged_in', 3 ],
 			'set_auth_cookie' => [ 'capture_auth_cookie', 6 ], 'set_logged_in_cookie' => [ 'capture_logged_in_cookie', 6 ],
 			'send_auth_cookies' => [ 'capture_send_auth_cookies', 6 ], 'session_token_manager' => [ 'guard_session_token_manager', 1 ],
@@ -277,9 +291,9 @@ final class Cart_Session_Lifecycle {
 			return PHP_INT_MIN === $priority && 2 === $arguments;
 		}
 		if ( isset( self::OWN_CALLBACKS[ $hook ] ) && [ $this, self::OWN_CALLBACKS[ $hook ] ] === $callback ) {
-			$expected = in_array( $hook, [ 'set_auth_cookie', 'set_logged_in_cookie', 'send_auth_cookies' ], true ) ? 6
+			$expected = 'woocommerce_product_class' === $hook ? 4 : ('woocommerce_order_class' === $hook ? 3 : (in_array( $hook, [ 'set_auth_cookie', 'set_logged_in_cookie', 'send_auth_cookies' ], true ) ? 6
 				: ( in_array( $hook, [ 'secure_logged_in_cookie', 'woocommerce_get_order_item_classname' ], true ) ? 3 : ( in_array( $hook, [ 'secure_auth_cookie', 'woocommerce_create_order', 'woocommerce_checkout_create_order', 'woocommerce_new_order', 'woocommerce_after_order_object_save' ], true ) ? 2 : ( 'graphql_process_http_request_response' === $hook ? 6
-				: ( in_array( $hook, [ 'graphql_authentication_error_status_code', 'woocommerce_cart_session_initialize' ], true ) ? 2 : 1 ) ) ) );
+				: ( in_array( $hook, [ 'graphql_authentication_error_status_code', 'woocommerce_cart_session_initialize' ], true ) ? 2 : 1 ) ) ) )));
 			return PHP_INT_MAX === $priority && $expected === $arguments;
 		}
 		if ( 'graphql_response_headers_to_send' === $hook
@@ -523,6 +537,24 @@ final class Cart_Session_Lifecycle {
 		if ( $property->getValue( $this->cart_session ) !== $this->cart ) { $this->reject(); }
 	}
 
+	public function qualify_login_claim_boundary(): void {
+		if ($this->terminal || $this->frozen === null) { $this->reject(); }
+		$this->cohort(false);
+		if ($this->handler->is_auth_detached() && ((\WC()->session ?? null)!==$this->handler || (\WC()->cart ?? null)!==$this->cart || (\WC()->customer ?? null)!==$this->customer)) { $this->reject(); }
+		foreach ([Cart_Session_Login_Claim::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
+			\WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class, \WPGraphQL\Type\WPMutationType::class,
+			\WPGraphQL\Utils\InstrumentSchema::class, \WPGraphQL\Login\Mutation\Login::class, \WPGraphQL\Login\Auth\Auth::class,
+			\WPGraphQL\Login\Auth\OAuthFlow::class, 'WP_User', 'WC_Cart', 'WC_Cart_Session', 'WC_Product_Factory', 'WC_Product', 'WC_Product_Simple', 'WC_Product_Variation', 'WC_Product_Variable', 'WC_Product_Grouped', 'WC_Product_External', 'WC_Data_Store_WP', 'WC_Object_Data_Store_Interface', 'WC_Product_Data_Store_Interface', 'Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait',
+			'WC_Data', 'WC_Meta_Data', 'WC_Abstract_Legacy_Product', 'WC_Legacy_Coupon', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Order_Data_Store_Interface', 'WC_Coupon_Data_Store_Interface',
+			'WC_Data_Store', 'WC_Product_Data_Store_CPT', 'WC_Product_Variation_Data_Store_CPT', 'WC_Order', 'WC_Abstract_Order', 'WC_Order_Factory', 'WC_Order_Data_Store_CPT',
+			'WC_Coupon', 'WC_Coupon_Data_Store_CPT', 'WC_DateTime', 'function:wc_get_order', 'function:wc_get_product', 'function:wc_get_cart_item_data_hash', 'function:wc_format_coupon_code'] as $source) { $this->qualified_source($source); }
+	}
+	public function begin_login_claim_reads(): void { $this->qualify_login_claim_boundary(); if ($this->login_claim_reads || !$this->handler->is_auth_detached()) { $this->reject(); } $this->login_claim_reads=true; }
+	public function end_login_claim_reads(): void { $this->login_claim_reads=false; }
+	public function flush_login_claim_cart(): void {
+		$this->assert_objects(); $this->qualify_login_claim_boundary(); $this->cart_session->set_session();
+		$this->assert_objects();
+	}
 	public function assert_buy_now_objects(): void { $this->assert_objects(); }
 	public function qualify_buy_now( string $entry ): void {
 		if ( ! in_array( $entry, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order', 'woonuxt_resume_buy_now_order' ], true ) ) { $this->reject(); }
@@ -550,6 +582,7 @@ final class Cart_Session_Lifecycle {
 			if ( ! is_array( $stores ) ) { $this->handler->fail_buy_now(); }
 			foreach ( self::BUY_NOW_ITEM_STORES as $type=>$class ) { if ( ( $stores[$type] ?? null ) !== $class ) { $this->handler->fail_buy_now(); } }
 		}
+		if ($this->login_claim_reads) { foreach (['product'=>'WC_Product_Data_Store_CPT','product-variation'=>'WC_Product_Variation_Data_Store_CPT','coupon'=>'WC_Coupon_Data_Store_CPT','order'=>'WC_Order_Data_Store_CPT'] as $type=>$class) { if (($stores[$type] ?? null)!==$class) { $this->reject(); } } }
 		return $stores;
 	}
 	public function guard_buy_now_item_store( $store ) {
@@ -572,6 +605,25 @@ final class Cart_Session_Lifecycle {
 			if ( null === $expected || $expected !== $class ) { $this->handler->fail_buy_now(); }
 		}
 		return $class;
+	}
+
+	public function guard_login_claim_store($store) {
+		$hook=current_filter(); $this->require_tail($hook,'guard_login_claim_store');
+		$expected=['woocommerce_product_data_store'=>'WC_Product_Data_Store_CPT','woocommerce_product-variation_data_store'=>'WC_Product_Variation_Data_Store_CPT','woocommerce_coupon_data_store'=>'WC_Coupon_Data_Store_CPT','woocommerce_order_data_store'=>'WC_Order_Data_Store_CPT'][$hook] ?? null;
+		if ($this->login_claim_reads && $store!==$expected) { $this->reject(); } return $store;
+	}
+	public function guard_login_claim_product_class($class,$type,$post_type,$id) {
+		$this->require_tail('woocommerce_product_class','guard_login_claim_product_class');
+		$expected=['simple'=>'WC_Product_Simple','variation'=>'WC_Product_Variation','variable'=>'WC_Product_Variable','grouped'=>'WC_Product_Grouped','external'=>'WC_Product_External'][$type] ?? null;
+		if ($this->login_claim_reads && ($expected===null || $class!==$expected)) { $this->reject(); } return $class;
+	}
+	public function guard_login_claim_order_class($class,$type,$id) {
+		$this->require_tail('woocommerce_order_class','guard_login_claim_order_class');
+		if ($this->login_claim_reads && $class!=='WC_Order') { $this->reject(); } return $class;
+	}
+	public function guard_login_claim_post_metadata($check) {
+		$this->require_tail('get_post_metadata','guard_login_claim_post_metadata');
+		if ($this->login_claim_reads && $check!==null) { $this->reject(); } return $check;
 	}
 
 	public function buy_now_customer_saving( $customer ): void {

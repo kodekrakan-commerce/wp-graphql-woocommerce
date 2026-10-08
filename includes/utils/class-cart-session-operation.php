@@ -39,6 +39,16 @@ final class Cart_Session_Operation {
 	private $buy_now_invocation;
 	private $buy_now_receiver;
 	private $buy_now_state = 'absent';
+	private $claim_key;
+	private $claim_receiver;
+	private $claim_info;
+	private $claim_context;
+	private $claim_input;
+	private $claim_state = 'absent';
+	private $login_claim_requested=false;
+	private $login_receiver;
+	private $login_input;
+	private $login_state = 'absent';
 	private $response_key;
 	private $provider_login = false;
 	private $provider_input;
@@ -114,6 +124,15 @@ final class Cart_Session_Operation {
 			}
 		} else {
 			$this->handler->assert_session_ready();
+		}
+		if (1 === count($info->path) && (($this->claim_key !== null && $info->fieldName === 'prepareGuestCartClaim') || ($this->purpose === 'login' && ($this->provider_login || $this->login_claim_requested) && $info->fieldName === 'login'))) {
+			if (!$resolver instanceof \Closure) { $this->reject(); }
+			$r = new \ReflectionFunction($resolver); $receiver = $r->getClosureThis();
+			$f = new \ReflectionMethod(\WPGraphQL\Type\WPMutationType::class, 'get_resolver');
+			if (!$receiver instanceof \WPGraphQL\Type\WPMutationType || get_class($receiver) !== \WPGraphQL\Type\WPMutationType::class
+				|| $r->getFileName() !== $f->getFileName() || $r->getStartLine() !== $f->getStartLine()+1 || $r->getClosureScopeClass()?->getName() !== \WPGraphQL\Type\WPMutationType::class) { $this->reject(); }
+			if ($this->purpose === 'login') { if ($this->login_receiver !== null) { $this->reject(); } $this->login_receiver = $receiver; }
+			else { if ($this->claim_receiver !== null) { $this->reject(); } $this->claim_receiver=$receiver; $this->claim_info=$info; $this->claim_context=$context; }
 		}
 		if ( null !== $this->buy_now_name && 1 === count( $info->path ) && '__typename' !== $info->fieldName ) {
 			if ( $info->fieldName !== $this->buy_now_name || $info->path[0] !== $this->buy_now_key || 'absent' !== $this->buy_now_state ) { $this->reject(); }
@@ -227,10 +246,26 @@ final class Cart_Session_Operation {
 
 	/** Compare-only terminal observation, never return a permit or invoke a callback. */
 	public function capture_checkout_origin( $pre, $name, $callback, $input, $context, $info ) {
-		if ( $this->handler->is_graphql_session() && is_string( $name ) && ( 'refreshToken' === lcfirst( $name ) || ( $this->provider_login && 'login' === lcfirst( $name ) ) ) ) {
-			// The terminal filter also refuses an earlier filter's replacement auth payload.
-			return $this->before_mutation( $pre, $name, $callback, $input, $context, $info );
+		if ($this->handler->is_graphql_session() && is_string($name) && 'login' === lcfirst($name)) {
+			$this->before_mutation($pre,$name,$callback,$input,$context,$info);
+			if (!$this->provider_login && !array_key_exists('guestCartClaim',$input) && !array_key_exists('accountRevision',$input)) { return $pre; }
+			$this->assert_provider_entry($callback);
+			$this->assert_native_receiver($this->login_receiver,$callback,$name);
+			if ($pre !== null || $this->login_state !== 'absent') { $this->reject(); }
+			$this->login_input=$this->checkout_value($input); $this->login_state='captured';
+			return $pre;
 		}
+		if ($this->handler->is_graphql_session() && $name === 'prepareGuestCartClaim') {
+			$this->checkout_boundary();
+			if ($this->claim_key === null || $pre !== null || $this->claim_state !== 'absent' || $info !== $this->claim_info || $context !== $this->claim_context
+				|| !is_array($input) || (int)get_current_user_id() !== 0 || $this->starting_identity !== 0) { $this->reject(); }
+			$this->assert_native_receiver($this->claim_receiver,$callback,$name);
+			$r=new \ReflectionFunction($callback); $f=new \ReflectionMethod(\WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class,'mutate_and_get_payload');
+			if (!$callback instanceof \Closure || $r->getFileName() !== $f->getFileName() || $r->getClosureScopeClass()?->getName() !== \WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class
+				|| !$r->isStatic() || $r->getClosureThis() !== null || $r->getStartLine() !== $f->getStartLine()+1 || $r->getStaticVariables() !== []) { $this->reject(); }
+			$this->handler->qualify_login_claim_boundary(); $this->claim_input=$this->checkout_value($input); $this->claim_state='captured'; return $pre;
+		}
+		if ($this->handler->is_graphql_session() && is_string($name) && 'refreshToken' === lcfirst($name)) { return $this->before_mutation($pre,$name,$callback,$input,$context,$info); }
 		if ( $this->handler->is_graphql_session() && in_array( $name, [ 'quoteBuyNow', 'createBuyNowOrder', 'resumeBuyNowOrder' ], true ) ) {
 			return $this->capture_buy_now_origin( $pre, $name, $callback, $input, $context, $info );
 		}
@@ -339,6 +374,12 @@ final class Cart_Session_Operation {
 		foreach ( $roots as $key => $nodes ) { if ( '__typename' !== $nodes[0]->name->value ) { $checkout_roots[ $key ] = $nodes; } }
 		if ( $type === $info->schema->getMutationType() && 0 === (int) get_current_user_id() && 1 === count( $checkout_roots )
 			&& 'checkout' === current( $checkout_roots )[0]->name->value ) { $this->checkout_eligible_key = key( $checkout_roots ); }
+		foreach ($checkout_roots as $key=>$nodes) {
+			if ($nodes[0]->name->value === 'prepareGuestCartClaim') {
+				if ($type !== $info->schema->getMutationType() || count($checkout_roots) !== 1 || count($nodes) !== 1 || (int)get_current_user_id() !== 0) { $this->reject(); }
+				$this->claim_key=$key;
+			}
+		}
 		$buy_now = [];
 		foreach ( $checkout_roots as $key => $nodes ) {
 			if ( in_array( $nodes[0]->name->value, [ 'quoteBuyNow', 'createBuyNowOrder', 'resumeBuyNowOrder' ], true ) ) { $buy_now[$key] = $nodes; }
@@ -374,6 +415,7 @@ final class Cart_Session_Operation {
 		}
 		$field = $type->getField( $this->purpose );
 		$arguments = Values::getArgumentValues( $field, $nodes[0], $info->variableValues );
+		if ($this->purpose==='login') { $initial=$arguments['input'] ?? []; $this->login_claim_requested=array_key_exists('guestCartClaim',$initial) || array_key_exists('accountRevision',$initial); }
 		if ( 'login' === $this->purpose && ( 'password' !== ( $arguments['input']['provider'] ?? null )
 			|| 'WlProviderLogin' === ( $info->operation->name->value ?? null ) ) ) {
 			$this->assert_provider_shape( $info );
@@ -396,6 +438,29 @@ final class Cart_Session_Operation {
 		foreach ( $nodes as $node ) {
 			$this->inspect_payload( $node->selectionSet, $payload_type, $info, [ $this->purpose ] );
 		}
+	}
+
+	private function assert_native_receiver($receiver,$callback,$name): void {
+		if (!$receiver) { $this->reject(); }
+		$config=(new \ReflectionProperty(\WPGraphQL\Type\WPMutationType::class,'config'))->getValue($receiver);
+		$native=(new \ReflectionProperty(\WPGraphQL\Type\WPMutationType::class,'mutation_name'))->getValue($receiver);
+		if ($native !== $name || ($config['mutateAndGetPayload'] ?? null) !== $callback) { $this->reject(); }
+	}
+	public function enter_claim_preparation($input,$context,$info): void {
+		$this->checkout_boundary();
+		if ($this->claim_state !== 'captured' || $input !== $this->claim_input || $info !== $this->claim_info || $context !== $this->claim_context || (int)get_current_user_id() !== 0) { $this->reject(); }
+		$this->claim_state='entered';
+	}
+	public function finish_claim_preparation(): void { if ($this->claim_state !== 'entered') { $this->reject(); } $this->claim_state='closed'; }
+	/** User/input authority comes only from Headless's private pre-credential frame. */
+	public function consume_login_claim(): array {
+		$this->handler->qualify_login_claim_boundary();
+		if ($this->purpose !== 'login' || $this->login_state !== 'captured' || !$this->handler->is_auth_detached() || (int)get_current_user_id() !== $this->starting_identity || $this->starting_identity !== 0) { $this->reject(); }
+		$this->login_state='consumed';
+		$frame=\WPGraphQL\Login\Auth\Auth::consume_guest_claim_frame();
+		if (($frame['input'] ?? null) !== $this->login_input || !($frame['user'] ?? null) instanceof \WP_User || get_class($frame['user']) !== 'WP_User'
+			|| !is_int($frame['user']->ID) || $frame['user']->ID <= 0 || !is_array($frame['claim'] ?? null)) { $this->reject(); }
+		return $frame;
 	}
 
 	/** Only the fixed BFF operation; formatting/comments do not grant broader selections. */
@@ -523,6 +588,7 @@ GRAPHQL
 
 	/** Verify the callback's completed account identity before any payload field. */
 	public function mutation_response( $payload, $input, $unfiltered_input, $context, $info, $mutation_name ) {
+		if ($this->claim_key !== null) { if ($this->claim_state !== 'closed' || $info !== $this->claim_info || $input !== $this->claim_input || $mutation_name !== 'prepareGuestCartClaim') { $this->reject(); } return; }
 		if ( null !== $this->buy_now_name ) {
 			if ( $this->failed || 'closed' !== $this->buy_now_state || $mutation_name !== $this->buy_now_name
 				|| ! $info instanceof ResolveInfo || $this->operation !== $info->operation || $this->schema !== $info->schema

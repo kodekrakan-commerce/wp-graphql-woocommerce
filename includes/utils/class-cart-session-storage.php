@@ -424,6 +424,12 @@ final class Cart_Session_Storage {
 				$this->fail();
 			}
 			$marker = json_decode( $value, true, 8, JSON_THROW_ON_ERROR );
+			if (is_array($marker) && ($marker['kind'] ?? null)==='login_guest_retirement') {
+				if (array_keys($marker)!==['schema','kind','source_tuple_sha256','destination_tuple_sha256','claim_sha256'] || $marker['schema']!==1 || $marker['source_tuple_sha256']!==$source
+					|| !is_string($marker['destination_tuple_sha256']) || !preg_match('/\A[a-f0-9]{64}\z/D',$marker['destination_tuple_sha256']) || !is_string($marker['claim_sha256']) || !preg_match('/\A[a-f0-9]{64}\z/D',$marker['claim_sha256'])
+					|| json_encode($marker,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)!==$value) { $this->fail(); }
+				return true;
+			}
 			if ( ! is_array( $marker ) || array_keys( $marker ) !== [ 'schema', 'kind', 'source_tuple_sha256', 'destination_tuple_sha256', 'operation_uuid' ]
 				|| 1 !== $marker['schema'] || 'checkout_guest_retirement' !== $marker['kind']
 				|| $source !== $marker['source_tuple_sha256'] || ! is_string( $marker['destination_tuple_sha256'] )
@@ -554,6 +560,35 @@ final class Cart_Session_Storage {
 		} catch ( \Throwable $error ) { $this->transfer_failure(); }
 	}
 
+	private function buy_now_index_key(): string { return 'wl_buy_now_owner_v1_' . hash('sha256',$this->tuple_hash($this->customer_id).':'.$this->user_id); }
+	private function require_login_claim_cutover(int $site): void {
+		$this->pin_options_table($this->driver->options);
+		$value=$this->transfer_read('SELECT option_value FROM %i WHERE option_name = %s',[$this->options_table,'wl_login_claim_buy_now_cutover_v1'],'get_var');
+		$pin=defined('WOOGRAPHQL_LOGIN_CLAIM_CUTOVER_SHA256') ? WOOGRAPHQL_LOGIN_CLAIM_CUTOVER_SHA256 : null;
+		if (!is_string($value) || !is_string($pin) || !preg_match('/\A[a-f0-9]{64}\z/D',$pin) || !hash_equals($pin,hash('sha256',$value))) { $this->fail(); }
+		$r=json_decode($value,true,8,JSON_THROW_ON_ERROR);
+		if (!is_array($r) || array_keys($r)!==['schema','kind','site','inventory_sha256','ready'] || $r['schema']!==1 || $r['kind']!=='login_claim_buy_now_cutover'
+			|| $r['site']!==$site || $r['ready']!==true || !is_string($r['inventory_sha256']) || !preg_match('/\A[a-f0-9]{64}\z/D',$r['inventory_sha256']) || json_encode($r,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)!==$value) { $this->fail(); }
+	}
+	private function read_buy_now_index(): array {
+		$this->pin_options_table($this->driver->options); $key=$this->buy_now_index_key();
+		$row=$this->transfer_read('SELECT option_value, autoload FROM %i WHERE option_name = %s',[$this->options_table,$key],'get_row');
+		if ($row===null) { return [null,[]]; }
+		if (!is_object($row) || !is_string($row->option_value ?? null) || ($row->autoload ?? null)!=='no') { $this->fail(); }
+		$r=json_decode($row->option_value,true,16,JSON_THROW_ON_ERROR);
+		if (!is_array($r) || array_keys($r)!==['schema','kind','owner','entries'] || $r['schema']!==1 || $r['kind']!=='buy_now_owner' || $r['owner']!==$key
+			|| !is_array($r['entries']) || count($r['entries'])>10 || json_encode($r,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)!==$row->option_value) { $this->fail(); }
+		foreach ($r['entries'] as $canonical=>$entry) {
+			if (!is_array($entry) || array_keys($entry)!==['attempt','phase','order_id'] || !is_string($entry['attempt']) || $canonical!==$this->buy_now_key($entry['attempt'])
+				|| !in_array($entry['phase'],['pending','complete'],true) || !is_int($entry['order_id']) || $entry['order_id']<0 || ($entry['phase']==='complete' && $entry['order_id']===0)) { $this->fail(); }
+		}
+		return [$row->option_value,$r['entries']];
+	}
+	private function update_buy_now_index(?string $before,array $entries): void {
+		$key=$this->buy_now_index_key(); $value=json_encode(['schema'=>1,'kind'=>'buy_now_owner','owner'=>$key,'entries'=>$entries],JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+		if ($before===null) { $this->transfer_command('INSERT INTO %i (`option_name`, `option_value`, `autoload`) VALUES (%s, %s, %s)',[$this->options_table,$key,$value,'no'],1); }
+		elseif ($before!==$value) { $this->transfer_command('UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s AND autoload = %s',[$this->options_table,$value,$key,$before,'no'],1); }
+	}
 	/** Durable per-owner UUID fence; the existing session lock serializes every phase. */
 	private function buy_now_key( string $attempt ): string {
 		if ( ! preg_match( '/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D', $attempt ) ) { $this->fail(); }
@@ -564,7 +599,7 @@ final class Cart_Session_Storage {
 			$this->pin_options_table( $this->driver->options );
 			$key = $this->buy_now_key( $attempt );
 			$row = $this->transfer_read( 'SELECT option_value, autoload FROM %i WHERE option_name = %s', [ $this->options_table, $key ], 'get_row' );
-			if ( null === $row ) { return false; }
+			if (null===$row) { [, $entries]=$this->read_buy_now_index(); if (isset($entries[$key])) { $this->fail(); } return false; }
 			if ( ! is_object( $row ) || ! isset( $row->option_value, $row->autoload ) || 'no' !== $row->autoload || ! is_string( $row->option_value ) ) { $this->fail(); }
 			$r = json_decode( $row->option_value, true, 16, JSON_THROW_ON_ERROR );
 			if ( ! is_array( $r ) || array_keys( $r ) !== [ 'schema', 'kind', 'owner', 'attempt', 'fingerprint', 'phase', 'order_id', 'proof' ]
@@ -573,18 +608,26 @@ final class Cart_Session_Storage {
 				|| ! in_array( $r['phase'], [ 'pending', 'complete' ], true ) || ! is_int( $r['order_id'] ) || $r['order_id'] < 0
 				|| ( 'complete' === $r['phase'] && 0 === $r['order_id'] ) || ! is_string( $r['proof'] ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $r['proof'] )
 				|| json_encode( $r, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ) !== $row->option_value ) { $this->fail(); }
+			$this->require_login_claim_cutover((int)get_current_blog_id());
+			[, $entries]=$this->read_buy_now_index();
+			if (($entries[$key] ?? null)!==['attempt'=>$r['attempt'],'phase'=>$r['phase'],'order_id'=>$r['order_id']]) { $this->fail(); }
 			return $r;
 		} catch ( \Throwable $error ) { $this->transfer_failure(); }
 	}
 	public function reserve_buy_now_attempt( string $attempt, string $fingerprint, string $proof ): array {
 		try {
 			if ( $this->buy_now_busy || false !== $this->read_buy_now_attempt( $attempt ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $fingerprint ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $proof ) ) { $this->fail(); }
+			$this->require_login_claim_cutover((int)get_current_blog_id());
+			[$index_before,$entries]=$this->read_buy_now_index(); if (count($entries)>=10) { $this->fail(); }
+			if ($this->user_id===0 && ($this->read_retirement_marker($this->driver->options) || $this->read_creation_marker($this->driver->options))) { $this->fail(); }
 			$this->buy_now_busy = true; $this->qualify_transfer_tables();
 			$r = [ 'schema'=>1, 'kind'=>'buy_now', 'owner'=>$this->buy_now_key( $attempt ), 'attempt'=>$attempt, 'fingerprint'=>$fingerprint, 'phase'=>'pending', 'order_id'=>0, 'proof'=>$proof ];
 			$this->transfer_command( 'START TRANSACTION', [], 0 );
 			$this->transfer_command( 'INSERT INTO %i (`option_name`, `option_value`, `autoload`) VALUES (%s, %s, %s)', [ $this->options_table, $r['owner'], json_encode( $r, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ), 'no' ], 1 );
+			$entries[$r['owner']]=['attempt'=>$r['attempt'],'phase'=>$r['phase'],'order_id'=>$r['order_id']]; $this->update_buy_now_index($index_before,$entries);
 			$this->transfer_command( 'COMMIT', [], 0 ); $this->buy_now_busy = false;
 			if ( $r !== $this->read_buy_now_attempt( $attempt ) ) { $this->fail(); }
+			$this->evict_key($r['owner'],'options'); $this->evict_key($this->buy_now_index_key(),'options');
 			return $r;
 		} catch ( \Throwable $error ) { $this->transfer_failure(); }
 	}
@@ -593,6 +636,7 @@ final class Cart_Session_Storage {
 		try {
 			if ( $this->buy_now_busy || $id <= 0 || 'pending' !== ( $before['phase'] ?? null ) || $before !== $this->read_buy_now_attempt( $before['attempt'] )
 				|| ( $complete ? $id !== $before['order_id'] : 0 !== $before['order_id'] ) || ( $complete && ( null === $data || $expiry <= 0 ) ) ) { $this->fail(); }
+			[$index_before,$entries]=$this->read_buy_now_index();
 			$this->buy_now_busy = true; $this->qualify_transfer_tables();
 			$after = $before; $after['order_id'] = $id; $after['phase'] = $complete ? 'complete' : 'pending';
 			$this->transfer_command( 'START TRANSACTION', [], 0 );
@@ -600,11 +644,146 @@ final class Cart_Session_Storage {
 				$this->checked_write( 'INSERT INTO %i (session_key, session_value, session_expiry) VALUES (%s, %s, %d) ON DUPLICATE KEY UPDATE session_value = VALUES(session_value), session_expiry = VALUES(session_expiry)', [ $this->table, $this->customer_id, serialize( $data ), $expiry ] );
 			}
 			$this->transfer_command( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s AND autoload = %s', [ $this->options_table, json_encode( $after, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ), $before['owner'], json_encode( $before, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ), 'no' ], 1 );
+			$entries[$after['owner']]=['attempt'=>$after['attempt'],'phase'=>$after['phase'],'order_id'=>$after['order_id']]; $this->update_buy_now_index($index_before,$entries);
 			$this->transfer_command( 'COMMIT', [], 0 ); $this->buy_now_busy = false;
 			if ( $after !== $this->read_buy_now_attempt( $before['attempt'] ) ) { $this->fail(); }
 			if ( $complete ) { $this->evict_session_cache(); }
+			$this->evict_key($after['owner'],'options'); $this->evict_key($this->buy_now_index_key(),'options');
 			return $after;
 		} catch ( \Throwable $error ) { $this->transfer_failure(); }
+	}
+
+	private static function login_claim_key(string $token): string {
+		if (!preg_match('/\A[A-Za-z0-9_-]{43}\z/D',$token) || rtrim(strtr(base64_encode(base64_decode(strtr($token,'-_','+/').'=',true) ?: ''),'+/','-_'),'=')!==$token) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+		return 'wl_guest_cart_claim_v1_'.hash('sha256',$token);
+	}
+	private function read_login_claim(string $token,int $site): array {
+		$this->pin_options_table($this->driver->options);
+		$key=self::login_claim_key($token); $row=$this->transfer_read('SELECT option_value, autoload FROM %i WHERE option_name = %s',[$this->options_table,$key],'get_row');
+		if (!is_object($row) || !is_string($row->option_value ?? null) || ($row->autoload ?? null)!=='no') { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+		$r=json_decode($row->option_value,true,16,JSON_THROW_ON_ERROR);
+		if (!is_array($r) || array_keys($r)!==['schema','kind','source','source_tuple_sha256','site','snapshot_sha256','credential_expiry','revision','created','expires','phase','destination']
+			|| $r['schema']!==1 || $r['kind']!=='guest_login_claim' || !is_string($r['source']) || !preg_match('/\A(?:[a-f0-9]{32}|t_[a-f0-9]{30})\z/D',$r['source'])
+			|| $r['source_tuple_sha256']!==$this->tuple_hash($r['source']) || $r['site']!==$site || !is_string($r['snapshot_sha256']) || !preg_match('/\A[a-f0-9]{64}\z/D',$r['snapshot_sha256'])
+			|| !is_int($r['credential_expiry']) || !is_int($r['created']) || !is_int($r['expires']) || $r['expires']>$r['credential_expiry'] || $r['expires']-$r['created']>600 || $r['expires']<=$r['created']
+			|| !is_string($r['revision']) || Cart_Session_Login_Claim::revision($r['revision'])!==$r['revision'] || !in_array($r['phase'],['prepared','claimed'],true)
+			|| ($r['phase']==='prepared' ? $r['destination']!==null : (!is_string($r['destination']) || !preg_match('/\A[a-f0-9]{64}\z/D',$r['destination'])))
+			|| json_encode($r,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)!==$row->option_value) { $this->fail(); }
+		return [$r,$row->option_value];
+	}
+	/** Capability discovery under its own checked lock; then reread under both cart locks. */
+	public static function inspect_login_claim(string $token,string $revision,int $site): array {
+		$key=self::login_claim_key($token); $db=$GLOBALS['wpdb'] ?? null;
+		$s=new self('t_'.substr(hash('sha256',$token),0,30),($db->prefix ?? '').'woocommerce_sessions');
+		try {
+			$s->handle=$db->begin_owned_scope([hash('sha256',DB_NAME.':'.($db->options ?? '').':'.$key)],5); $s->state='active'; $s->assert_owned();
+			$s->require_login_claim_cutover($site); [$claim]=$s->read_login_claim($token,$site);
+			if ($claim['phase']!=='prepared' || $claim['revision']!==$revision || $claim['created']>time() || $claim['expires']<=time() || $claim['credential_expiry']<=time()) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+			$s->seal(); $s->release(); return $claim;
+		} catch (\Throwable $error) { try {$s->abort();} catch(\Throwable $ignored) {} throw $error instanceof Cart_Session_Error ? $error : new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
+	}
+	public function prepare_login_claim(string $revision,int $credential_expiry,int $site): array {
+		try {
+			$this->assert_active(); $this->require_login_claim_cutover($site); Cart_Session_Login_Claim::revision($revision);
+			if ($this->user_id!==0 || $credential_expiry<=time() || $this->read_retirement_marker($this->driver->options) || $this->read_creation_marker($this->driver->options)) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+			$snapshot=$this->raw_session_snapshot($this->customer_id);
+			if ($snapshot===null || $snapshot['expiry']<=time()) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+			$token=rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'='); $now=time(); $expires=min($now+600,$credential_expiry);
+			$r=['schema'=>1,'kind'=>'guest_login_claim','source'=>$this->customer_id,'source_tuple_sha256'=>$this->tuple_hash($this->customer_id),'site'=>$site,
+				'snapshot_sha256'=>hash('sha256',serialize($snapshot)),'credential_expiry'=>$credential_expiry,'revision'=>$revision,'created'=>$now,'expires'=>$expires,'phase'=>'prepared','destination'=>null];
+			$this->qualify_transfer_tables(); $this->transfer_command('START TRANSACTION',[],0);
+			$this->transfer_command('INSERT INTO %i (`option_name`, `option_value`, `autoload`) VALUES (%s, %s, %s)',[$this->options_table,self::login_claim_key($token),json_encode($r,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),'no'],1);
+			$this->transfer_command('COMMIT',[],0);
+			if ($this->read_login_claim($token,$site)[0]!==$r) { $this->fail(); }
+			return ['claimToken'=>$token,'accountRevision'=>$revision,'expiresAt'=>$expires];
+		} catch(\Throwable $error) { if ($error instanceof Cart_Session_Error && $error->getExtensions()['code']===Cart_Session_Error::INVALID) { throw $error; } $this->transfer_failure(); }
+	}
+	private function login_meta_snapshot(int $site): array {
+		$table=$this->driver->usermeta ?? null;
+		if (!is_string($table) || !$this->valid_identifier($table) || $table!==$this->driver->base_prefix.'usermeta') { $this->fail(); }
+		$rows=$this->transfer_read('SELECT umeta_id, meta_key, meta_value FROM %i WHERE user_id = %d AND meta_key IN (%s, %s) ORDER BY umeta_id',[$table,$this->user_id,'_woocommerce_persistent_cart_'.$site,'_woocommerce_load_saved_cart_after_login'],'get_results');
+		if (!is_array($rows) || count($rows)>2) { $this->fail(); } $result=[];
+		foreach($rows as $row) {
+			if (!is_object($row) || !is_string($row->meta_key ?? null) || isset($result[$row->meta_key]) || !is_string($row->meta_value ?? null)
+				|| !preg_match('/\A[1-9][0-9]*\z/D',(string)($row->umeta_id ?? '')) || !in_array($row->meta_key,['_woocommerce_persistent_cart_'.$site,'_woocommerce_load_saved_cart_after_login'],true)) { $this->fail(); }
+			$result[$row->meta_key]=['id'=>(int)$row->umeta_id,'value'=>$row->meta_value];
+		} return $result;
+	}
+	private function qualify_login_claim_tables(): void {
+		$this->qualify_transfer_tables(); $table=$this->driver->usermeta;
+		$rows=$this->transfer_read('SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s',[DB_NAME,$table],'get_results');
+		if (!is_array($rows) || count($rows)!==1 || !is_object($rows[0]) || ($rows[0]->TABLE_NAME ?? null)!==$table || ($rows[0]->ENGINE ?? null)!=='InnoDB') { $this->fail(); }
+	}
+	private function assert_login_claim_attempts(array $data,bool $source,int $destination): void {
+		[, $entries]=$this->read_buy_now_index();
+		foreach($entries as $entry) {
+			$record=$this->read_buy_now_attempt($entry['attempt']);
+			if (!$record || $record['phase']!=='complete') { throw new Cart_Session_Login_Claim_Preserved(); }
+			$order=wc_get_order($record['order_id']); $store=$order ? $order->get_data_store() : null;
+			$receipts=$data['wl_checkout_summary_orders'] ?? []; if (is_string($receipts)) { $receipts=@unserialize($receipts,['allowed_classes'=>false]); }
+			if (!$order || get_class($order)!=='WC_Order' || !$store || get_class($store)!=='WC_Data_Store' || !Cart_Session_Login_Claim::native_store($store,'WC_Order_Data_Store_CPT')
+				|| $order->get_customer_id('edit')!==($source ? 0 : $destination) || $order->get_meta('_woonuxt_buy_now_attempt',true,'edit')!==$entry['attempt']
+				|| !is_array($receipts) || !is_string($receipts[$record['order_id']] ?? null) || !hash_equals($receipts[$record['order_id']],hash('sha256',$order->get_order_key('edit')))
+				|| ($source && (!$order->is_paid() || !$order->get_date_paid('edit') || !$order->get_transaction_id('edit')))) { throw new Cart_Session_Login_Claim_Preserved(); }
+		}
+	}
+	private function adopt_login_claim_response_scope(self $destination): void {
+		$destination->assert_response_available();
+		if ($destination->driver!==$this->driver || $destination->state!=='released') { $this->fail(); }
+		// Keep the detached original facade's identity; adopt only the latest clean
+		// release receipt because the driver intentionally recognizes one handle.
+		$this->handle=$destination->handle; $this->state='released'; $this->assert_response_available();
+	}
+	/** Separate login merge; never relax the fresh-account checkout transfer primitive. */
+	public function claim_login_cart(string $token,string $revision,int $user,int $site): void {
+		$destination=null; $transaction=false; $commit_attempted=false;
+		try {
+			$this->assert_driver(); if ($this->state!=='released' || $user<=0) { $this->fail(); }
+			$initial=self::inspect_login_claim($token,$revision,$site); $this->assert_driver();
+			$source=new self($initial['source'],$this->table,0); $destination=new self((string)$user,$this->table,$user);
+			$locks=[$this->tuple_hash($initial['source']),$this->tuple_hash((string)$user)]; sort($locks,SORT_STRING);
+			$destination->handle=$this->driver->begin_owned_scope($locks,5); $destination->state='active'; $destination->assert_owned();
+			$source->handle=$destination->handle; $source->state='active'; $source->options_table=$this->driver->options; $destination->options_table=$this->driver->options;
+			$destination->require_login_claim_cutover($site); [$claim,$claim_before]=$source->read_login_claim($token,$site);
+			if ($claim!==$initial || $claim['credential_expiry']<=time() || $source->read_retirement_marker($this->driver->options)) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
+			if ($claim['expires']<=time() || $claim['revision']!==$revision || $source->read_creation_marker($this->driver->options)) { throw new Cart_Session_Login_Claim_Preserved(); }
+			$guest=$source->raw_session_snapshot($claim['source']); $account=$destination->raw_session_snapshot((string)$user);
+			if ($guest===null || $guest['expiry']<=time() || hash('sha256',serialize($guest))!==$claim['snapshot_sha256']) { throw new Cart_Session_Login_Claim_Preserved(); }
+			$fence=$destination->read_checkout_order_attempt($this->driver->options);
+			if ($fence && $fence['state']!=='complete') { throw new Cart_Session_Login_Claim_Preserved(); }
+			$guest_data=Cart_Session_Login_Claim::decode($guest); $account_data=Cart_Session_Login_Claim::decode($account);
+			$source->assert_login_claim_attempts($guest_data,true,$user); $destination->assert_login_claim_attempts($account_data,false,$user);
+			$meta=$destination->login_meta_snapshot($site); $persistent_key='_woocommerce_persistent_cart_'.$site; $flag='_woocommerce_load_saved_cart_after_login';
+			$merged=Cart_Session_Login_Claim::merge($guest_data,$account_data,$meta[$persistent_key]['value'] ?? null,$meta[$flag]['value'] ?? null,$user);
+			$destination->qualify_login_claim_tables();
+			if ($source->raw_session_snapshot($claim['source'])!==$guest || $destination->raw_session_snapshot((string)$user)!==$account || $destination->login_meta_snapshot($site)!==$meta || $source->read_login_claim($token,$site)[1]!==$claim_before) { throw new Cart_Session_Login_Claim_Preserved(); }
+			$expiry=max(time()+172800,$account['expiry'] ?? 0); $bytes=serialize($merged['session']);
+			$destination->transfer_command('START TRANSACTION',[],0); $transaction=true;
+			if ($account===null) { $destination->transfer_command('INSERT INTO %i (`session_key`, `session_value`, `session_expiry`) VALUES (%s, %s, %d)',[$this->table,(string)$user,$bytes,$expiry],1); }
+			else { $destination->transfer_command('UPDATE %i SET session_value = %s, session_expiry = %d WHERE session_key = %s AND BINARY session_value = BINARY %s AND session_expiry = %d',[$this->table,$bytes,$expiry,(string)$user,$account['bytes'],$account['expiry']],1); }
+			if (isset($meta[$persistent_key])) { $destination->transfer_command('UPDATE %i SET meta_value = %s WHERE umeta_id = %d AND user_id = %d AND BINARY meta_value = BINARY %s',[$this->driver->usermeta,$merged['persistent'],$meta[$persistent_key]['id'],$user,$meta[$persistent_key]['value']],$merged['persistent']===$meta[$persistent_key]['value'] ? 0 : 1); }
+			else { $destination->transfer_command('INSERT INTO %i (`user_id`, `meta_key`, `meta_value`) VALUES (%d, %s, %s)',[$this->driver->usermeta,$user,$persistent_key,$merged['persistent']],1); }
+			if (isset($meta[$flag])) { $destination->transfer_command('DELETE FROM %i WHERE umeta_id = %d AND user_id = %d AND BINARY meta_value = BINARY %s',[$this->driver->usermeta,$meta[$flag]['id'],$user,$meta[$flag]['value']],1); }
+			$marker=['schema'=>1,'kind'=>'login_guest_retirement','source_tuple_sha256'=>$claim['source_tuple_sha256'],'destination_tuple_sha256'=>$this->tuple_hash((string)$user),'claim_sha256'=>hash('sha256',$token)];
+			$destination->transfer_command('INSERT INTO %i (`option_name`, `option_value`, `autoload`) VALUES (%s, %s, %s)',[$this->driver->options,'wl_cart_retired_v1_'.$marker['source_tuple_sha256'],json_encode($marker,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),'no'],1);
+			$after=$claim; $after['phase']='claimed'; $after['destination']=$marker['destination_tuple_sha256']; $after_bytes=json_encode($after,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
+			$destination->transfer_command('UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s AND autoload = %s',[$this->driver->options,$after_bytes,self::login_claim_key($token),$claim_before,'no'],1);
+			// Unknown COMMIT is never reported as rollback/preservation.
+			$commit_attempted=true; $destination->transfer_command('COMMIT',[],0); $transaction=false;
+			if ($source->read_login_claim($token,$site)[1]!==$after_bytes || $destination->raw_session_snapshot((string)$user)!==['bytes'=>$bytes,'expiry'=>$expiry]
+				|| !$source->read_retirement_marker($this->driver->options) || ($destination->login_meta_snapshot($site)[$persistent_key]['value'] ?? null)!==$merged['persistent'] || isset($destination->login_meta_snapshot($site)[$flag])) { $destination->fail(); }
+			$source->evict_session_cache(); $destination->evict_session_cache(); $destination->evict_key($user,'user_meta');
+			$destination->evict_key(self::login_claim_key($token),'options'); $destination->evict_key('wl_cart_retired_v1_'.$marker['source_tuple_sha256'],'options');
+			$destination->seal(); $destination->release(); $this->adopt_login_claim_response_scope($destination);
+		} catch(\Throwable $error) {
+			if ($destination && $error instanceof Cart_Session_Login_Claim_Preserved && !$commit_attempted) {
+				try { $destination->assert_active(); if ($transaction) { $destination->transfer_command('ROLLBACK',[],0); } $destination->seal(); $destination->release(); $this->adopt_login_claim_response_scope($destination); throw $error; }
+				catch(Cart_Session_Login_Claim_Preserved $preserved) { throw $preserved; }
+				catch(\Throwable $unknown) { $destination->transfer_failure(); }
+			}
+			if ($destination) { $destination->transfer_failure(); }
+			throw $error instanceof Cart_Session_Error ? $error : new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);
+		}
 	}
 
 	private function new_operation_uuid() {
