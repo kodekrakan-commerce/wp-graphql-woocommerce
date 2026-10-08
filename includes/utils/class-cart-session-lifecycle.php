@@ -546,9 +546,9 @@ final class Cart_Session_Lifecycle {
 			\WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class, \WPGraphQL\Type\WPMutationType::class,
 			\WPGraphQL\Utils\InstrumentSchema::class, \WPGraphQL\Login\Mutation\Login::class, \WPGraphQL\Login\Auth\Auth::class,
 			\WPGraphQL\Login\Auth\OAuthFlow::class, 'WP_User', 'WC_Cart', 'WC_Cart_Session', 'WC_Product_Factory', 'WC_Product', 'WC_Product_Simple', 'WC_Product_Variation', 'WC_Product_Variable', 'WC_Product_Grouped', 'WC_Product_External', 'WC_Data_Store_WP', 'WC_Object_Data_Store_Interface', 'WC_Product_Data_Store_Interface', 'Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait',
-			'WC_Data', 'WC_Meta_Data', 'WC_Abstract_Legacy_Product', 'WC_Legacy_Coupon', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Order_Data_Store_Interface', 'WC_Coupon_Data_Store_Interface',
+			'WC_Data', 'WC_Meta_Data', 'WC_Abstract_Legacy_Product', 'WC_Coupon', 'WC_Legacy_Coupon', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Order_Data_Store_Interface', 'WC_Coupon_Data_Store_Interface',
 			'WC_Data_Store', 'WC_Product_Data_Store_CPT', 'WC_Product_Variation_Data_Store_CPT', 'WC_Product_Variable_Data_Store_CPT', 'WC_Product_Variable_Data_Store_Interface', 'WC_Order', 'Automattic\\WooCommerce\\Admin\\Overrides\\Order', 'Automattic\\WooCommerce\\Admin\\Overrides\\OrderTraits', 'WC_Abstract_Order', 'WC_Order_Factory', 'WC_Order_Data_Store_CPT',
-			'WC_Coupon', 'WC_Coupon_Data_Store_CPT', 'WC_DateTime', 'function:wc_get_order', 'function:wc_get_product', 'function:wc_get_cart_item_data_hash', 'function:wc_format_coupon_code'] as $source) { $this->qualified_source($source); }
+			'WC_Coupon_Data_Store_CPT', 'WC_DateTime', 'function:wc_get_order', 'function:wc_get_product', 'function:wc_get_cart_item_data_hash', 'function:wc_format_coupon_code'] as $source) { $this->qualified_source($source); }
 	}
 	public function begin_login_claim_reads(): void { $this->qualify_login_claim_boundary(); if ($this->login_claim_reads || !$this->handler->is_auth_detached()) { $this->reject(); } $this->login_claim_reads=true; try { $this->qualify_buy_now_item_sources(); } catch(\Throwable $error) { $this->login_claim_reads=false; throw $error; } }
 	public function end_login_claim_reads(): void { $this->login_claim_reads=false; }
