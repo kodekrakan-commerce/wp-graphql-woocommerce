@@ -163,6 +163,11 @@ namespace {
 	function origin_before_checkout($data,$input,$context,$info) {
 		$GLOBALS['origin_entries']++;$GLOBALS['origin_final']=true;
 		if($GLOBALS['origin_case']==='filtered-input'){origin_expect(($input['clientMutationId']??null)==='filtered');}
+		if(in_array($GLOBALS['origin_case'],['ordinary-consume','ordinary-double-consume'],true)){
+			$operation=(new \ReflectionProperty(QL_Session_Handler::class,'owned_operation'))->getValue(WC()->session);
+			$operation->consume_ordinary_checkout_origin($data,$context,$info);
+			if($GLOBALS['origin_case']==='ordinary-double-consume'){$operation->consume_ordinary_checkout_origin($data,$context,$info);}
+		}
 		if($GLOBALS['origin_case']==='double-consume'){
 			$property=new \ReflectionProperty(QL_Session_Handler::class,'owned_operation');$operation=$property->getValue(WC()->session);
 			$operation->consume_checkout_creation_origin($data,$context,$info);

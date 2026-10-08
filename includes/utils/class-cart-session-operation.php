@@ -312,6 +312,13 @@ final class Cart_Session_Operation {
 		$this->checkout_state = 'entered';
 	}
 
+	public function consume_ordinary_checkout_origin($data,$context,$info): void {
+		$this->checkout_boundary();
+		if ($this->failed || 'entered'!==$this->checkout_state || !$this->checkout_binding($context,$info) || !is_array($data)) { $this->reject(); }
+		$this->assert_checkout_entry($this->checkout_invocation['callback']);
+		$this->checkout_value($data); $this->checkout_state='ordinary_consumed';
+	}
+
 	public function consume_checkout_creation_origin( $data, $context, $info ): void {
 		$this->checkout_boundary();
 		if ( $this->failed || 'entered' !== $this->checkout_state || ! $this->checkout_binding( $context, $info )
@@ -323,7 +330,7 @@ final class Cart_Session_Operation {
 	/** Exception-safe wipe: no callbacks, errors, SQL or signing in finally. */
 	public function leave_checkout( $context, $info ): void {
 		if ( null === $this->checkout_invocation ) { $this->checkout_field_info = null; $this->checkout_field_context = null; return; }
-		if ( ! $this->checkout_binding( $context, $info ) || ! in_array( $this->checkout_state, [ 'captured', 'entered', 'creation_consumed' ], true ) ) {
+		if ( ! $this->checkout_binding( $context, $info ) || ! in_array( $this->checkout_state, [ 'captured', 'entered', 'creation_consumed', 'ordinary_consumed' ], true ) ) {
 			$this->failed = true; $this->checkout_state = 'failed';
 		} else { $this->checkout_state = 'closed'; }
 		$this->checkout_invocation = null;

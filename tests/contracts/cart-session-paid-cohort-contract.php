@@ -6,6 +6,8 @@ namespace WPGraphQL\WooCommerce\Utils {
  final class QL_Session_Handler {
   public bool $failed=false;
   public $buy_now=null;
+  public $ordinary_checkout=null;
+  function get_ordinary_checkout(){return $this->ordinary_checkout;}
   function get_buy_now(){return $this->buy_now ?: null;}
   function fail_buy_now():never{$this->fail_checkout_order();}
   function protects_checkout_order(){return true;}

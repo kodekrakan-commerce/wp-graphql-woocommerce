@@ -12,9 +12,11 @@ namespace WPGraphQL\WooCommerce\Utils {
     if ( ! defined( 'WOOGRAPHQL_ACTUAL_LIFECYCLE_CONTRACT' ) || true !== WOOGRAPHQL_ACTUAL_LIFECYCLE_CONTRACT ) {
     final class Cart_Session_Lifecycle {
         public bool $terminal = false;
+        public function qualify_ordinary_checkout(): void { \HandlerContractBoundary::event('controlled-ordinary-source-boundary'); }
         public function qualify_buy_now(string $entry): void { \HandlerContractBoundary::event('controlled-buy-now-source-boundary'); }
         public function qualify_buy_now_item_sources(): void { \HandlerContractBoundary::event('controlled-item-source-boundary'); }
         public function assert_buy_now_objects(): void { \HandlerContractBoundary::event('controlled-buy-now-object-boundary'); }
+        public function assert_checkout_deferred_cohort(): void { \HandlerContractBoundary::event('controlled-deferred-cohort'); }
         public function qualify_checkout_pending_status(): void {}
         public function assert_checkout_pending_status_cohort(): void {}
         public function __construct($handler, string $header, array $cookies) { \HandlerContractBoundary::event('lifecycle-construct'); }

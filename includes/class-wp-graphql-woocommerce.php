@@ -169,6 +169,7 @@ if ( ! class_exists( '\WPGraphQL\WooCommerce\WP_GraphQL_WooCommerce' ) ) :
 			require $include_directory_path . 'utils/class-cart-session-buy-now.php';
 			require $include_directory_path . 'utils/class-cart-session-login-claim.php';
 			require $include_directory_path . 'utils/class-cart-session-ordinary-checkout-receipt.php';
+			require $include_directory_path . 'utils/class-cart-session-ordinary-checkout.php';
 			require $include_directory_path . 'utils/class-cart-session-http-boundary.php';
 			require $include_directory_path . 'utils/class-cart-session-lifecycle.php';
 			require $include_directory_path . 'utils/class-ql-session-handler.php';

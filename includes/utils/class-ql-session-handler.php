@@ -98,6 +98,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	private $guest_marker_rejected_closed = false;
 	private $checkout_attempt;
 	private $buy_now;
+	private $ordinary_checkout;
 	private $login_claim_credential_expiry;
 	private $persistent_cart_callback;
 	private $buy_now_data_active = false;
@@ -1108,6 +1109,9 @@ class QL_Session_Handler extends WC_Session_Handler {
 				$this->revalidate_checkout_order_success( $this->checkout_attempt->order );
 				$this->owned_storage->complete_checkout_order( $this->_data, $this->_session_expiration );
 				$this->_dirty = false;
+			} elseif ($this->ordinary_checkout) {
+				$this->ordinary_checkout->complete($this->_data,$this->_session_expiration);
+				if ($this->ordinary_checkout->completed()) { $this->_dirty=false; } else { $this->save_data(); }
 			} else { $this->save_data(); }
 			$this->owned_storage->seal();
 			$this->owned_storage->release();
@@ -1161,7 +1165,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 	public function begin_buy_now( string $entry, array $input, $context, $info ): Cart_Session_Buy_Now {
 		$this->assert_session_ready(); $this->assert_owned_scope();
-		if ( $this->buy_now || ! $this->owned_operation || $this->checkout_attempt || $this->ordinary_checkout_retirement_order_id ) { $this->fail_buy_now(); }
+		if ( $this->buy_now || ! $this->owned_operation || $this->checkout_attempt || $this->ordinary_checkout || $this->ordinary_checkout_retirement_order_id ) { $this->fail_buy_now(); }
 		$this->owned_operation->enter_buy_now( $entry, $input, $context, $info );
 		$this->buy_now = new Cart_Session_Buy_Now( $this, $this->owned_storage, $this->owned_lifecycle, $entry );
 		return $this->buy_now;
@@ -1208,6 +1212,24 @@ class QL_Session_Handler extends WC_Session_Handler {
 			$this->reject_cart_operation(); throw new Cart_Session_Transition_Error();
 		}
 		$this->owned_operation->enter_checkout( $entry, $input, $context, $info );
+	}
+
+	/** Private admitted checkout origin only; legacy awaiting orders are read, not rebuilt. */
+	public function prepare_ordinary_checkout(array $data,$context,$info): ?Cart_Session_Ordinary_Checkout {
+		$this->assert_session_ready(); $this->assert_owned_scope();
+		if (!$this->owned_operation || $this->checkout_attempt || $this->buy_now || $this->ordinary_checkout) { $this->fail_checkout_order(); }
+		$this->owned_operation->consume_ordinary_checkout_origin($data,$context,$info);
+		$this->owned_lifecycle->qualify_ordinary_checkout();
+		$fence=$this->owned_storage->read_ordinary_checkout_attempt();
+		if (!$fence && $this->get('order_awaiting_payment')) { return null; }
+		$this->ordinary_checkout=new Cart_Session_Ordinary_Checkout($this,$this->owned_storage,$this->owned_lifecycle);
+		$this->ordinary_checkout->prepare($data); return $this->ordinary_checkout;
+	}
+	public function get_ordinary_checkout(): ?Cart_Session_Ordinary_Checkout { return $this->ordinary_checkout; }
+	public function reserve_ordinary_checkout(): void {
+		if (!$this->ordinary_checkout) { $this->fail_checkout_order(); }
+		$this->owned_lifecycle->flush_ordinary_checkout_cart();
+		$this->ordinary_checkout->reserve($this->_data);
 	}
 
 	public function begin_ordinary_checkout_cart_retirement( $order ): void {

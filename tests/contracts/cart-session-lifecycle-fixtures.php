@@ -9,6 +9,8 @@
 namespace WPGraphQL\WooCommerce\Utils {
 	final class QL_Session_Handler {
 		public $owned = true;
+		public function get_buy_now() { return null; }
+		public function get_ordinary_checkout() { return null; }
 		public $detached = false;
 		public $broken = false;
 		public $rejected = false;

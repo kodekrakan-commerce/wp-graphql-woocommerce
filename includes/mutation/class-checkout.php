@@ -182,7 +182,8 @@ class Checkout {
 
 				$order_id = Checkout_Mutation::process_checkout( $args, $input, $context, $info, $results );
 
-				$order = $handler && $handler->protects_checkout_order() ? $handler->created_checkout_order( $order_id ) : \WC_Order_Factory::get_order( $order_id );
+				$ordinary=$handler ? $handler->get_ordinary_checkout() : null;
+				$order = $ordinary ? $ordinary->created($order_id) : ($handler && $handler->protects_checkout_order() ? $handler->created_checkout_order( $order_id ) : \WC_Order_Factory::get_order( $order_id ));
 
 				if ( ! is_object( $order ) ) {
 					throw new UserError( __( 'Failed to retrieve order after checkout', 'graphql-for-ecommerce' ) );
@@ -210,14 +211,17 @@ class Checkout {
 					else { $handler->fail_checkout_order(); }
 				}
 
+				if ($ordinary) { $ordinary->succeeded($order,$results); }
+
 				return array_merge( [ 'id' => $order_id ], $results, [ 'notices' => $formatted_notices ] );
 			} catch ( \Throwable $e ) {
+				if ($handler && $handler->get_ordinary_checkout()) { $handler->fail_checkout_order($e); }
 				if ( $handler && $handler->protects_checkout_order() ) { $handler->fail_checkout_order( $e ); }
 				if ( $handler && $handler->has_ordinary_checkout_cart_retirement() ) { $handler->fail_ordinary_checkout_cart_retirement( $e ); }
 				if ( $e instanceof \WPGraphQL\WooCommerce\Utils\Cart_Session_Error
 					|| $e instanceof \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error ) { throw $e; }
 				// Delete order if it was created.
-				if ( is_object( $order ) && ! ( $handler && $handler->protects_checkout_order() ) ) {
+				if ( is_object( $order ) && !$handler ) {
 					Order_Mutation::purge( $order );
 				}
 

@@ -552,6 +552,14 @@ class Checkout_Mutation {
 		 * @param \WC_Order|null $owned_order Exact native order for protected callers.
 		 */
 		$handler = WC()->session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler ? WC()->session : null;
+		if ($owned_order!==null && $handler && ($ordinary=$handler->get_ordinary_checkout())) {
+			if ($payment_method!=='stripe' || $owned_order!==$ordinary->created($order_id)) { $handler->fail_checkout_order(); }
+			$handler->get_owned_lifecycle()->qualify_checkout_deferred_payment();
+			$ordinary->begin_phase('deferred',$owned_order);
+			try { $result=apply_filters('graphql_woocommerce_checkout_payment_result',null,$order_id,$payment_method,$owned_order); }
+			catch (\Throwable $error) { $handler->fail_checkout_order($error); }
+			if ($result!==['result'=>'pending','redirect'=>'']) { $handler->fail_checkout_order(); } return $result;
+		}
 		if ( null !== $owned_order ) {
 			if ( ! $handler || ! $handler->protects_checkout_order() || $owned_order !== $handler->created_checkout_order( $order_id ) ) { if ( $handler && $handler->protects_checkout_order() ) { $handler->fail_checkout_order(); } throw new \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error(); }
 			$handler->begin_checkout_deferred_payment( $owned_order );
@@ -646,6 +654,17 @@ class Checkout_Mutation {
 		// Update session for customer and totals.
 		self::update_session( $data );
 
+		$handler=WC()->session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && WC()->session->is_graphql_session() ? WC()->session : null;
+		$ordinary=null;
+		if ($handler && !(0===(int)get_current_user_id() && (self::is_registration_required() || !empty($data['createaccount'])))) {
+			$ordinary=$handler->prepare_ordinary_checkout($data,$context,$info);
+			if ($ordinary && ($recovered=$ordinary->recover())) {
+				$results=['result'=>'pending','redirect'=>''];
+				if ($retirement_nonce!==null) { self::retire_deferred_checkout_cart($recovered->get_id(),$recovered,$results,$retirement_nonce); }
+				return $recovered->get_id();
+			}
+		}
+
 		// WooCommerce's pending order can reserve the last available stock.
 		// Its normal stock validation then rejects an identical checkout retry
 		// before create_order() reaches its native cart-hash reuse branch. Only
@@ -665,6 +684,8 @@ class Checkout_Mutation {
 			if ( null !== $retirement_nonce ) { self::retire_deferred_checkout_cart( $retry_id, $retry_order, $results, $retirement_nonce ); }
 			return $retry_id;
 		}
+
+		if ($handler && !$ordinary && !$handler->has_checkout_creation() && $handler->get('order_awaiting_payment')) { throw new \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error(); }
 
 		// Validate posted data and cart items before proceeding.
 		$errors = new WP_Error();
@@ -687,13 +708,14 @@ class Checkout_Mutation {
 			$handler->protect_checkout_order();
 			if ( WC()->session->get( 'order_awaiting_payment' ) ) { throw new \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error(); }
 		}
+		if ($ordinary) { $handler->reserve_ordinary_checkout(); }
 		$order_id = WC()->checkout->create_order( $data );
 
 		if ( is_wp_error( $order_id ) ) {
 			throw new UserError( $order_id->get_error_message() );
 		}
 
-		$order = $handler && $handler->protects_checkout_order() ? $handler->created_checkout_order( $order_id ) : wc_get_order( $order_id );
+		$order = $ordinary ? $ordinary->created($order_id) : ($handler && $handler->protects_checkout_order() ? $handler->created_checkout_order( $order_id ) : wc_get_order( $order_id ));
 		if ( $handler ) { $handler->verify_checkout_order_return( $order_id, $order ); }
 
 		if ( ! is_object( $order ) || ! is_a( $order, \WC_Order::class ) ) {
@@ -711,13 +733,13 @@ class Checkout_Mutation {
 
 		// Add meta data.
 		if ( ! empty( $input['metaData'] ) ) {
-			self::update_order_meta( $order_id, $input['metaData'], $input, $context, $info, $handler && $handler->protects_checkout_order() ? $order : null );
+			self::update_order_meta( $order_id, $input['metaData'], $input, $context, $info, ($ordinary || ($handler && $handler->protects_checkout_order())) ? $order : null );
 
 			// Refresh the order object so the hook below receives the updated meta.
 			$refreshed_order = wc_get_order( $order_id );
 			if ( $handler && $handler->protects_checkout_order() ) {
 				$handler->verify_checkout_order_readback( $order_id, $refreshed_order );
-			} else { $order = $refreshed_order; }
+			} elseif ($ordinary) { $ordinary->fresh_readback(); } else { $order = $refreshed_order; }
 
 			if ( ! is_object( $order ) || ! is_a( $order, \WC_Order::class ) ) {
 				throw new UserError( __( 'Failed to get order with updated meta.', 'graphql-for-ecommerce' ) );
@@ -731,11 +753,13 @@ class Checkout_Mutation {
 		// isPaid, transactionId and checkout metadata are not provider evidence.
 		// Use the newly created order (after validation/totals) as the authority.
 		if ( $order->needs_payment() ) {
-			$results = self::process_order_payment( $order_id, $data['payment_method'], $handler && $handler->protects_checkout_order() ? $order : null );
+			$results = self::process_order_payment( $order_id, $data['payment_method'], ($ordinary || ($handler && $handler->protects_checkout_order())) ? $order : null );
 		} else {
-			if ( $handler && $handler->protects_checkout_order() ) { $handler->begin_checkout_free_payment( $order ); }
-			$results = self::process_order_without_payment( $order_id, '', $handler && $handler->protects_checkout_order() ? $order : null );
+			if ($ordinary) { $ordinary->begin_phase('free',$order); }
+			elseif ( $handler && $handler->protects_checkout_order() ) { $handler->begin_checkout_free_payment( $order ); }
+			$results = self::process_order_without_payment( $order_id, '', ($ordinary || ($handler && $handler->protects_checkout_order())) ? $order : null );
 		}//end if
+		if ($ordinary) { $ordinary->finish_payment($order,$results); }
 
 		if ( null !== $retirement_nonce && ! ( $handler && $handler->protects_checkout_order() ) && [ 'result' => 'pending', 'redirect' => '' ] === $results
 			&& 'stripe' === $data['payment_method'] ) {
@@ -842,7 +866,11 @@ class Checkout_Mutation {
 	public static function update_order_meta( $order_id, $meta_data, $input, $context, $info, $owned_order = null ) {
 		$order = null !== $owned_order ? $owned_order : \WC_Order_Factory::get_order( $order_id );
 		$handler = WC()->session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler ? WC()->session : null;
-		if ( null !== $owned_order ) {
+		$ordinary=$handler ? $handler->get_ordinary_checkout() : null;
+		if ($owned_order!==null && $ordinary) {
+			if ($owned_order!==$ordinary->created($order_id)) { $handler->fail_checkout_order(); }
+			$ordinary->begin_phase('meta',$order);
+		} elseif ( null !== $owned_order ) {
 			if ( ! $handler || ! $handler->protects_checkout_order() || $order !== $handler->created_checkout_order( $order_id ) ) { if ( $handler && $handler->protects_checkout_order() ) { $handler->fail_checkout_order(); } throw new \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error(); }
 			$handler->begin_checkout_meta_save( $order );
 		}
@@ -902,7 +930,8 @@ class Checkout_Mutation {
 		do_action( 'graphql_woocommerce_before_checkout_meta_save', $order, $meta_data, $input, $context, $info );
 
 		$order->save();
-		if ( null !== $owned_order ) { $handler->finish_checkout_meta_save( $order ); }
+		if ($owned_order!==null && $ordinary) { $ordinary->finish_meta($order); }
+		elseif ( null !== $owned_order ) { $handler->finish_checkout_meta_save( $order ); }
 	}
 
 	// Owned cart/session contract methods ported from retained 77afba5.

@@ -65,11 +65,11 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_product_data_store', 'woocommerce_product-variation_data_store', 'woocommerce_product-variable_data_store',
 		'woocommerce_coupon_data_store', 'woocommerce_order_data_store' ];
 	private function dormant_login_claim_selector(string $hook): bool {
-		return false===$this->login_claim_reads && in_array($hook,self::LOGIN_CLAIM_SELECTORS,true);
+		return false===$this->login_claim_reads && !($this->handler->get_ordinary_checkout() && in_array($hook,['get_post_metadata','woocommerce_order_class','woocommerce_order_data_store','woocommerce_coupon_data_store'],true)) && in_array($hook,self::LOGIN_CLAIM_SELECTORS,true);
 	}
 	/** Scope presence includes buy-now resume/readback outside its scratch DATA view. */
 	private function dormant_protected_data_store_selector(): bool {
-		return null===$this->handler->get_buy_now() && false===$this->login_claim_reads;
+		return null===$this->handler->get_buy_now() && null===$this->handler->get_ordinary_checkout() && false===$this->login_claim_reads;
 	}
 	private const OWN_CALLBACKS = [
 		'graphql_process_http_request_response' => 'send_response',
@@ -84,6 +84,7 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_order-item-fee_data_store' => 'guard_buy_now_item_store',
 		'woocommerce_order-item-shipping_data_store' => 'guard_buy_now_item_store',
 		'woocommerce_order-item-tax_data_store' => 'guard_buy_now_item_store',
+		'woocommerce_order-item-coupon_data_store' => 'guard_buy_now_item_store',
 		'woocommerce_get_order_item_classname' => 'guard_buy_now_item_classname',
 		'get_order_item_metadata' => 'guard_buy_now_item_metadata',
 		'woocommerce_product_class'=>'guard_login_claim_product_class', 'woocommerce_order_class'=>'guard_login_claim_order_class',
@@ -106,7 +107,7 @@ final class Cart_Session_Lifecycle {
 		'graphql_authentication_error_status_code', 'graphql_response_set_headers',
 		'woocommerce_cart_session_initialize', 'woocommerce_cart_ready_to_calc_shipping', 'woocommerce_before_customer_object_save',
 		'woocommerce_data_stores', 'woocommerce_order-item_data_store', 'woocommerce_order-item-product_data_store',
-		'woocommerce_order-item-fee_data_store', 'woocommerce_order-item-shipping_data_store', 'woocommerce_order-item-tax_data_store',
+		'woocommerce_order-item-fee_data_store', 'woocommerce_order-item-shipping_data_store', 'woocommerce_order-item-tax_data_store', 'woocommerce_order-item-coupon_data_store',
 		'woocommerce_get_order_item_classname', 'get_order_item_metadata',
 		'woocommerce_product_class', 'woocommerce_product_data_store', 'woocommerce_product-variation_data_store', 'woocommerce_product-variable_data_store', 'woocommerce_coupon_data_store', 'woocommerce_cart_id', 'woocommerce_cart_item_data_to_validate', 'woocommerce_product_variation_get_attributes', 'woocommerce_coupon_code', 'woocommerce_persistent_cart_enabled',
 		'get_post_metadata', 'woocommerce_order_class', 'woocommerce_order_data_store', 'woocommerce_order_get_status', 'woocommerce_order_is_paid_statuses',
@@ -122,7 +123,10 @@ final class Cart_Session_Lifecycle {
 		'set_auth_cookie', 'set_logged_in_cookie', 'send_auth_cookies', 'set_current_user', 'session_token_manager',
 		'auth_cookie_valid', 'auth_cookie_malformed', 'auth_cookie_bad_username', 'auth_cookie_bad_hash', 'auth_cookie_bad_session_token', 'auth_cookie_expired',
 		'woocommerce_payment_gateways', 'wc_payment_gateways_initialized',
+		'woocommerce_get_cart_contents','woocommerce_cart_get_fees','woocommerce_cart_hash','woocommerce_currency','woocommerce_price_num_decimals',
+		'woocommerce_shipping_rate_id','woocommerce_shipping_rate_method_id','woocommerce_shipping_rate_instance_id','woocommerce_shipping_rate_label','woocommerce_shipping_rate_cost','woocommerce_shipping_rate_taxes',
 		'woocommerce_create_order', 'woocommerce_resume_order', 'woocommerce_checkout_customer_id',
+		'woocommerce_checkout_create_order_line_item_object','woocommerce_checkout_create_order_line_item','woocommerce_checkout_create_order_fee_item','woocommerce_checkout_create_order_shipping_item','woocommerce_checkout_create_order_tax_item','woocommerce_checkout_create_order_coupon_item','woocommerce_new_order_data',
 		'woocommerce_checkout_create_order', 'woocommerce_new_order', 'woocommerce_before_order_object_save', 'woocommerce_after_order_object_save',
 		'woocommerce_checkout_order_exception', 'woocommerce_checkout_order_created', 'woocommerce_checkout_update_order_meta',
 		'woocommerce_pre_payment_complete', 'woocommerce_valid_order_statuses_for_payment_complete',
@@ -139,6 +143,8 @@ final class Cart_Session_Lifecycle {
 		'add_post_meta', 'added_post_meta', 'update_post_meta', 'updated_post_meta', 'update_postmeta', 'updated_postmeta',
 		'delete_post_meta', 'deleted_post_meta', 'delete_postmeta', 'deleted_postmeta',
 		'get_object_subtype_post', 'sanitize_post_meta__woonuxt_deferred_payment', 'sanitize_post_meta__wl_checkout_operation_uuid',
+		'sanitize_post_meta__wl_ordinary_checkout_fingerprint','sanitize_post_meta__wl_ordinary_checkout_proof',
+		'sanitize_post_meta__wl_ordinary_checkout_fingerprint_for_shop_order','sanitize_post_meta__wl_ordinary_checkout_proof_for_shop_order',
 		'sanitize_post_meta__woonuxt_deferred_payment_for_shop_order', 'sanitize_post_meta__wl_checkout_operation_uuid_for_shop_order',
 	];
 	private $handler;
@@ -238,6 +244,7 @@ final class Cart_Session_Lifecycle {
 			'woocommerce_order-item-fee_data_store' => [ 'guard_buy_now_item_store', 1 ],
 			'woocommerce_order-item-shipping_data_store' => [ 'guard_buy_now_item_store', 1 ],
 			'woocommerce_order-item-tax_data_store' => [ 'guard_buy_now_item_store', 1 ],
+			'woocommerce_order-item-coupon_data_store' => [ 'guard_buy_now_item_store', 1 ],
 			'woocommerce_get_order_item_classname' => [ 'guard_buy_now_item_classname', 3 ],
 			'get_order_item_metadata' => [ 'guard_buy_now_item_metadata', 1 ],
 			'woocommerce_product_class'=>['guard_login_claim_product_class',4], 'woocommerce_order_class'=>['guard_login_claim_order_class',3],
@@ -423,6 +430,8 @@ final class Cart_Session_Lifecycle {
 		foreach ( array_keys( $GLOBALS['wp_filter'] ?? [] ) as $hook ) {
 			if ( is_string( $hook ) && ( str_starts_with( $hook, 'sanitize_post_meta__woonuxt_deferred_payment_for_' )
 				|| str_starts_with( $hook, 'sanitize_post_meta__wl_checkout_operation_uuid_for_' )
+				|| str_starts_with( $hook, 'sanitize_post_meta__wl_ordinary_checkout_fingerprint_for_' )
+				|| str_starts_with( $hook, 'sanitize_post_meta__wl_ordinary_checkout_proof_for_' )
 				|| str_starts_with( $hook, 'woocommerce_order_get_' ) ) && ! in_array( $hook, $hooks, true ) ) { $hooks[] = $hook; }
 		}
 		return $hooks;
@@ -509,7 +518,7 @@ final class Cart_Session_Lifecycle {
 	/** Native all dispatch checks declared empty dependencies without creating their hooks. */
 	public function guard_sanitizer_dispatch( $hook ): void {
 		if ( is_string( $hook ) && in_array( $hook, $this->empty_hooks, true ) ) {
-			if ($hook==='graphql_resolve_revision_meta_from_parent' && false===$this->login_claim_reads) { $this->empty_hook_state(); }
+			if ($hook==='graphql_resolve_revision_meta_from_parent' && false===$this->login_claim_reads && null===$this->handler->get_ordinary_checkout()) { $this->empty_hook_state(); }
 			else { $this->cohort( false ); }
 		}
 		if ( is_string( $hook ) && str_starts_with( $hook, 'sanitize_post_meta_' ) ) {
@@ -576,6 +585,15 @@ final class Cart_Session_Lifecycle {
 		$this->assert_objects();
 	}
 	public function assert_buy_now_objects(): void { $this->assert_objects(); }
+	public function qualify_ordinary_checkout(): void {
+		$this->assert_objects(); $this->assert_checkout_origin_boundary(); $this->qualify_buy_now_item_sources();
+		foreach ([Cart_Session_Ordinary_Checkout::class,Cart_Session_Ordinary_Checkout_Receipt::class,Cart_Session_Login_Claim::class,Cart_Session_Buy_Now::class,Cart_Session_Storage::class,
+			'WC_Coupon','WC_Legacy_Coupon','WC_Coupon_Data_Store_CPT','WC_Order_Item_Coupon','WC_Order_Item_Coupon_Data_Store','WC_Checkout','WC_Order','Automattic\\WooCommerce\\Admin\\Overrides\\Order','Automattic\\WooCommerce\\Admin\\Overrides\\OrderTraits','WC_Abstract_Order','WC_Data','WC_Meta_Data','WC_Shipping_Rate','WC_Shipping','WC_Data_Store','WC_Order_Data_Store_CPT','Abstract_WC_Order_Data_Store_CPT','WC_Order_Data_Store_Interface','function:wc_get_order','function:get_woocommerce_currency','function:wc_format_decimal','function:wc_get_price_decimals'] as $source) { $this->qualified_source($source); }
+	}
+	public function flush_ordinary_checkout_cart(): void {
+		$this->qualify_ordinary_checkout(); $this->cart_session->set_session(); $this->assert_objects();
+	}
+
 	public function qualify_buy_now( string $entry ): void {
 		if ( ! in_array( $entry, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order', 'woonuxt_resume_buy_now_order' ], true ) ) { $this->reject(); }
 		$this->assert_objects(); $this->assert_checkout_origin_boundary();
@@ -599,30 +617,33 @@ final class Cart_Session_Lifecycle {
 	public function guard_buy_now_data_stores( $stores ) {
 		if ($this->dormant_protected_data_store_selector()) { return $stores; }
 		$this->require_tail( 'woocommerce_data_stores', 'guard_buy_now_data_stores' );
-		if ( $this->handler->get_buy_now() || $this->login_claim_reads ) {
+		if ( $this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads ) {
 			if ( ! is_array( $stores ) ) { $this->handler->fail_buy_now(); }
 			foreach ( self::BUY_NOW_ITEM_STORES as $type=>$class ) { if ( ( $stores[$type] ?? null ) !== $class ) { $this->handler->fail_buy_now(); } }
 		}
+		if ($this->handler->get_ordinary_checkout() && (($stores['order'] ?? null)!=='WC_Order_Data_Store_CPT' || ($stores['order-item-coupon'] ?? null)!=='WC_Order_Item_Coupon_Data_Store' || ($stores['coupon'] ?? null)!=='WC_Coupon_Data_Store_CPT')) { $this->reject(); }
 		if ($this->login_claim_reads) { foreach (['product'=>'WC_Product_Data_Store_CPT','product-variation'=>'WC_Product_Variation_Data_Store_CPT','product-variable'=>'WC_Product_Variable_Data_Store_CPT','coupon'=>'WC_Coupon_Data_Store_CPT','order'=>'WC_Order_Data_Store_CPT'] as $type=>$class) { if (($stores[$type] ?? null)!==$class) { $this->reject(); } } }
 		return $stores;
 	}
 	public function guard_buy_now_item_store( $store ) {
 		$hook = \current_filter(); $this->require_tail( $hook, 'guard_buy_now_item_store' );
-		if ( ($this->handler->get_buy_now() || $this->login_claim_reads) ) {
+		if ( ($this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads) ) {
 			$expected = self::BUY_NOW_ITEM_STORES[ substr( $hook, 12, -11 ) ] ?? null;
+			if ($this->handler->get_ordinary_checkout() && $hook==='woocommerce_order-item-coupon_data_store') { $expected='WC_Order_Item_Coupon_Data_Store'; }
 			if ( null === $expected || $expected !== $store ) { $this->handler->fail_buy_now(); }
 		}
 		return $store;
 	}
 	public function guard_buy_now_item_metadata( $check ) {
 		$this->require_tail( 'get_order_item_metadata', 'guard_buy_now_item_metadata' );
-		if ( ($this->handler->get_buy_now() || $this->login_claim_reads) && null !== $check ) { $this->handler->fail_buy_now(); }
+		if ( ($this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads) && null !== $check ) { $this->handler->fail_buy_now(); }
 		return $check;
 	}
 	public function guard_buy_now_item_classname( $class, $type, $id ) {
 		$this->require_tail( 'woocommerce_get_order_item_classname', 'guard_buy_now_item_classname' );
-		if ( ($this->handler->get_buy_now() || $this->login_claim_reads) ) {
+		if ( ($this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads) ) {
 			$expected = [ 'line_item'=>'WC_Order_Item_Product', 'product'=>'WC_Order_Item_Product', 'fee'=>'WC_Order_Item_Fee', 'shipping'=>'WC_Order_Item_Shipping', 'tax'=>'WC_Order_Item_Tax' ][$type] ?? null;
+			if ($this->handler->get_ordinary_checkout() && $type==='coupon') { $expected='WC_Order_Item_Coupon'; }
 			if ( null === $expected || $expected !== $class ) { $this->handler->fail_buy_now(); }
 		}
 		return $class;
@@ -631,7 +652,7 @@ final class Cart_Session_Lifecycle {
 	public function guard_login_claim_store($store) {
 		$hook=current_filter(); if ($this->dormant_login_claim_selector($hook)) { return $store; } $this->require_tail($hook,'guard_login_claim_store');
 		$expected=['woocommerce_product_data_store'=>'WC_Product_Data_Store_CPT','woocommerce_product-variation_data_store'=>'WC_Product_Variation_Data_Store_CPT','woocommerce_product-variable_data_store'=>'WC_Product_Variable_Data_Store_CPT','woocommerce_coupon_data_store'=>'WC_Coupon_Data_Store_CPT','woocommerce_order_data_store'=>'WC_Order_Data_Store_CPT'][$hook] ?? null;
-		if ($this->login_claim_reads && $store!==$expected) { $this->reject(); } return $store;
+		if (($this->login_claim_reads || ($this->handler->get_ordinary_checkout() && in_array($hook,['woocommerce_order_data_store','woocommerce_coupon_data_store'],true))) && $store!==$expected) { $this->reject(); } return $store;
 	}
 	public function guard_login_claim_product_class($class,$type,$post_type,$id) {
 		if ($this->dormant_login_claim_selector('woocommerce_product_class')) { return $class; }
@@ -642,12 +663,12 @@ final class Cart_Session_Lifecycle {
 	public function guard_login_claim_order_class($class,$type,$id) {
 		if ($this->dormant_login_claim_selector('woocommerce_order_class')) { return $class; }
 		$this->require_tail('woocommerce_order_class','guard_login_claim_order_class');
-		if ($this->login_claim_reads && (!is_string($class) || !in_array(ltrim($class,'\\'),['WC_Order',\Automattic\WooCommerce\Admin\Overrides\Order::class],true))) { $this->reject(); } return $class;
+		if (($this->login_claim_reads || $this->handler->get_ordinary_checkout()) && (!is_string($class) || !in_array(ltrim($class,'\\'),['WC_Order',\Automattic\WooCommerce\Admin\Overrides\Order::class],true))) { $this->reject(); } return $class;
 	}
 	public function guard_login_claim_post_metadata($check) {
 		if ($this->dormant_login_claim_selector('get_post_metadata')) { return $check; }
 		$this->require_tail('get_post_metadata','guard_login_claim_post_metadata');
-		if ($this->login_claim_reads && $check!==null) { $this->reject(); } return $check;
+		if (($this->login_claim_reads || $this->handler->get_ordinary_checkout()) && $check!==null) { $this->reject(); } return $check;
 	}
 
 	public function buy_now_customer_saving( $customer ): void {
@@ -779,35 +800,36 @@ final class Cart_Session_Lifecycle {
 	public function guard_checkout_create_order( $id, $checkout ) {
 		$this->require_tail( 'woocommerce_create_order', 'guard_checkout_create_order' );
 		$scope = $this->handler->get_buy_now();
+		if ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->assert_creating_checkout($checkout); }
 		if ( $scope && ( ! $scope->active() || ! $scope->protects_order() ) ) { $this->reject(); }
-		if ( ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() ) && ( null !== $id || $checkout !== \WC()->checkout ) ) { $this->reject(); }
+		if ( ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() ) && ( null !== $id || $checkout !== \WC()->checkout ) ) { $this->reject(); }
 		return $id;
 	}
 	public function guard_checkout_resume_order( $id ): void {
 		$this->require_tail( 'woocommerce_resume_order', 'guard_checkout_resume_order' );
-		if ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() ) { $this->reject(); }
+		if ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() ) { $this->reject(); }
 	}
 	public function capture_checkout_order( $order, $data ): void {
 		$this->require_tail( 'woocommerce_checkout_create_order', 'capture_checkout_order' );
-		if ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() ) {
+		if ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() ) {
 			$store = $order instanceof \WC_Order ? $order->get_data_store() : null;
 			if ( ! $store instanceof \WC_Data_Store || get_class( $store ) !== 'WC_Data_Store' || 'WC_Order_Data_Store_CPT' !== $store->get_current_class_name() ) { $this->reject(); }
 			$this->qualified_source( 'WC_Data_Store' ); $this->qualified_source( 'WC_Order_Data_Store_CPT' );
 		}
 		$scope = $this->handler->get_buy_now();
-		if ( $scope ) { $scope->capture_order( $order ); } else { $this->handler->capture_checkout_order( $order, $data ); }
+		if ( $scope ) { $scope->capture_order( $order ); } elseif ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->capture($order,$data); } else { $this->handler->capture_checkout_order( $order, $data ); }
 	}
 	public function bind_checkout_order( $id, $order ): void {
 		$this->require_tail( 'woocommerce_new_order', 'bind_checkout_order' ); $scope = $this->handler->get_buy_now();
-		if ( $scope ) { $scope->bind( $id, $order ); } else { $this->handler->bind_checkout_order( $id, $order ); }
+		if ( $scope ) { $scope->bind( $id, $order ); } elseif ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->bind( $id, $order ); } else { $this->handler->bind_checkout_order( $id, $order ); }
 	}
 	public function checkout_order_saving( $order, $store ): void {
 		$this->cohort( false ); $scope = $this->handler->get_buy_now();
-		if ( $scope ) { $scope->saving( $order, $store ); } else { $this->handler->checkout_order_saving( $order, $store ); }
+		if ( $scope ) { $scope->saving( $order, $store ); } elseif ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->saving( $order, $store ); } else { $this->handler->checkout_order_saving( $order, $store ); }
 	}
 	public function checkout_order_saved( $order, $store ): void {
 		$this->require_tail( 'woocommerce_after_order_object_save', 'checkout_order_saved' ); $scope = $this->handler->get_buy_now();
-		if ( $scope ) { $scope->saved( $order, $store ); } else { $this->handler->checkout_order_saved( $order, $store ); }
+		if ( $scope ) { $scope->saved( $order, $store ); } elseif ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->saved( $order, $store ); } else { $this->handler->checkout_order_saved( $order, $store ); }
 	}
 	/** Canonical pending plus the exact native append-only DraftOrders callback.
 	 * Its explicit installation record and frozen receiver remain mandatory. */
