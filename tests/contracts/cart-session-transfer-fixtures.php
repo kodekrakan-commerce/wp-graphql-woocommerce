@@ -109,6 +109,11 @@ final class Transfer_Contract_Database implements \WLCommerce\Database\Owned_Sco
 	public function get_results( $query ) {
 		$this->assert_owned( $this->handle );
 		[ $sql, $args ] = $this->decode( $query );
+		// Native CPT metadata read for the ordinary receipt component control.
+		// These rows are explicit persisted-data substitutes, never native SQL.
+		if (isset($GLOBALS['ordinary_native_meta']) && str_contains($sql,'FROM wp_postmeta') && str_contains($sql,'ORDER BY meta_id')) {
+			storage_expect($args===[91]); return $this->fault('native-order-meta',$GLOBALS['ordinary_native_meta']);
+		}
 		storage_expect( 'SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME IN (%s, %s)' === $sql
 			&& [ DB_NAME, 'wp_woocommerce_sessions', 'wp_options' ] === $args );
 		return $this->fault( 'engine-read', $this->engines );

@@ -134,7 +134,7 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_default_order_status', 'wc_order_statuses',
 		'woocommerce_order_get_total', 'woocommerce_order_get_currency', 'woocommerce_order_get_customer_id', 'woocommerce_order_get_order_key',
 		'woocommerce_order_get__woonuxt_deferred_payment', 'woocommerce_order_get__stripe_source_id', 'woocommerce_order_get__stripe_intent_id',
-		'added_order_meta', 'updated_order_meta', 'deleted_order_meta', 'woocommerce_data_store_wp_post_read_meta',
+		'added_order_meta', 'updated_order_meta', 'deleted_order_meta', 'woocommerce_data_store_wp_post_read_meta', 'woocommerce_data_store_wp_order_item_read_meta',
 		'add_post_metadata', 'update_post_metadata_by_mid', 'delete_post_metadata_by_mid', 'get_post_metadata_by_mid',
 		'add_post_meta', 'added_post_meta', 'update_post_meta', 'updated_post_meta', 'update_postmeta', 'updated_postmeta',
 		'delete_post_meta', 'deleted_post_meta', 'delete_postmeta', 'deleted_postmeta',
@@ -557,13 +557,17 @@ final class Cart_Session_Lifecycle {
 		if ($this->terminal || $this->frozen === null) { $this->reject(); }
 		$this->cohort(false);
 		if ($this->handler->is_auth_detached() && ((\WC()->session ?? null)!==$this->handler || (\WC()->cart ?? null)!==$this->cart || (\WC()->customer ?? null)!==$this->customer)) { $this->reject(); }
-		foreach ([Cart_Session_Login_Claim::class, Cart_Session_Buy_Now::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
+		foreach ([Cart_Session_Login_Claim::class, Cart_Session_Buy_Now::class, Cart_Session_Ordinary_Checkout_Receipt::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
 			\WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class, \WPGraphQL\Type\WPMutationType::class,
 			\WPGraphQL\Utils\InstrumentSchema::class, \WPGraphQL\Login\Mutation\Login::class, \WPGraphQL\Login\Auth\Auth::class,
 			\WPGraphQL\Login\Auth\OAuthFlow::class, 'WP_User', 'WC_Cart', 'WC_Cart_Session', 'WC_Product_Factory', 'WC_Product', 'WC_Product_Simple', 'WC_Product_Variation', 'WC_Product_Variable', 'WC_Product_Grouped', 'WC_Product_External', 'WC_Data_Store_WP', 'WC_Object_Data_Store_Interface', 'WC_Product_Data_Store_Interface', 'Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait',
 			'WC_Data', 'WC_Meta_Data', 'WC_Abstract_Legacy_Product', 'WC_Coupon', 'WC_Legacy_Coupon', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Order_Data_Store_Interface', 'WC_Coupon_Data_Store_Interface',
 			'WC_Data_Store', 'WC_Product_Data_Store_CPT', 'WC_Product_Variation_Data_Store_CPT', 'WC_Product_Variable_Data_Store_CPT', 'WC_Product_Variable_Data_Store_Interface', 'WC_Order', 'Automattic\\WooCommerce\\Admin\\Overrides\\Order', 'Automattic\\WooCommerce\\Admin\\Overrides\\OrderTraits', 'WC_Abstract_Order', 'WC_Order_Factory', 'WC_Order_Data_Store_CPT',
 			'WC_Coupon_Data_Store_CPT', 'WC_DateTime', 'function:wc_get_order', 'function:wc_get_product', 'function:wc_get_cart_item_data_hash', 'function:wc_format_coupon_code'] as $source) { $this->qualified_source($source); }
+		// Optional finite Packlink reader graph, never callback admission. A present
+		// guarded record fails if this complete source graph was not qualified.
+		$packlink=Cart_Session_Ordinary_Checkout_Receipt::PACKLINK_RECEIPT_SOURCES;
+		if (array_intersect($packlink,array_keys($this->sources))) { foreach($packlink as $source) { $this->qualified_source($source); } }
 	}
 	public function begin_login_claim_reads(): void { $this->qualify_login_claim_boundary(); if ($this->login_claim_reads || !$this->handler->is_auth_detached()) { $this->reject(); } $this->login_claim_reads=true; try { $this->qualify_buy_now_item_sources(); } catch(\Throwable $error) { $this->login_claim_reads=false; throw $error; } }
 	public function end_login_claim_reads(): void { $this->login_claim_reads=false; }
