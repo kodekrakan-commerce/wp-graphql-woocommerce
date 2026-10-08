@@ -60,6 +60,13 @@ final class Cart_Session_Lifecycle {
 		'function:update_metadata_by_mid' => 'b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e',
 		'function:delete_metadata_by_mid' => 'b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e',
 	];
+	/** Only these newly added selectors are dormant outside private claim reads. */
+	private const LOGIN_CLAIM_SELECTORS = [ 'get_post_metadata', 'woocommerce_product_class', 'woocommerce_order_class',
+		'woocommerce_product_data_store', 'woocommerce_product-variation_data_store', 'woocommerce_product-variable_data_store',
+		'woocommerce_coupon_data_store', 'woocommerce_order_data_store' ];
+	private function dormant_login_claim_selector(string $hook): bool {
+		return false===$this->login_claim_reads && in_array($hook,self::LOGIN_CLAIM_SELECTORS,true);
+	}
 	private const OWN_CALLBACKS = [
 		'graphql_process_http_request_response' => 'send_response',
 		'graphql_response_headers_to_send' => 'send_early_auth_response',
@@ -485,6 +492,7 @@ final class Cart_Session_Lifecycle {
 
 	/** Reject a changed specific-hook cohort before its non-owner callbacks run. */
 	public function guard_cohort_entry( $value ) {
+		if ($this->dormant_login_claim_selector(current_filter())) { return $value; }
 		$this->cohort( false );
 		// Router prepares headers outside its execution catch. Stop before cache
 		// or auth header callbacks can touch a failed native database connection.
@@ -496,7 +504,10 @@ final class Cart_Session_Lifecycle {
 
 	/** Native all dispatch checks declared empty dependencies without creating their hooks. */
 	public function guard_sanitizer_dispatch( $hook ): void {
-		if ( is_string( $hook ) && in_array( $hook, $this->empty_hooks, true ) ) { $this->cohort( false ); }
+		if ( is_string( $hook ) && in_array( $hook, $this->empty_hooks, true ) ) {
+			if ($hook==='graphql_resolve_revision_meta_from_parent' && false===$this->login_claim_reads) { $this->empty_hook_state(); }
+			else { $this->cohort( false ); }
+		}
 		if ( is_string( $hook ) && str_starts_with( $hook, 'sanitize_post_meta_' ) ) {
 			$this->cohort( false );
 			if ( ! in_array( $hook, $this->cohort_hooks(), true ) ) {
@@ -609,20 +620,23 @@ final class Cart_Session_Lifecycle {
 	}
 
 	public function guard_login_claim_store($store) {
-		$hook=current_filter(); $this->require_tail($hook,'guard_login_claim_store');
+		$hook=current_filter(); if ($this->dormant_login_claim_selector($hook)) { return $store; } $this->require_tail($hook,'guard_login_claim_store');
 		$expected=['woocommerce_product_data_store'=>'WC_Product_Data_Store_CPT','woocommerce_product-variation_data_store'=>'WC_Product_Variation_Data_Store_CPT','woocommerce_product-variable_data_store'=>'WC_Product_Variable_Data_Store_CPT','woocommerce_coupon_data_store'=>'WC_Coupon_Data_Store_CPT','woocommerce_order_data_store'=>'WC_Order_Data_Store_CPT'][$hook] ?? null;
 		if ($this->login_claim_reads && $store!==$expected) { $this->reject(); } return $store;
 	}
 	public function guard_login_claim_product_class($class,$type,$post_type,$id) {
+		if ($this->dormant_login_claim_selector('woocommerce_product_class')) { return $class; }
 		$this->require_tail('woocommerce_product_class','guard_login_claim_product_class');
 		$expected=['simple'=>'WC_Product_Simple','variation'=>'WC_Product_Variation','variable'=>'WC_Product_Variable','grouped'=>'WC_Product_Grouped','external'=>'WC_Product_External'][$type] ?? null;
 		if ($this->login_claim_reads && ($expected===null || $class!==$expected)) { $this->reject(); } return $class;
 	}
 	public function guard_login_claim_order_class($class,$type,$id) {
+		if ($this->dormant_login_claim_selector('woocommerce_order_class')) { return $class; }
 		$this->require_tail('woocommerce_order_class','guard_login_claim_order_class');
 		if ($this->login_claim_reads && (!is_string($class) || !in_array(ltrim($class,'\\'),['WC_Order',\Automattic\WooCommerce\Admin\Overrides\Order::class],true))) { $this->reject(); } return $class;
 	}
 	public function guard_login_claim_post_metadata($check) {
+		if ($this->dormant_login_claim_selector('get_post_metadata')) { return $check; }
 		$this->require_tail('get_post_metadata','guard_login_claim_post_metadata');
 		if ($this->login_claim_reads && $check!==null) { $this->reject(); } return $check;
 	}
