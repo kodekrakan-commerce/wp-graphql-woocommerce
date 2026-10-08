@@ -1,0 +1,219 @@
+<?php
+/** Woo 11.2 same-object temporary DATA and durable order-first buy-now scope. */
+namespace WPGraphQL\WooCommerce\Utils;
+
+final class Cart_Session_Buy_Now {
+	private $handler;
+	private $storage;
+	private $lifecycle;
+	private $name;
+	private $active = false;
+	private $used = false;
+	private $destination = false;
+	private $record;
+	private $order;
+	private $store;
+	private $saving = false;
+	private $saved = false;
+	private $save_started = false;
+	private $expected;
+
+	public function __construct( QL_Session_Handler $handler, Cart_Session_Storage $storage, Cart_Session_Lifecycle $lifecycle, string $name ) {
+		$this->handler = $handler; $this->storage = $storage; $this->lifecycle = $lifecycle; $this->name = $name;
+	}
+	public function active(): bool { return $this->active; }
+	public function protects_order(): bool { return null !== $this->record; }
+	private function fail(): never { $this->handler->fail_buy_now(); }
+	private static function property( $object, string $name, ...$value ) {
+		$p = new \ReflectionProperty( $object, $name );
+		if ( $value ) { $p->setValue( $object, $value[0] ); return null; }
+		return $p->getValue( $object );
+	}
+	private static function snapshot( $object, array $keys ): array {
+		$r = []; foreach ( $keys as $key ) { $r[$key] = self::property( $object, $key ); } return $r;
+	}
+	private static function restore( $object, array $data ): void {
+		foreach ( $data as $key=>$value ) { self::property( $object, $key, $value ); }
+	}
+	/** Metadata values are finite scalar data; arbitrary mutable objects are refused. */
+	private function assert_plain_metadata( $value, int $depth = 0 ): void {
+		if ( $depth > 16 || ( ! is_array( $value ) && ! is_scalar( $value ) && null !== $value ) ) { $this->fail(); }
+		if ( is_array( $value ) ) { foreach ( $value as $child ) { $this->assert_plain_metadata( $child, $depth + 1 ); } }
+	}
+
+	/** Only this bootstrap callback may suppress shipping without a destination. */
+	public function shipping_ready( $ready ) { return $this->active && ! $this->destination ? false : $ready; }
+	public function with_cart( array $input, callable $callback ) {
+		if ( $this->used || $this->active || ! in_array( $this->name, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order' ], true ) ) { $this->fail(); }
+		$this->lifecycle->qualify_buy_now( $this->name ); $this->handler->assert_owned_scope(); $this->used = true;
+		$wc = \WC(); $cart = $wc->cart; $customer = $wc->customer; $shipping = $wc->shipping();
+		$cart_session = self::property( $cart, 'session' ); $fees = self::property( $cart, 'fees_api' );
+		if ( ! $shipping instanceof \WC_Shipping || 'WC_Shipping' !== get_class( $shipping ) || ! $fees instanceof \WC_Cart_Fees || 'WC_Cart_Fees' !== get_class( $fees ) ) { $this->fail(); }
+		// Load trusted account metadata under the original lock before isolating it.
+		$customer->get_meta_data();
+		$cart_state = self::snapshot( $cart, [ 'cart_contents', 'removed_cart_contents', 'applied_coupons', 'coupon_applied_count', 'cart_session_data', 'shipping_methods', 'has_calculated_shipping', 'totals', 'cart_context', 'default_totals' ] );
+		$customer_state = self::snapshot( $customer, [ 'data', 'changes', 'calculated_shipping', 'id', 'data_store', 'is_vat_exempt', 'password', 'meta_data', 'object_read' ] );
+		$shipping_state = self::snapshot( $shipping, [ 'packages', 'enabled', 'shipping_methods', 'shipping_classes' ] );
+		$meta_before = []; $meta_scratch = $customer_state['meta_data'];
+		if ( is_array( $meta_scratch ) ) {
+			foreach ( $meta_scratch as $key=>$meta ) {
+				if ( ! $meta instanceof \WC_Meta_Data || 'WC_Meta_Data' !== get_class( $meta ) ) { $this->fail(); }
+				$meta_before[$key] = $meta->get_data();
+				$this->assert_plain_metadata( $meta_before[$key] ); $meta_scratch[$key] = clone $meta;
+			}
+		}
+		$fee_state = self::property( $fees, 'fees' ); $flag = \WC_Cart_Session::are_updates_enabled_for_cart( $cart );
+		$session_state = $this->handler->begin_buy_now_data();
+		$this->active = true; $this->destination = ! empty( $input['shippingAddress']['country'] ) && ! empty( $input['shippingAddress']['postcode'] );
+		$violation = false;
+		try {
+			\WC_Cart_Session::set_updates_enabled_for_cart( $cart, false );
+			self::property( $customer, 'meta_data', $meta_scratch );
+			$cart->set_cart_contents( [] ); $cart->set_removed_cart_contents( [] ); $cart->set_applied_coupons( [] ); $cart->set_totals( [] );
+			self::property( $cart, 'coupon_applied_count', [] ); self::property( $cart, 'cart_session_data', [] ); self::property( $cart, 'shipping_methods', [] ); self::property( $cart, 'has_calculated_shipping', false );
+			$fees->remove_all_fees(); $shipping->reset_shipping();
+			// Keep account ID, tax/VAT and nonaddress trusted state. Remove old address
+			// pending changes so only this selection supplies its destination.
+			$d = $customer_state['data']; $c = $customer_state['changes'];
+			foreach ( [ 'billing', 'shipping' ] as $key ) { $d[$key] = array_fill_keys( array_keys( $d[$key] ), '' ); unset( $c[$key] ); }
+			self::property( $customer, 'data', $d ); self::property( $customer, 'changes', $c ); $customer->set_calculated_shipping( false );
+			$result = $callback();
+			$this->lifecycle->assert_buy_now_objects();
+			return $result;
+		} finally {
+			// No SQL or source callbacks are required for memory restoration, even after disconnect.
+			try {
+				$now = self::snapshot( $customer, array_keys( $customer_state ) );
+				foreach ( [ 'data', 'changes' ] as $key ) {
+					$before = $customer_state[$key]; $after = $now[$key];
+					unset( $before['billing'], $before['shipping'], $after['billing'], $after['shipping'] );
+					if ( $before !== $after ) { $violation = true; }
+				}
+				foreach ( [ 'id', 'data_store', 'is_vat_exempt', 'password', 'object_read' ] as $key ) { if ( $now[$key] !== $customer_state[$key] ) { $violation = true; } }
+				$meta_after = [];
+				if ( is_array( $now['meta_data'] ) ) { foreach ( $now['meta_data'] as $key=>$meta ) { if ( ! $meta instanceof \WC_Meta_Data || 'WC_Meta_Data' !== get_class( $meta ) ) { $violation = true; break; } $meta_after[$key] = $meta->get_data(); } }
+				if ( $meta_before !== $meta_after || gettype( $now['meta_data'] ) !== gettype( $customer_state['meta_data'] ) ) { $violation = true; }
+				if ( $wc->session !== $this->handler || $wc->cart !== $cart || $wc->customer !== $customer || $wc->shipping() !== $shipping
+					|| self::property( $cart, 'session' ) !== $cart_session || self::property( $cart, 'fees_api' ) !== $fees
+					|| \WC_Cart_Session::are_updates_enabled_for_cart( $cart ) ) { $violation = true; }
+				self::restore( $cart, $cart_state ); self::restore( $customer, $customer_state ); self::restore( $shipping, $shipping_state ); self::property( $fees, 'fees', $fee_state );
+				$this->handler->restore_buy_now_data( $session_state ); \WC_Cart_Session::set_updates_enabled_for_cart( $cart, $flag );
+				if ( self::snapshot( $cart, array_keys( $cart_state ) ) !== $cart_state || self::snapshot( $customer, array_keys( $customer_state ) ) !== $customer_state
+					|| self::snapshot( $shipping, array_keys( $shipping_state ) ) !== $shipping_state || self::property( $fees, 'fees' ) !== $fee_state
+					|| $flag !== \WC_Cart_Session::are_updates_enabled_for_cart( $cart ) ) { $violation = true; }
+			} catch ( \Throwable $error ) { $violation = true; }
+			$this->active = false;
+			if ( $violation ) { $this->fail(); }
+			$this->lifecycle->assert_buy_now_objects();
+		}
+	}
+	public function read_attempt( string $attempt, ?string $fingerprint = null ): array|false {
+		$this->lifecycle->qualify_buy_now( $this->name );
+		$r = $this->storage->read_buy_now_attempt( $attempt );
+		if ( $r && null !== $fingerprint && ! hash_equals( $r['fingerprint'], $fingerprint ) ) { throw new \RuntimeException( 'This checkout attempt has changed or is unavailable.' ); }
+		return $r;
+	}
+	private static function decimal( $value ): string { return (string) \wc_format_decimal( $value, \wc_get_price_decimals() ); }
+	private static function taxes( array $values ): array {
+		$r = []; foreach ( $values as $key=>$value ) { $r[(string)$key] = self::decimal( $value ); } ksort( $r ); return $r;
+	}
+	private static function digest( array $shape ): string { return hash( 'sha256', json_encode( $shape, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ) ); }
+	/** Finite expected native item/totals representation, independent of order IDs. */
+	public static function cart_shape( $cart, array $billing, array $shipping, string $method ): array {
+		$lines = []; foreach ( $cart->get_cart() as $line ) {
+			$lines[] = [ (int)$line['product_id'], (int)$line['variation_id'], (int)$line['quantity'], self::decimal( $line['line_subtotal'] ), self::decimal( $line['line_total'] ), self::decimal( $line['line_subtotal_tax'] ), self::decimal( $line['line_tax'] ), self::taxes( $line['line_tax_data']['subtotal'] ), self::taxes( $line['line_tax_data']['total'] ) ];
+		}
+		$fees = []; foreach ( $cart->get_fees() as $fee ) { $fees[] = [ $fee->name, $fee->taxable ? $fee->tax_class : '', $fee->taxable ? 'taxable' : 'none', self::decimal( $fee->total ), self::decimal( $fee->tax ), self::taxes( $fee->tax_data ) ]; }
+		$rates = []; foreach ( \WC()->shipping()->get_packages() as $package ) {
+			if ( isset( $package['rates'][$method] ) ) { $r = $package['rates'][$method]; $rates[] = [ $r->get_label(), $r->get_method_id(), (int)$r->get_instance_id(), self::decimal( $r->get_cost() ), self::taxes( $r->get_taxes() ) ]; }
+		}
+		$tax = []; foreach ( array_keys( $cart->get_cart_contents_taxes() + $cart->get_shipping_taxes() + $cart->get_fee_taxes() ) as $id ) { if ( $id && 'zero-rated' !== $id ) { $tax[] = [ (int)$id, self::decimal( $cart->get_tax_amount( $id ) ), self::decimal( $cart->get_shipping_tax_amount( $id ) ) ]; } }
+		return [ 'owner'=>(int)\get_current_user_id(), 'currency'=>strtolower( \get_woocommerce_currency() ), 'billing'=>$billing, 'shipping'=>$shipping,
+			'lines'=>$lines, 'fees'=>$fees, 'rates'=>$rates, 'tax'=>$tax, 'totals'=>array_map( [ self::class, 'decimal' ], [ $cart->get_total( 'edit' ), $cart->get_discount_total(), $cart->get_discount_tax(), $cart->get_shipping_total(), $cart->get_shipping_tax(), $cart->get_cart_contents_tax() + $cart->get_fee_tax() ] ) ];
+	}
+	private static function order_shape( \WC_Order $order, array $billing_keys, array $shipping_keys ): array {
+		$lines = []; foreach ( $order->get_items( 'line_item' ) as $i ) { $t=$i->get_taxes( 'edit' ); $lines[] = [ $i->get_product_id( 'edit' ), $i->get_variation_id( 'edit' ), $i->get_quantity( 'edit' ), self::decimal( $i->get_subtotal( 'edit' ) ), self::decimal( $i->get_total( 'edit' ) ), self::decimal( $i->get_subtotal_tax( 'edit' ) ), self::decimal( $i->get_total_tax( 'edit' ) ), self::taxes( $t['subtotal'] ), self::taxes( $t['total'] ) ]; }
+		$fees = []; foreach ( $order->get_items( 'fee' ) as $i ) { $fees[] = [ $i->get_name( 'edit' ), $i->get_tax_class( 'edit' ), $i->get_tax_status( 'edit' ), self::decimal( $i->get_total( 'edit' ) ), self::decimal( $i->get_total_tax( 'edit' ) ), self::taxes( $i->get_taxes( 'edit' )['total'] ) ]; }
+		$rates = []; foreach ( $order->get_items( 'shipping' ) as $i ) { $rates[] = [ $i->get_method_title( 'edit' ), $i->get_method_id( 'edit' ), (int)$i->get_instance_id( 'edit' ), self::decimal( $i->get_total( 'edit' ) ), self::taxes( $i->get_taxes( 'edit' )['total'] ) ]; }
+		$tax = []; foreach ( $order->get_items( 'tax' ) as $i ) { $tax[] = [ (int)$i->get_rate_id( 'edit' ), self::decimal( $i->get_tax_total( 'edit' ) ), self::decimal( $i->get_shipping_tax_total( 'edit' ) ) ]; }
+		$billing = []; $shipping = [];
+		foreach ( $billing_keys as $key ) { $billing[$key] = $order->{'get_billing_' . $key}( 'edit' ); }
+		foreach ( $shipping_keys as $key ) { $shipping[$key] = is_callable( [ $order, 'get_shipping_' . $key ] ) ? $order->{'get_shipping_' . $key}( 'edit' ) : (string)$order->get_meta( '_shipping_' . $key, true, 'edit' ); }
+		return [ 'owner'=>(int)$order->get_customer_id( 'edit' ), 'currency'=>strtolower( $order->get_currency( 'edit' ) ), 'billing'=>$billing, 'shipping'=>$shipping,
+			'lines'=>$lines, 'fees'=>$fees, 'rates'=>$rates, 'tax'=>$tax, 'totals'=>array_map( [ self::class, 'decimal' ], [ $order->get_total( 'edit' ), $order->get_discount_total( 'edit' ), $order->get_discount_tax( 'edit' ), $order->get_shipping_total( 'edit' ), $order->get_shipping_tax( 'edit' ), $order->get_cart_tax( 'edit' ) ] ) ];
+	}
+	public function reserve( string $attempt, string $fingerprint, array $shape ): void {
+		if ( ! $this->active || $this->record || 'woonuxt_create_buy_now_order' !== $this->name ) { $this->fail(); }
+		$this->expected = $shape; $this->record = $this->storage->reserve_buy_now_attempt( $attempt, $fingerprint, self::digest( $shape ) );
+	}
+	public function capture_order( $order ): void {
+		if ( ! $this->protects_order() ) { $this->fail(); }
+		if ( ! $this->active || $this->order || ! $order instanceof \WC_Order || 'WC_Order' !== get_class( $order ) || 0 !== $order->get_id()
+			|| self::order_shape( $order, array_keys( $this->expected['billing'] ), array_keys( $this->expected['shipping'] ) ) !== $this->expected ) { $this->fail(); }
+		$this->order = $order; $this->store = $order->get_data_store();
+		$this->lifecycle->qualify_checkout_pending_status();
+		if ( ! in_array( $order->get_status( 'edit' ), [ '', 'pending' ], true ) || $order->is_paid() || $order->get_date_paid( 'edit' )
+			|| '' !== $order->get_transaction_id( 'edit' ) || $order->get_meta( '_stripe_source_id', true, 'edit' ) || $order->get_meta( '_stripe_intent_id', true, 'edit' )
+			|| 'pending' !== \apply_filters( 'woocommerce_default_order_status', 'pending' ) ) { $this->fail(); }
+		if ( '' === $order->get_status( 'edit' ) ) {
+			if ( [ 'from'=>'pending', 'to'=>'pending' ] !== $order->set_status( 'pending' ) ) { $this->fail(); }
+		}
+		$this->lifecycle->assert_checkout_pending_status_cohort();
+		foreach ( [ '_woonuxt_buy_now_attempt'=>$this->record['owner'], '_woonuxt_buy_now_fingerprint'=>$this->record['fingerprint'], '_woonuxt_deferred_payment'=>'yes' ] as $key=>$value ) { $order->update_meta_data( $key, $value ); }
+		$this->assert_order( $order, false );
+	}
+	public function saving( $order, $store ): void {
+		if ( ! $this->protects_order() ) { $this->fail(); }
+		if ( $order !== $this->order || $store !== $this->store || $this->saving || $this->save_started || ! $this->active ) { $this->fail(); }
+		$this->assert_order( $order, false ); $this->save_started = true; $this->saving = true;
+	}
+	public function bind( $id, $order ): void {
+		if ( ! $this->protects_order() ) { $this->fail(); }
+		if ( $order !== $this->order || ! $this->saving || ! is_int( $id ) || $id <= 0 || $id !== $order->get_id() ) { $this->fail(); }
+		$this->record = $this->storage->advance_buy_now_attempt( $this->record, $id, false );
+	}
+	public function saved( $order, $store ): void {
+		if ( ! $this->protects_order() ) { $this->fail(); }
+		if ( $order !== $this->order || $store !== $this->store || ! $this->saving || $this->record['order_id'] !== $order->get_id() ) { $this->fail(); }
+		$this->assert_order( $order, false ); $this->saving = false; $this->saved = true;
+	}
+	private function assert_order( $order, bool $persisted ): void {
+		$this->handler->assert_owned_scope();
+		if ( ! $order instanceof \WC_Order || 'WC_Order' !== get_class( $order ) || (int)$order->get_customer_id( 'edit' ) !== (int)\get_current_user_id()
+			|| 'stripe' !== $order->get_payment_method( 'edit' )
+			|| ( 'complete' !== $this->record['phase'] && ( 'pending' !== $order->get_status( 'edit' ) || $order->is_paid() || $order->get_date_paid( 'edit' ) || '' !== $order->get_transaction_id( 'edit' ) || $order->get_meta( '_stripe_source_id', true, 'edit' ) || $order->get_meta( '_stripe_intent_id', true, 'edit' ) ) )
+			|| ( 'complete' === $this->record['phase'] && ! in_array( $order->get_status( 'edit' ), [ 'pending', 'failed', 'on-hold', 'processing', 'completed', 'cancelled', 'refunded' ], true ) )
+			|| 'yes' !== $order->get_meta( '_woonuxt_deferred_payment', true, 'edit' ) || $this->record['owner'] !== $order->get_meta( '_woonuxt_buy_now_attempt', true, 'edit' )
+			|| $this->record['fingerprint'] !== $order->get_meta( '_woonuxt_buy_now_fingerprint', true, 'edit' ) ) { $this->fail(); }
+		if ( $persisted ) {
+			foreach ( [ '_woonuxt_deferred_payment', '_woonuxt_buy_now_attempt', '_woonuxt_buy_now_fingerprint' ] as $key ) {
+				$rows = []; foreach ( $order->get_meta_data() as $m ) { if ( $m->key === $key ) { $rows[] = $m; } }
+				if ( 1 !== count( $rows ) || ! is_int( $rows[0]->id ) || $rows[0]->id <= 0 ) { $this->fail(); }
+			}
+		}
+		$keys = [ 'first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone' ];
+		$shape = self::order_shape( $order, $keys, $keys );
+		if ( ! hash_equals( $this->record['proof'], self::digest( $shape ) ) ) { $this->fail(); }
+	}
+	/** Fresh datastore read bypasses the object cache and verifies persisted metadata/items. */
+	public function read_order( array $record ): \WC_Order {
+		$this->record = $record;
+		if ( $record['order_id'] <= 0 ) { $this->fail(); }
+		$this->lifecycle->qualify_buy_now( $this->name );
+		$order = new \WC_Order( $record['order_id'] );
+		if ( $order->get_id() !== $record['order_id'] || ! $order->get_order_key( 'edit' ) ) { $this->fail(); }
+		$order->read_meta_data( true ); $this->assert_order( $order, true ); return $order;
+	}
+	public function finish_created( $id ): \WC_Order {
+		if ( ! is_int( $id ) || ! $this->saved || $this->saving || ! $this->order || $id !== $this->record['order_id'] || $id !== $this->order->get_id() ) { $this->fail(); }
+		$fresh = $this->read_order( $this->record );
+		if ( $fresh->get_order_key( 'edit' ) !== $this->order->get_order_key( 'edit' ) ) { $this->fail(); }
+		return $fresh;
+	}
+	public function complete( \WC_Order $order ): void {
+		if ( $this->active || ! $this->record || $this->record['order_id'] !== $order->get_id() ) { $this->fail(); }
+		$this->assert_order( $order, true ); $this->lifecycle->assert_buy_now_objects();
+		if ( 'pending' === $this->record['phase'] ) { $this->handler->complete_buy_now_receipt( $this->record, $order ); }
+		else { $this->handler->bind_buy_now_receipt( $order ); }
+	}
+}

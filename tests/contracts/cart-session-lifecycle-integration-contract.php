@@ -9,9 +9,9 @@
  */
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
 const INTEGRATION_FIXTURE_SHA = 'c059845e60afe390e4aa7a085681fe78795514c5500b57f36d6fc2e2935b577c';
-const INTEGRATION_ADAPTER_SHA = '93c174b81d2f93da8d4c406f234a336abc823ea350ec346af2b7863f9de00254';
-const INTEGRATION_LIFECYCLE_SHA = '0bf18f091ed68c8d438d293a5a7d47c4c65f6208de9f9668b2e6a68d0b681714';
-const INTEGRATION_HANDLER_SHA = '55cf7e9163fcd0422acde85471fc57c6e36e893032735074b3d3858629d40355';
+const INTEGRATION_ADAPTER_SHA = 'ff9f182c759804773581964cee076d34300a1f63aecbd750c09564be44af4143';
+const INTEGRATION_LIFECYCLE_SHA = '0c2ff0b9f7c66dcb1fd549c3d73e3f6071188345a90827de32acae432b6df7e6';
+const INTEGRATION_HANDLER_SHA = 'b3fbe609c61518e09b5e9cee956ef0cfd83b94647dddb83d13afa90a677d905c';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
 $source_files = [ 'handler' => $owner . '/includes/utils/class-ql-session-handler.php', 'fixture' => $endpoint, 'adapter' => __DIR__ . '/cart-session-owned-handler-fixtures.php' ];
@@ -29,7 +29,7 @@ $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Execu
 if ( ! hash_equals( INTEGRATION_RESULT_SHA, hash_file( 'sha256', $source_files['ExecutionResult'] ) ) ) { fwrite( STDERR, "Reviewed native ExecutionResult source differs.\n" ); exit( 2 ); }
 $source_before = array_map( fn( $file ) => hash_file( 'sha256', $file ), $source_files );
 putenv( 'WL_INTEGRATION_FIXTURE_SHA=' . INTEGRATION_FIXTURE_SHA ); putenv( 'WL_INTEGRATION_ADAPTER_SHA=' . INTEGRATION_ADAPTER_SHA ); putenv( 'WL_INTEGRATION_HANDLER_SHA=' . INTEGRATION_HANDLER_SHA );
-putenv('WL_INTEGRATION_OPERATION_SHA=ae334f69ff880bd6831cd3f8cfdfab3b44fc022808f264fc42b15c77bb81c726');
+putenv('WL_INTEGRATION_OPERATION_SHA=828230500afef7c89949b917df10ec6702d5242ba4576ac983141ac5aafb5911');
 putenv( 'WL_INTEGRATION_RESULT_SHA=' . INTEGRATION_RESULT_SHA );
 putenv( 'WL_INTEGRATION_LIFECYCLE_SHA=' . INTEGRATION_LIFECYCLE_SHA );
 if ( ! hash_equals( INTEGRATION_LIFECYCLE_SHA, hash_file( 'sha256', $source_files['lifecycle'] ) ) ) { fwrite( STDERR, "Fixed lifecycle source differs.\n" ); exit( 2 ); }

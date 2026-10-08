@@ -65,6 +65,8 @@ final class Cart_Session_Lifecycle {
 		'graphql_response_headers_to_send' => 'send_early_auth_response',
 		'graphql_authentication_error_status_code' => 'capture_auth_error',
 		'woocommerce_cart_session_initialize' => 'capture_cart_session',
+		'woocommerce_cart_ready_to_calc_shipping' => 'buy_now_shipping_ready',
+		'woocommerce_before_customer_object_save' => 'buy_now_customer_saving',
 		'woocommerce_new_customer_data' => 'guard_checkout_customer_data',
 		'secure_auth_cookie' => 'capture_secure_auth', 'secure_logged_in_cookie' => 'capture_secure_logged_in',
 		'set_auth_cookie' => 'capture_auth_cookie', 'set_logged_in_cookie' => 'capture_logged_in_cookie',
@@ -79,7 +81,7 @@ final class Cart_Session_Lifecycle {
 	private const COHORT_HOOKS = [
 		'all', 'graphql_process_http_request_response', 'graphql_response_headers_to_send',
 		'graphql_authentication_error_status_code', 'graphql_response_set_headers',
-		'woocommerce_cart_session_initialize',
+		'woocommerce_cart_session_initialize', 'woocommerce_cart_ready_to_calc_shipping', 'woocommerce_before_customer_object_save',
 		'graphql_mutation_input', 'graphql_pre_mutate_and_get_payload',
 		'graphql_mutation_payload', 'graphql_mutation_response',
 		'woocommerce_new_customer_data', 'woocommerce_register_post', 'woocommerce_registration_errors',
@@ -191,6 +193,8 @@ final class Cart_Session_Lifecycle {
 		}
 		add_filter( 'all', [ $this, 'guard_sanitizer_dispatch' ], PHP_INT_MIN, 1 );
 		add_filter( 'woocommerce_cart_session_initialize', [ $this, 'capture_cart_session' ], PHP_INT_MAX, 2 );
+		add_filter( 'woocommerce_cart_ready_to_calc_shipping', [ $this, 'buy_now_shipping_ready' ], PHP_INT_MAX, 1 );
+		add_action( 'woocommerce_before_customer_object_save', [ $this, 'buy_now_customer_saving' ], PHP_INT_MAX, 1 );
 		add_action( 'do_graphql_request', [ $this, 'guard_request' ], PHP_INT_MIN, 0 );
 		add_action( 'wp_loaded', [ $this, 'guard_created_objects' ], PHP_INT_MIN, 0 );
 		add_action( 'woocommerce_init', [ $this, 'guard_created_objects' ], PHP_INT_MAX, 0 );
@@ -500,6 +504,21 @@ final class Cart_Session_Lifecycle {
 		if ( $property->getValue( $this->cart_session ) !== $this->cart ) { $this->reject(); }
 	}
 
+	public function assert_buy_now_objects(): void { $this->assert_objects(); }
+	public function qualify_buy_now( string $entry ): void {
+		if ( ! in_array( $entry, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order', 'woonuxt_resume_buy_now_order' ], true ) ) { $this->reject(); }
+		$this->assert_objects(); $this->assert_checkout_origin_boundary();
+		foreach ( [ Cart_Session_Buy_Now::class, Cart_Session_Storage::class, 'WC_Data', 'WC_Cart_Fees', 'WC_Shipping', 'WC_Checkout', 'WC_Order', 'WC_Abstract_Order', 'WC_Data_Store', 'WC_Order_Data_Store_CPT', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Meta_Data', 'function:' . $entry ] as $class ) { $this->qualified_source( $class ); }
+	}
+	public function buy_now_customer_saving( $customer ): void {
+		$this->require_tail( 'woocommerce_before_customer_object_save', 'buy_now_customer_saving' );
+		if ( $this->handler->get_buy_now()?->active() ) { $this->handler->fail_buy_now(); }
+	}
+	public function buy_now_shipping_ready( $ready ) {
+		$this->require_tail( 'woocommerce_cart_ready_to_calc_shipping', 'buy_now_shipping_ready' );
+		$scope = $this->handler->get_buy_now(); return $scope ? $scope->shipping_ready( $ready ) : $ready;
+	}
+
 	/** No pending loader work may retain the guest across the identity replacement. */
 	private function checked_checkout_loaders( $context ): array {
 		if ( ! $context instanceof \WPGraphQL\AppContext || get_class( $context ) !== \WPGraphQL\AppContext::class ) { $this->reject(); }
@@ -619,30 +638,36 @@ final class Cart_Session_Lifecycle {
 
 	public function guard_checkout_create_order( $id, $checkout ) {
 		$this->require_tail( 'woocommerce_create_order', 'guard_checkout_create_order' );
-		if ( $this->handler->protects_checkout_order() && ( null !== $id || $checkout !== \WC()->checkout ) ) { $this->reject(); }
+		$scope = $this->handler->get_buy_now();
+		if ( $scope && ( ! $scope->active() || ! $scope->protects_order() ) ) { $this->reject(); }
+		if ( ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() ) && ( null !== $id || $checkout !== \WC()->checkout ) ) { $this->reject(); }
 		return $id;
 	}
 	public function guard_checkout_resume_order( $id ): void {
 		$this->require_tail( 'woocommerce_resume_order', 'guard_checkout_resume_order' );
-		if ( $this->handler->protects_checkout_order() ) { $this->reject(); }
+		if ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() ) { $this->reject(); }
 	}
 	public function capture_checkout_order( $order, $data ): void {
 		$this->require_tail( 'woocommerce_checkout_create_order', 'capture_checkout_order' );
-		if ( $this->handler->protects_checkout_order() ) {
+		if ( $this->handler->protects_checkout_order() || $this->handler->get_buy_now() ) {
 			$store = $order instanceof \WC_Order ? $order->get_data_store() : null;
 			if ( ! $store instanceof \WC_Data_Store || get_class( $store ) !== 'WC_Data_Store' || 'WC_Order_Data_Store_CPT' !== $store->get_current_class_name() ) { $this->reject(); }
 			$this->qualified_source( 'WC_Data_Store' ); $this->qualified_source( 'WC_Order_Data_Store_CPT' );
 		}
-		$this->handler->capture_checkout_order( $order, $data );
+		$scope = $this->handler->get_buy_now();
+		if ( $scope ) { $scope->capture_order( $order ); } else { $this->handler->capture_checkout_order( $order, $data ); }
 	}
 	public function bind_checkout_order( $id, $order ): void {
-		$this->require_tail( 'woocommerce_new_order', 'bind_checkout_order' ); $this->handler->bind_checkout_order( $id, $order );
+		$this->require_tail( 'woocommerce_new_order', 'bind_checkout_order' ); $scope = $this->handler->get_buy_now();
+		if ( $scope ) { $scope->bind( $id, $order ); } else { $this->handler->bind_checkout_order( $id, $order ); }
 	}
 	public function checkout_order_saving( $order, $store ): void {
-		$this->cohort( false ); $this->handler->checkout_order_saving( $order, $store );
+		$this->cohort( false ); $scope = $this->handler->get_buy_now();
+		if ( $scope ) { $scope->saving( $order, $store ); } else { $this->handler->checkout_order_saving( $order, $store ); }
 	}
 	public function checkout_order_saved( $order, $store ): void {
-		$this->require_tail( 'woocommerce_after_order_object_save', 'checkout_order_saved' ); $this->handler->checkout_order_saved( $order, $store );
+		$this->require_tail( 'woocommerce_after_order_object_save', 'checkout_order_saved' ); $scope = $this->handler->get_buy_now();
+		if ( $scope ) { $scope->saved( $order, $store ); } else { $this->handler->checkout_order_saved( $order, $store ); }
 	}
 	/** Canonical pending plus the exact native append-only DraftOrders callback.
 	 * Its explicit installation record and frozen receiver remain mandatory. */

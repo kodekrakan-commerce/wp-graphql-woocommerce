@@ -29,6 +29,7 @@ final class Cart_Session_Storage {
 	private $options_table;
 	private $creation_record;
 	private $checkout_order_record;
+	private $buy_now_busy = false;
 
 	/** The caller must already have verified the credential and account binding. */
 	public function __construct( $customer_id, $session_table, $bound_user_id = 0 ) {
@@ -550,6 +551,59 @@ final class Cart_Session_Storage {
 			$this->transfer_command( 'COMMIT', [], 0 );
 			$this->checkout_order_record->complete = true; $this->checkout_order_record->busy = false;
 			$this->evict_session_cache();
+		} catch ( \Throwable $error ) { $this->transfer_failure(); }
+	}
+
+	/** Durable per-owner UUID fence; the existing session lock serializes every phase. */
+	private function buy_now_key( string $attempt ): string {
+		if ( ! preg_match( '/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D', $attempt ) ) { $this->fail(); }
+		return 'wl_buy_now_v1_' . hash( 'sha256', $this->tuple_hash( $this->customer_id ) . ':' . $this->user_id . ':' . $attempt );
+	}
+	public function read_buy_now_attempt( string $attempt ): array|false {
+		try {
+			$this->pin_options_table( $this->driver->options );
+			$key = $this->buy_now_key( $attempt );
+			$row = $this->transfer_read( 'SELECT option_value, autoload FROM %i WHERE option_name = %s', [ $this->options_table, $key ], 'get_row' );
+			if ( null === $row ) { return false; }
+			if ( ! is_object( $row ) || ! isset( $row->option_value, $row->autoload ) || 'no' !== $row->autoload || ! is_string( $row->option_value ) ) { $this->fail(); }
+			$r = json_decode( $row->option_value, true, 16, JSON_THROW_ON_ERROR );
+			if ( ! is_array( $r ) || array_keys( $r ) !== [ 'schema', 'kind', 'owner', 'attempt', 'fingerprint', 'phase', 'order_id', 'proof' ]
+				|| 1 !== $r['schema'] || 'buy_now' !== $r['kind'] || $key !== $r['owner'] || $attempt !== $r['attempt']
+				|| ! is_string( $r['fingerprint'] ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $r['fingerprint'] )
+				|| ! in_array( $r['phase'], [ 'pending', 'complete' ], true ) || ! is_int( $r['order_id'] ) || $r['order_id'] < 0
+				|| ( 'complete' === $r['phase'] && 0 === $r['order_id'] ) || ! is_string( $r['proof'] ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $r['proof'] )
+				|| json_encode( $r, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ) !== $row->option_value ) { $this->fail(); }
+			return $r;
+		} catch ( \Throwable $error ) { $this->transfer_failure(); }
+	}
+	public function reserve_buy_now_attempt( string $attempt, string $fingerprint, string $proof ): array {
+		try {
+			if ( $this->buy_now_busy || false !== $this->read_buy_now_attempt( $attempt ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $fingerprint ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $proof ) ) { $this->fail(); }
+			$this->buy_now_busy = true; $this->qualify_transfer_tables();
+			$r = [ 'schema'=>1, 'kind'=>'buy_now', 'owner'=>$this->buy_now_key( $attempt ), 'attempt'=>$attempt, 'fingerprint'=>$fingerprint, 'phase'=>'pending', 'order_id'=>0, 'proof'=>$proof ];
+			$this->transfer_command( 'START TRANSACTION', [], 0 );
+			$this->transfer_command( 'INSERT INTO %i (`option_name`, `option_value`, `autoload`) VALUES (%s, %s, %s)', [ $this->options_table, $r['owner'], json_encode( $r, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ), 'no' ], 1 );
+			$this->transfer_command( 'COMMIT', [], 0 ); $this->buy_now_busy = false;
+			if ( $r !== $this->read_buy_now_attempt( $attempt ) ) { $this->fail(); }
+			return $r;
+		} catch ( \Throwable $error ) { $this->transfer_failure(); }
+	}
+	/** Bind only a pending unbound fence. Complete and receipt writes share one commit. */
+	public function advance_buy_now_attempt( array $before, int $id, bool $complete, ?array $data = null, int $expiry = 0 ): array {
+		try {
+			if ( $this->buy_now_busy || $id <= 0 || 'pending' !== ( $before['phase'] ?? null ) || $before !== $this->read_buy_now_attempt( $before['attempt'] )
+				|| ( $complete ? $id !== $before['order_id'] : 0 !== $before['order_id'] ) || ( $complete && ( null === $data || $expiry <= 0 ) ) ) { $this->fail(); }
+			$this->buy_now_busy = true; $this->qualify_transfer_tables();
+			$after = $before; $after['order_id'] = $id; $after['phase'] = $complete ? 'complete' : 'pending';
+			$this->transfer_command( 'START TRANSACTION', [], 0 );
+			if ( $complete ) {
+				$this->checked_write( 'INSERT INTO %i (session_key, session_value, session_expiry) VALUES (%s, %s, %d) ON DUPLICATE KEY UPDATE session_value = VALUES(session_value), session_expiry = VALUES(session_expiry)', [ $this->table, $this->customer_id, serialize( $data ), $expiry ] );
+			}
+			$this->transfer_command( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s AND autoload = %s', [ $this->options_table, json_encode( $after, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ), $before['owner'], json_encode( $before, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES ), 'no' ], 1 );
+			$this->transfer_command( 'COMMIT', [], 0 ); $this->buy_now_busy = false;
+			if ( $after !== $this->read_buy_now_attempt( $before['attempt'] ) ) { $this->fail(); }
+			if ( $complete ) { $this->evict_session_cache(); }
+			return $after;
 		} catch ( \Throwable $error ) { $this->transfer_failure(); }
 	}
 

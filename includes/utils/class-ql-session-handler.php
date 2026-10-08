@@ -97,6 +97,8 @@ class QL_Session_Handler extends WC_Session_Handler {
 	private $guest_marker_rejected = false;
 	private $guest_marker_rejected_closed = false;
 	private $checkout_attempt;
+	private $buy_now;
+	private $buy_now_data_active = false;
 	/** Sticky before ordinary cart retirement: late errors cannot purge its order. */
 	private $ordinary_checkout_retirement_order_id = 0;
 	private $checkout_pending_rejected = false;
@@ -512,6 +514,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	 * @return false|string
 	 */
 	public function build_token() {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( $this->graphql_options || $this->owned_finalized || $this->owned_discarded
 			|| ( $this->owned_lifecycle && $this->owned_lifecycle->is_terminal() ) ) {
 			return false;
@@ -634,6 +637,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	 * @return void
 	 */
 	public function reload_data() {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( ! $this->session_access_allowed() ) {
 			return;
 		}
@@ -1067,6 +1071,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function complete_owned_scope(): void {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( $this->owned_finalized ) {
 			return;
 		}
@@ -1124,6 +1129,53 @@ class QL_Session_Handler extends WC_Session_Handler {
 			$this->latch_owned_failure();
 			throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
 		}
+	}
+
+	public function qualify_buy_now_entry( string $entry ): void {
+		if ( ! $this->owned_lifecycle ) { $this->fail_buy_now(); }
+		$this->owned_lifecycle->qualify_buy_now( $entry );
+	}
+	public function begin_buy_now( string $entry, array $input, $context, $info ): Cart_Session_Buy_Now {
+		$this->assert_session_ready(); $this->assert_owned_scope();
+		if ( $this->buy_now || ! $this->owned_operation || $this->checkout_attempt || $this->ordinary_checkout_retirement_order_id ) { $this->fail_buy_now(); }
+		$this->owned_operation->enter_buy_now( $entry, $input, $context, $info );
+		$this->buy_now = new Cart_Session_Buy_Now( $this, $this->owned_storage, $this->owned_lifecycle, $entry );
+		return $this->buy_now;
+	}
+	public function end_buy_now(): void {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
+		if ( $this->owned_operation ) { $this->owned_operation->leave_buy_now(); }
+		$this->buy_now = null;
+	}
+	public function fail_buy_now(): never {
+		$this->latch_owned_failure();
+		if ( ! $this->owned_finalized && ! $this->owned_discarded ) {
+			$this->owned_discarded = true;
+			try { $this->owned_storage?->abort(); } catch ( \Throwable $ignored ) { /* Best effort, never an order rollback claim. */ }
+		}
+		throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
+	}
+	public function get_buy_now(): ?Cart_Session_Buy_Now { return $this->buy_now; }
+	public function begin_buy_now_data(): array {
+		$this->assert_session_ready(); $this->assert_owned_scope();
+		if ( ! $this->buy_now || $this->buy_now_data_active ) { $this->fail_buy_now(); }
+		$r = [ $this->_data, $this->_dirty ]; $this->_data = []; $this->_dirty = false; $this->buy_now_data_active = true; return $r;
+	}
+	public function restore_buy_now_data( array $state ): void {
+		if ( ! $this->buy_now_data_active || 2 !== count( $state ) ) { $this->fail_buy_now(); }
+		$this->_data = $state[0]; $this->_dirty = $state[1]; $this->buy_now_data_active = false;
+	}
+	public function bind_buy_now_receipt( $order ): void {
+		$this->assert_session_ready(); $this->assert_owned_scope();
+		if ( ! $this->buy_now || $this->buy_now_data_active ) { $this->fail_buy_now(); }
+		$summary = $this->_data['wl_checkout_summary_orders'] ?? []; $summary = is_array( $summary ) ? $summary : [];
+		$summary[$order->get_id()] = hash( 'sha256', $order->get_order_key( 'edit' ) );
+		$this->_data['wl_checkout_summary_orders'] = array_slice( $summary, -10, null, true ); $this->_dirty = true;
+	}
+	public function complete_buy_now_receipt( array $record, $order ): void {
+		$this->bind_buy_now_receipt( $order );
+		try { $this->owned_storage->advance_buy_now_attempt( $record, $order->get_id(), true, $this->_data, $this->_session_expiration ); $this->_dirty = false; }
+		catch ( \Throwable $error ) { $this->fail_buy_now(); }
 	}
 
 	public function begin_checkout( $entry, $input, $context, $info ): void {
@@ -1462,6 +1514,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function get_session( $customer_id, $default_value = false ) {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( ! $this->persistence_access_allowed() ) {
 			return $default_value;
 		}
@@ -1484,10 +1537,12 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function get_session_data() {
+		if ( $this->buy_now_data_active ) { $this->assert_session_ready(); return $this->_data; }
 		return $this->graphql_mode ? (array) $this->get_session( (string) $this->_customer_id, [] ) : parent::get_session_data();
 	}
 
 	public function save_data( $old_session_key = '' ) {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( ! $this->persistence_access_allowed() ) {
 			return;
 		}
@@ -1515,6 +1570,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function delete_session( $customer_id ) {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( ! $this->persistence_access_allowed() ) {
 			return;
 		}
@@ -1538,6 +1594,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function update_session_timestamp( $customer_id, $timestamp ) {
+		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( ! $this->persistence_access_allowed() ) {
 			return;
 		}

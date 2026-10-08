@@ -138,7 +138,10 @@ final class Transfer_Contract_Database implements \WLCommerce\Database\Owned_Sco
 		$apply = [] === $fault || isset( $fault['effect_before_fault'] );
 		if ( $apply ) {
 			switch ( $label ) {
-				case 'guest-persist': $this->rows[$args[1]] = [ 'bytes' => $args[2], 'expiry' => $args[3] ]; break;
+				case 'guest-persist':
+					if ( null !== $this->pending ) { $this->pending['rows'][$args[1]] = [ 'bytes' => $args[2], 'expiry' => $args[3] ]; }
+					else { $this->rows[$args[1]] = [ 'bytes' => $args[2], 'expiry' => $args[3] ]; }
+					break;
 				case 'order-cas':
 					storage_expect( 'UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s AND autoload = %s' === $sql && 'wp_options' === $args[0] && 'no' === $args[4] );
 					if ( ! isset( $this->pending['ledger'][$args[2]] ) || $this->pending['ledger'][$args[2]] !== [ 'value'=>$args[3], 'autoload'=>$args[4] ] ) { $result = 0; break; }

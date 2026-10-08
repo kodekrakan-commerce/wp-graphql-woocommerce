@@ -32,6 +32,13 @@ final class Cart_Session_Operation {
 	private $operation;
 	private $schema;
 	private $purpose;
+	private $buy_now_name;
+	private $buy_now_key;
+	private $buy_now_info;
+	private $buy_now_context;
+	private $buy_now_invocation;
+	private $buy_now_receiver;
+	private $buy_now_state = 'absent';
 	private $response_key;
 	private $provider_login = false;
 	private $provider_input;
@@ -61,6 +68,7 @@ final class Cart_Session_Operation {
 		$this->failed = true;
 		$this->checkout_state = 'failed';
 		$this->checkout_invocation = null;
+		$this->buy_now_invocation = null; $this->buy_now_state = 'failed';
 		$this->checkout_field_info = null; $this->checkout_field_context = null;
 		$this->handler->reject_cart_operation();
 		throw new Cart_Session_Transition_Error();
@@ -106,6 +114,17 @@ final class Cart_Session_Operation {
 			}
 		} else {
 			$this->handler->assert_session_ready();
+		}
+		if ( null !== $this->buy_now_name && 1 === count( $info->path ) && '__typename' !== $info->fieldName ) {
+			if ( $info->fieldName !== $this->buy_now_name || $info->path[0] !== $this->buy_now_key || 'absent' !== $this->buy_now_state ) { $this->reject(); }
+			if ( ! $resolver instanceof \Closure ) { $this->reject(); }
+			$reflection = new \ReflectionFunction( $resolver );
+			$receiver = $reflection->getClosureThis();
+			$factory = new \ReflectionMethod( \WPGraphQL\Type\WPMutationType::class, 'get_resolver' );
+			if ( ! $receiver instanceof \WPGraphQL\Type\WPMutationType || get_class( $receiver ) !== \WPGraphQL\Type\WPMutationType::class
+				|| $reflection->getFileName() !== $factory->getFileName() || $reflection->getStartLine() !== $factory->getStartLine() + 1
+				|| $reflection->getClosureScopeClass()?->getName() !== \WPGraphQL\Type\WPMutationType::class ) { $this->reject(); }
+			$this->buy_now_receiver = $receiver; $this->buy_now_info = $info; $this->buy_now_context = $context;
 		}
 		if ( 'checkout' === $info->fieldName && $info->parentType === $info->schema->getMutationType() && 1 === count( $info->path ) ) {
 			if ( null !== $this->checkout_invocation ) { $this->reject(); }
@@ -212,6 +231,9 @@ final class Cart_Session_Operation {
 			// The terminal filter also refuses an earlier filter's replacement auth payload.
 			return $this->before_mutation( $pre, $name, $callback, $input, $context, $info );
 		}
+		if ( $this->handler->is_graphql_session() && in_array( $name, [ 'quoteBuyNow', 'createBuyNowOrder', 'resumeBuyNowOrder' ], true ) ) {
+			return $this->capture_buy_now_origin( $pre, $name, $callback, $input, $context, $info );
+		}
 		if ( ! $this->handler->is_graphql_session() || 'checkout' !== $name ) { return $pre; }
 		$this->checkout_boundary();
 		if ( $this->failed || null !== $pre || ! $info instanceof ResolveInfo || ! is_array( $input )
@@ -273,6 +295,38 @@ final class Cart_Session_Operation {
 		$this->checkout_field_info = null; $this->checkout_field_context = null;
 	}
 
+	private function buy_now_entry( $name ): string {
+		return [ 'quoteBuyNow'=>'woonuxt_quote_buy_now', 'createBuyNowOrder'=>'woonuxt_create_buy_now_order', 'resumeBuyNowOrder'=>'woonuxt_resume_buy_now_order' ][$name];
+	}
+	private function capture_buy_now_origin( $pre, $name, $callback, $input, $context, $info ) {
+		$this->checkout_boundary();
+		if ( $this->failed || null !== $pre || $name !== $this->buy_now_name || 'absent' !== $this->buy_now_state
+			|| $info !== $this->buy_now_info || $context !== $this->buy_now_context || ! is_array( $input )
+			|| $callback !== $this->buy_now_entry( $name ) || $this->starting_identity !== (int) get_current_user_id() ) { $this->reject(); }
+		if ( ! $this->buy_now_receiver ) { $this->reject(); }
+		$config = ( new \ReflectionProperty( \WPGraphQL\Type\WPMutationType::class, 'config' ) )->getValue( $this->buy_now_receiver );
+		$native_name = ( new \ReflectionProperty( \WPGraphQL\Type\WPMutationType::class, 'mutation_name' ) )->getValue( $this->buy_now_receiver );
+		if ( $name !== $native_name || ! is_array( $config ) || ( $config['mutateAndGetPayload'] ?? null ) !== $callback ) { $this->reject(); }
+		$this->handler->qualify_buy_now_entry( $callback );
+		$this->buy_now_invocation = [ 'entry'=>$callback, 'input'=>$this->checkout_value( $input ), 'context'=>$context, 'info'=>$info ];
+		$this->buy_now_state = 'captured';
+		return $pre;
+	}
+	public function enter_buy_now( $entry, $input, $context, $info ): void {
+		$this->checkout_boundary(); $r = $this->buy_now_invocation;
+		if ( $this->failed || 'captured' !== $this->buy_now_state || ! is_array( $r ) || $entry !== $r['entry']
+			|| $context !== $r['context'] || $info !== $r['info'] || ! $info instanceof ResolveInfo
+			|| $info->operation !== $this->operation || $info->schema !== $this->schema || $info->path !== [ $this->buy_now_key ]
+			|| $info->fieldName !== $this->buy_now_name || $info->parentType !== $info->schema->getMutationType()
+			|| $this->starting_identity !== (int) get_current_user_id() || ! is_array( $input ) || $this->checkout_value( $input ) !== $r['input'] ) { $this->reject(); }
+		$this->handler->qualify_buy_now_entry( $entry ); $this->buy_now_state = 'entered';
+	}
+	public function leave_buy_now(): void {
+		if ( 'entered' !== $this->buy_now_state ) { $this->failed = true; $this->buy_now_state = 'failed'; }
+		else { $this->buy_now_state = 'closed'; }
+		$this->buy_now_invocation = null; $this->buy_now_info = null; $this->buy_now_context = null;
+	}
+
 	private function inspect_operation( ResolveInfo $info ) {
 		$this->operation = $info->operation;
 		$this->schema = $info->schema;
@@ -285,6 +339,14 @@ final class Cart_Session_Operation {
 		foreach ( $roots as $key => $nodes ) { if ( '__typename' !== $nodes[0]->name->value ) { $checkout_roots[ $key ] = $nodes; } }
 		if ( $type === $info->schema->getMutationType() && 0 === (int) get_current_user_id() && 1 === count( $checkout_roots )
 			&& 'checkout' === current( $checkout_roots )[0]->name->value ) { $this->checkout_eligible_key = key( $checkout_roots ); }
+		$buy_now = [];
+		foreach ( $checkout_roots as $key => $nodes ) {
+			if ( in_array( $nodes[0]->name->value, [ 'quoteBuyNow', 'createBuyNowOrder', 'resumeBuyNowOrder' ], true ) ) { $buy_now[$key] = $nodes; }
+		}
+		if ( $buy_now ) {
+			if ( $type !== $info->schema->getMutationType() || 1 !== count( $checkout_roots ) || 1 !== count( $buy_now ) || 1 !== count( current( $buy_now ) ) ) { $this->reject(); }
+			$this->buy_now_key = key( $buy_now ); $this->buy_now_name = current( $buy_now )[0]->name->value;
+		}
 		$auth = [];
 		foreach ( $roots as $key => $nodes ) {
 			$name = $nodes[0]->name->value;
@@ -461,6 +523,11 @@ GRAPHQL
 
 	/** Verify the callback's completed account identity before any payload field. */
 	public function mutation_response( $payload, $input, $unfiltered_input, $context, $info, $mutation_name ) {
+		if ( null !== $this->buy_now_name ) {
+			if ( $this->failed || 'closed' !== $this->buy_now_state || $mutation_name !== $this->buy_now_name
+				|| ! $info instanceof ResolveInfo || $this->operation !== $info->operation || $this->schema !== $info->schema
+				|| $this->starting_identity !== (int)get_current_user_id() ) { $this->reject(); }
+		}
 		if ( null === $this->purpose ) {
 			return;
 		}

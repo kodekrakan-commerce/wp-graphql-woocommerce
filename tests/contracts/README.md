@@ -51,3 +51,12 @@ predicates, separate pathname identities and autoload/reentry boundaries. A host
 UID that can read mode0000 reports the unreadable-file case as skipped explicitly.
 It needs only `WL_WORDPRESS_SOURCE` and `WL_WPGRAPHQL_SOURCE` from the inputs above;
 it does not bootstrap a site, access a database or measure request latency.
+
+The four `cart-session-buy-now-*-contract.php` cases cover the finite Woo11.2
+same-object DATA adapter, actual WPGraphQL root/final invocation guard, durable
+owner/UUID reservation and acknowledged native-save evidence. The order contract
+uses actual WC_Order/WC_Abstract_Order::save with a controlled datastore and empty
+item groups to isolate native swallowed-save behavior; full line/fee/shipping/tax
+readback, actual MySQL concurrency/disconnect, guest credential and HTTP behavior
+remain installed-fixture acceptance. These test callbacks/recorders are never
+installation trust. No service, site, database or payment provider is started.
