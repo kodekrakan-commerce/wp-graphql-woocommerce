@@ -67,6 +67,14 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_cart_session_initialize' => 'capture_cart_session',
 		'woocommerce_cart_ready_to_calc_shipping' => 'buy_now_shipping_ready',
 		'woocommerce_before_customer_object_save' => 'buy_now_customer_saving',
+		'woocommerce_data_stores' => 'guard_buy_now_data_stores',
+		'woocommerce_order-item_data_store' => 'guard_buy_now_item_store',
+		'woocommerce_order-item-product_data_store' => 'guard_buy_now_item_store',
+		'woocommerce_order-item-fee_data_store' => 'guard_buy_now_item_store',
+		'woocommerce_order-item-shipping_data_store' => 'guard_buy_now_item_store',
+		'woocommerce_order-item-tax_data_store' => 'guard_buy_now_item_store',
+		'woocommerce_get_order_item_classname' => 'guard_buy_now_item_classname',
+		'get_order_item_metadata' => 'guard_buy_now_item_metadata',
 		'woocommerce_new_customer_data' => 'guard_checkout_customer_data',
 		'secure_auth_cookie' => 'capture_secure_auth', 'secure_logged_in_cookie' => 'capture_secure_logged_in',
 		'set_auth_cookie' => 'capture_auth_cookie', 'set_logged_in_cookie' => 'capture_logged_in_cookie',
@@ -82,6 +90,9 @@ final class Cart_Session_Lifecycle {
 		'all', 'graphql_process_http_request_response', 'graphql_response_headers_to_send',
 		'graphql_authentication_error_status_code', 'graphql_response_set_headers',
 		'woocommerce_cart_session_initialize', 'woocommerce_cart_ready_to_calc_shipping', 'woocommerce_before_customer_object_save',
+		'woocommerce_data_stores', 'woocommerce_order-item_data_store', 'woocommerce_order-item-product_data_store',
+		'woocommerce_order-item-fee_data_store', 'woocommerce_order-item-shipping_data_store', 'woocommerce_order-item-tax_data_store',
+		'woocommerce_get_order_item_classname', 'get_order_item_metadata',
 		'graphql_mutation_input', 'graphql_pre_mutate_and_get_payload',
 		'graphql_mutation_payload', 'graphql_mutation_response',
 		'woocommerce_new_customer_data', 'woocommerce_register_post', 'woocommerce_registration_errors',
@@ -200,6 +211,14 @@ final class Cart_Session_Lifecycle {
 		add_action( 'woocommerce_init', [ $this, 'guard_created_objects' ], PHP_INT_MAX, 0 );
 		add_filter( 'graphql_authentication_error_status_code', [ $this, 'capture_auth_error' ], PHP_INT_MAX, 2 );
 		foreach ( [ 'woocommerce_new_customer_data' => [ 'guard_checkout_customer_data', 1 ],
+			'woocommerce_data_stores' => [ 'guard_buy_now_data_stores', 1 ],
+			'woocommerce_order-item_data_store' => [ 'guard_buy_now_item_store', 1 ],
+			'woocommerce_order-item-product_data_store' => [ 'guard_buy_now_item_store', 1 ],
+			'woocommerce_order-item-fee_data_store' => [ 'guard_buy_now_item_store', 1 ],
+			'woocommerce_order-item-shipping_data_store' => [ 'guard_buy_now_item_store', 1 ],
+			'woocommerce_order-item-tax_data_store' => [ 'guard_buy_now_item_store', 1 ],
+			'woocommerce_get_order_item_classname' => [ 'guard_buy_now_item_classname', 3 ],
+			'get_order_item_metadata' => [ 'guard_buy_now_item_metadata', 1 ],
 			'secure_auth_cookie' => [ 'capture_secure_auth', 2 ], 'secure_logged_in_cookie' => [ 'capture_secure_logged_in', 3 ],
 			'set_auth_cookie' => [ 'capture_auth_cookie', 6 ], 'set_logged_in_cookie' => [ 'capture_logged_in_cookie', 6 ],
 			'send_auth_cookies' => [ 'capture_send_auth_cookies', 6 ], 'session_token_manager' => [ 'guard_session_token_manager', 1 ],
@@ -259,7 +278,7 @@ final class Cart_Session_Lifecycle {
 		}
 		if ( isset( self::OWN_CALLBACKS[ $hook ] ) && [ $this, self::OWN_CALLBACKS[ $hook ] ] === $callback ) {
 			$expected = in_array( $hook, [ 'set_auth_cookie', 'set_logged_in_cookie', 'send_auth_cookies' ], true ) ? 6
-				: ( 'secure_logged_in_cookie' === $hook ? 3 : ( in_array( $hook, [ 'secure_auth_cookie', 'woocommerce_create_order', 'woocommerce_checkout_create_order', 'woocommerce_new_order', 'woocommerce_after_order_object_save' ], true ) ? 2 : ( 'graphql_process_http_request_response' === $hook ? 6
+				: ( in_array( $hook, [ 'secure_logged_in_cookie', 'woocommerce_get_order_item_classname' ], true ) ? 3 : ( in_array( $hook, [ 'secure_auth_cookie', 'woocommerce_create_order', 'woocommerce_checkout_create_order', 'woocommerce_new_order', 'woocommerce_after_order_object_save' ], true ) ? 2 : ( 'graphql_process_http_request_response' === $hook ? 6
 				: ( in_array( $hook, [ 'graphql_authentication_error_status_code', 'woocommerce_cart_session_initialize' ], true ) ? 2 : 1 ) ) ) );
 			return PHP_INT_MAX === $priority && $expected === $arguments;
 		}
@@ -508,8 +527,53 @@ final class Cart_Session_Lifecycle {
 	public function qualify_buy_now( string $entry ): void {
 		if ( ! in_array( $entry, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order', 'woonuxt_resume_buy_now_order' ], true ) ) { $this->reject(); }
 		$this->assert_objects(); $this->assert_checkout_origin_boundary();
+		$this->qualify_buy_now_item_sources();
 		foreach ( [ Cart_Session_Buy_Now::class, Cart_Session_Storage::class, 'WC_Data', 'WC_Cart_Fees', 'WC_Shipping', 'WC_Checkout', 'WC_Order', 'WC_Abstract_Order', 'WC_Data_Store', 'WC_Order_Data_Store_CPT', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Meta_Data', 'function:' . $entry ] as $class ) { $this->qualified_source( $class ); }
 	}
+	/** Exact Woo11.2 projection receivers and factories, including native metadata readers. */
+	public function qualify_buy_now_item_sources(): void {
+		$this->assert_objects(); $this->cohort( false );
+		foreach ( [ 'WC_Order_Factory', 'WC_Order_Item', 'WC_Order_Item_Product', 'WC_Order_Item_Fee', 'WC_Order_Item_Shipping', 'WC_Order_Item_Tax',
+			'WC_Data_Store', 'WC_Data_Store_WP', 'Abstract_WC_Order_Item_Type_Data_Store', 'WC_Order_Item_Data_Store',
+			'WC_Order_Item_Product_Data_Store', 'WC_Order_Item_Fee_Data_Store', 'WC_Order_Item_Shipping_Data_Store', 'WC_Order_Item_Tax_Data_Store',
+			'WC_Object_Data_Store_Interface', 'WC_Order_Item_Data_Store_Interface', 'WC_Order_Item_Type_Data_Store_Interface', 'WC_Order_Item_Product_Data_Store_Interface',
+			'Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait', 'function:get_metadata', 'function:get_metadata_raw' ] as $source ) { $this->qualified_source( $source ); }
+		$this->cohort( false );
+	}
+
+	private const BUY_NOW_ITEM_STORES = [ 'order-item'=>'WC_Order_Item_Data_Store', 'order-item-product'=>'WC_Order_Item_Product_Data_Store',
+		'order-item-fee'=>'WC_Order_Item_Fee_Data_Store', 'order-item-shipping'=>'WC_Order_Item_Shipping_Data_Store', 'order-item-tax'=>'WC_Order_Item_Tax_Data_Store' ];
+	/** Refuse a foreign constructor at the last native selector, before it executes. */
+	public function guard_buy_now_data_stores( $stores ) {
+		$this->require_tail( 'woocommerce_data_stores', 'guard_buy_now_data_stores' );
+		if ( $this->handler->get_buy_now() ) {
+			if ( ! is_array( $stores ) ) { $this->handler->fail_buy_now(); }
+			foreach ( self::BUY_NOW_ITEM_STORES as $type=>$class ) { if ( ( $stores[$type] ?? null ) !== $class ) { $this->handler->fail_buy_now(); } }
+		}
+		return $stores;
+	}
+	public function guard_buy_now_item_store( $store ) {
+		$hook = \current_filter(); $this->require_tail( $hook, 'guard_buy_now_item_store' );
+		if ( $this->handler->get_buy_now() ) {
+			$expected = self::BUY_NOW_ITEM_STORES[ substr( $hook, 12, -11 ) ] ?? null;
+			if ( null === $expected || $expected !== $store ) { $this->handler->fail_buy_now(); }
+		}
+		return $store;
+	}
+	public function guard_buy_now_item_metadata( $check ) {
+		$this->require_tail( 'get_order_item_metadata', 'guard_buy_now_item_metadata' );
+		if ( $this->handler->get_buy_now() && null !== $check ) { $this->handler->fail_buy_now(); }
+		return $check;
+	}
+	public function guard_buy_now_item_classname( $class, $type, $id ) {
+		$this->require_tail( 'woocommerce_get_order_item_classname', 'guard_buy_now_item_classname' );
+		if ( $this->handler->get_buy_now() ) {
+			$expected = [ 'line_item'=>'WC_Order_Item_Product', 'product'=>'WC_Order_Item_Product', 'fee'=>'WC_Order_Item_Fee', 'shipping'=>'WC_Order_Item_Shipping', 'tax'=>'WC_Order_Item_Tax' ][$type] ?? null;
+			if ( null === $expected || $expected !== $class ) { $this->handler->fail_buy_now(); }
+		}
+		return $class;
+	}
+
 	public function buy_now_customer_saving( $customer ): void {
 		$this->require_tail( 'woocommerce_before_customer_object_save', 'buy_now_customer_saving' );
 		if ( $this->handler->get_buy_now()?->active() ) { $this->handler->fail_buy_now(); }

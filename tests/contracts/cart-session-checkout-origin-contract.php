@@ -8,7 +8,7 @@ error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0')
 $owner=dirname(__DIR__,2);$fixture=__DIR__.'/cart-session-checkout-origin-fixtures.php';
 // SOURCE_PINS_BEGIN
 const ORIGIN_PINS = [
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'0c2ff0b9f7c66dcb1fd549c3d73e3f6071188345a90827de32acae432b6df7e6',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'9540f071d2411ae6b34be7b880a3f4a5c58c0388698f25edf38384a9db16e3bb',
  'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'b3fbe609c61518e09b5e9cee956ef0cfd83b94647dddb83d13afa90a677d905c',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>'828230500afef7c89949b917df10ec6702d5242ba4576ac983141ac5aafb5911',
  'WPGraphQL\\WooCommerce\\Mutation\\Checkout'=>'52fc1c1c8d497d62b5dd245a2d341b083c37d88d74f39e5def83d50fbf6ebd5c',
@@ -17,7 +17,7 @@ const ORIGIN_PINS = [
  'WPGraphQL\\Type\\WPMutationType'=>'33bfcaeec264a56c94367a9d49dfa61d1e9f21d24acfe903adca9fc4295207e7',
  'WPGraphQL\\Utils\\InstrumentSchema'=>'6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c',
  'WP_Hook'=>'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e',
- 'WPGraphQL\\Router'=>'ff9f182c759804773581964cee076d34300a1f63aecbd750c09564be44af4143',
+ 'WPGraphQL\\Router'=>'fe5255bcce8331db654c70a7c105a24343b3c5070df092517a4f721b3256480f',
  'WC_Customer'=>'4e1334926e8601dde64e7b875b6098a148ed75f806faec572b9f7ea1f486d0f7',
  'WC_Cart'=>'4e1334926e8601dde64e7b875b6098a148ed75f806faec572b9f7ea1f486d0f7',
  'WC_Cart_Session'=>'4e1334926e8601dde64e7b875b6098a148ed75f806faec572b9f7ea1f486d0f7',

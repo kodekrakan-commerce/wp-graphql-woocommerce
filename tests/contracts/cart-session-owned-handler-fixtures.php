@@ -13,6 +13,7 @@ namespace WPGraphQL\WooCommerce\Utils {
     final class Cart_Session_Lifecycle {
         public bool $terminal = false;
         public function qualify_buy_now(string $entry): void { \HandlerContractBoundary::event('controlled-buy-now-source-boundary'); }
+        public function qualify_buy_now_item_sources(): void { \HandlerContractBoundary::event('controlled-item-source-boundary'); }
         public function assert_buy_now_objects(): void { \HandlerContractBoundary::event('controlled-buy-now-object-boundary'); }
         public function qualify_checkout_pending_status(): void {}
         public function assert_checkout_pending_status_cohort(): void {}

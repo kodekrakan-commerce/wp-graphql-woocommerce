@@ -54,3 +54,30 @@ provider was contacted, and no new tooling was installed. Native PHP8.2,
 connected totals/items/shipping/receipt recovery, foreign-owner negative cases
 and wallet/provider behavior remain the sole fixture owner's next qualification.
 One whole-product independent review remains the coordinated final review.
+
+Focused Astra correction (8 October2026): both reviewed P1 findings are corrected.
+The optional native coupon_discount_totals/coupon_discount_tax_totals now use
+finite native getter/setter capture/reset/restore with original dynamic-property
+presence preserved. Seeded account-cart controls execute the actual native
+cart-session flush after both success and throwing scratch callbacks, proving
+that original discount maps persist. All three controls fail against09697c6.
+
+Order projection qualifies the19 selected native item/factory/store/interface/
+trait sources in `woo112-buy-now-items.json` plus the selected WordPress
+get_metadata/get_metadata_raw source before the factory/metadata path. Each of
+the four compared groups requires exact native item and WC_Data_Store wrapper,
+exact concrete store instance/type, native item type and ID/order ownership;
+persisted IDs must be positive, unique and match their group keys. Before native
+construction, bootstrap terminal guards refuse foreign datastore maps/type
+selectors or item classnames; non-null get_order_item_metadata short circuits are
+refused in buy-now mode. These eight hooks also participate in the frozen cohort.
+No per-resolver hook edits or generic receiver-admission fallback were added.
+
+Corrected DATA17, item authority39, selector/freeze45, first-save11, origin23 and
+storage15 cases pass on host PHP8.4.11 (150 buy-now cases). The prior09697c6 adapter
+fails35 new item negative controls. Existing paid-cohort87, pending-cohort38,
+checkout-origin36, all-handoff36, lifecycle-integration40 and source-digest22
+cases pass. Fixed expected owner/test-fixture pins were refreshed; source pins
+are installation inputs to review, never an automatically inferred allowlist.
+No runtime/services/SQL/provider actions occurred. Settings remainsa8e4cfb.
+Root's native PHP8.2 and connected order/readback/recovery checks remain required.

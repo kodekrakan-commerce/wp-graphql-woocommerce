@@ -3,7 +3,7 @@
  * Native CPT write/new-order callback, lifecycle/source admission and SQL/cache
  * are controlled recorders; no native site/database or complete order creation. */
 define('WL_NATIVE_ORDER_BOOTSTRAP_ONLY',true);require __DIR__.'/cart-session-native-order-save-contract.php';
-require dirname(__DIR__,2).'/includes/utils/class-cart-session-buy-now.php';require __DIR__.'/cart-session-transfer-fixtures.php';
+require getenv('WL_BUY_NOW_ADAPTER_SOURCE')?:dirname(__DIR__,2).'/includes/utils/class-cart-session-buy-now.php';require __DIR__.'/cart-session-transfer-fixtures.php';
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now;use WPGraphQL\WooCommerce\Utils\Cart_Session_Storage;
 function storage_expect($condition){owned_expect($condition);}function storage_unavailable($call){owned_error($call);}
 function wc_get_order_status_name($status){return $status;}
@@ -31,6 +31,7 @@ function buy_order_fixture(){
  $scope->capture_order($order);add_action('woocommerce_before_order_object_save',[$scope,'saving'],PHP_INT_MIN,2);add_action('woocommerce_new_order',[$scope,'bind'],PHP_INT_MAX,2);add_action('woocommerce_after_order_object_save',[$scope,'saved'],PHP_INT_MAX,2);
  return [$scope,$h,$storage,$db,$order,$store];
 }
+if(defined('WL_BUY_NOW_ITEM_BOOTSTRAP_ONLY')&&WL_BUY_NOW_ITEM_BOOTSTRAP_ONLY){return;}
 $cases=[];
 $cases['deferred attempt and fingerprint are present before actual first native save']=function(){[$s,$h,$storage,$db,$o,$store]=buy_order_fixture();owned_expect($store->writes===0&&$o->get_meta('_woonuxt_buy_now_fingerprint',true,'edit')===str_repeat('f',64));owned_expect($o->save()===91&&$store->durable['status']==='pending');$r=$storage->read_buy_now_attempt('11111111-1111-4111-8111-111111111111');owned_expect($r['phase']==='pending'&&$r['order_id']===91&&buy_order_prop($s,'saved'));$meta=array_column($store->durable['meta'],'value','key');owned_expect($meta['_woonuxt_deferred_payment']==='yes'&&$meta['_woonuxt_buy_now_attempt']===$r['owner']);};
 function buy_order_prop($o,$name){return(new ReflectionProperty($o,$name))->getValue($o);}

@@ -5,10 +5,12 @@
 define('WL_NATIVE_ORDER_BOOTSTRAP_ONLY',true);
 require __DIR__.'/cart-session-native-order-save-contract.php';
 require_once $wc.'/includes/legacy/class-wc-legacy-cart.php'; require_once $wc.'/includes/class-wc-cart.php'; require_once $wc.'/includes/class-wc-cart-fees.php'; require_once $wc.'/includes/class-wc-cart-session.php'; require_once $wc.'/includes/class-wc-customer.php'; require_once $wc.'/includes/class-wc-shipping.php';
-require dirname(__DIR__,2).'/includes/utils/class-cart-session-buy-now.php';
+require getenv('WL_BUY_NOW_ADAPTER_SOURCE')?:dirname(__DIR__,2).'/includes/utils/class-cart-session-buy-now.php';
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now;
 function wc_string_to_bool($value){return $value===true||$value===1||$value==='yes';}
 function wp_parse_args($args,$defaults=[]){return array_merge($defaults,$args);}
+function did_action($hook){return 1;}
+class BuyDataProduct {public $price='original';function needs_shipping(){return true;}}
 class BuyDataWoo { public $session; public $customer; public $cart; public $shipping; function shipping(){return $this->shipping;} }
 function buy_data_prop($o,$name){return (new ReflectionProperty($o,$name))->getValue($o);}
 function buy_data_fixture($user=0,$updates=true){
@@ -17,7 +19,7 @@ function buy_data_fixture($user=0,$updates=true){
  $woo->customer=$customer=(new ReflectionClass(WC_Customer::class))->newInstanceWithoutConstructor();
  $woo->shipping=$shipping=(new ReflectionClass(WC_Shipping::class))->newInstanceWithoutConstructor();
  $fees=(new ReflectionClass(WC_Cart_Fees::class))->newInstanceWithoutConstructor(); $cartSession=(new ReflectionClass(WC_Cart_Session::class))->newInstanceWithoutConstructor();save_property($cartSession,'cart',$cart);save_property($cart,'session',$cartSession);save_property($cart,'fees_api',$fees);
- $original=(object)['price'=>'original'];$cart->cart_contents=['old'=>['quantity'=>2,'data'=>$original]];$cart->removed_cart_contents=['removed'=>['data'=>$original]];$cart->applied_coupons=['ACCOUNT'];$cart->coupon_applied_count=['ACCOUNT'=>1];$cart->set_totals(['total'=>43]);save_property($cart,'shipping_methods',['old']);save_property($cart,'has_calculated_shipping',true);
+ $original=new BuyDataProduct();$cart->cart_contents=['old'=>['quantity'=>2,'data'=>$original]];$cart->removed_cart_contents=['removed'=>['data'=>$original]];$cart->applied_coupons=['ACCOUNT'];$cart->coupon_applied_count=['ACCOUNT'=>1];$cart->set_totals(['total'=>43]);save_property($cart,'shipping_methods',['old']);save_property($cart,'has_calculated_shipping',true);
  save_property($customer,'meta_data',[]);$customer->set_id($user);$customer->set_object_read(true);$customer->set_billing_city('Original');$customer->set_shipping_country('PT');$customer->set_calculated_shipping(true);$customer->set_is_vat_exempt(true);
  save_property($fees,'fees',['old'=>(object)['amount'=>3]]);$shipping->packages=['old'=>['rates'=>['old'=>(object)['cost'=>4]]]];
  HandlerContractBoundary::$woocommerce=$woo;
@@ -26,7 +28,7 @@ function buy_data_fixture($user=0,$updates=true){
  $h->set('chosen_shipping_methods',['old']);$h->set('order_awaiting_payment',43);$h->set('applied_coupons',['ACCOUNT']);
  return [$scope,$h,$db,$woo,$cartSession,$fees,$original];
 }
-function buy_data_state($h,$woo,$fees){return [buy_data_prop($h,'_data'),buy_data_prop($h,'_dirty'),buy_data_prop($woo->cart,'cart_contents'),buy_data_prop($woo->cart,'removed_cart_contents'),buy_data_prop($woo->cart,'applied_coupons'),buy_data_prop($woo->cart,'totals'),buy_data_prop($woo->cart,'shipping_methods'),buy_data_prop($woo->customer,'data'),buy_data_prop($woo->customer,'changes'),buy_data_prop($woo->customer,'calculated_shipping'),$woo->shipping->packages,buy_data_prop($fees,'fees'),WC_Cart_Session::are_updates_enabled_for_cart($woo->cart)];}
+function buy_data_state($h,$woo,$fees){return [buy_data_prop($h,'_data'),buy_data_prop($h,'_dirty'),buy_data_prop($woo->cart,'cart_contents'),buy_data_prop($woo->cart,'removed_cart_contents'),buy_data_prop($woo->cart,'applied_coupons'),buy_data_prop($woo->cart,'totals'),buy_data_prop($woo->cart,'shipping_methods'),buy_data_prop($woo->customer,'data'),buy_data_prop($woo->customer,'changes'),buy_data_prop($woo->customer,'calculated_shipping'),$woo->shipping->packages,buy_data_prop($fees,'fees'),WC_Cart_Session::are_updates_enabled_for_cart($woo->cart),property_exists($woo->cart,'coupon_discount_totals')? $woo->cart->get_coupon_discount_totals():null,property_exists($woo->cart,'coupon_discount_tax_totals')?$woo->cart->get_coupon_discount_tax_totals():null];}
 $cases=[];
 foreach([0,17] as $user){foreach([true,false] as $updates){$cases['same physical objects and exact restoration user '.$user.' updates '.(int)$updates]=function()use($user,$updates){[$s,$h,$db,$woo,$cs,$fees,$original]=buy_data_fixture($user,$updates);$before=buy_data_state($h,$woo,$fees);$customer=$woo->customer;$cart=$woo->cart;$shipping=$woo->shipping;$writes=$db->writes;
  $value=$s->with_cart(['shippingAddress'=>['country'=>'PT','postcode'=>'1000']],function()use($s,$h,$woo,$fees,$user,$original){owned_expect($s->active());
@@ -42,5 +44,12 @@ $cases['nested scratch entry is a sticky guard failure with restored data']=func
 $cases['nonaddress VAT mutation fails after memory restoration']=function(){[$s,$h,$db,$woo,$cs,$fees]=buy_data_fixture();$before=buy_data_state($h,$woo,$fees);owned_error(fn()=>$s->with_cart([],function()use($woo){$woo->customer->set_is_vat_exempt(false);}));owned_expect($before===buy_data_state($h,$woo,$fees));};
 $cases['changed native update flag fails after memory restoration']=function(){[$s,$h,$db,$woo,$cs,$fees]=buy_data_fixture();$before=buy_data_state($h,$woo,$fees);owned_error(fn()=>$s->with_cart([],function()use($woo){WC_Cart_Session::set_updates_enabled_for_cart($woo->cart,true);}));owned_expect($before===buy_data_state($h,$woo,$fees));};
 $cases['no destination predicate applies only inside scratch']=function(){[$s,$h]=buy_data_fixture();owned_expect($s->shipping_ready(true));$s->with_cart([],function()use($s){owned_expect(false===$s->shipping_ready(true));});owned_expect($s->shipping_ready(true));};
+foreach([false,true] as $throws){$cases['discounted account cart survives scratch and native session flush throws '.(int)$throws]=function()use($throws){
+ [$s,$h,$db,$woo,$cs,$fees]=buy_data_fixture(17);$woo->cart->set_coupon_discount_totals(['ACCOUNT'=>3.00]);$woo->cart->set_coupon_discount_tax_totals(['ACCOUNT'=>0.69]);
+ $h->set('coupon_discount_totals',['ACCOUNT'=>3.00]);$h->set('coupon_discount_tax_totals',['ACCOUNT'=>0.69]);$before=buy_data_state($h,$woo,$fees);
+ try{$s->with_cart([],function()use($woo,$throws){owned_expect($woo->cart->get_coupon_discount_totals()===[]&&$woo->cart->get_coupon_discount_tax_totals()===[]);$woo->cart->set_coupon_discount_totals([]);$woo->cart->set_coupon_discount_tax_totals([]);if($throws){throw new RuntimeException('Controlled coupon-free calculation failure.');}});}catch(RuntimeException $e){owned_expect($throws&&$e->getMessage()==='Controlled coupon-free calculation failure.');}
+ owned_expect($before===buy_data_state($h,$woo,$fees));$cs->set_session();owned_expect($h->get('coupon_discount_totals')===['ACCOUNT'=>3.00]&&$h->get('coupon_discount_tax_totals')===['ACCOUNT'=>0.69]&&$h->get('applied_coupons')===['ACCOUNT']);
+};}
+$cases['original absence of native dynamic coupon maps is preserved']=function(){[$s,$h,$db,$woo,$cs,$fees]=buy_data_fixture();owned_expect(!property_exists($woo->cart,'coupon_discount_totals')&&!property_exists($woo->cart,'coupon_discount_tax_totals'));$s->with_cart([],function()use($woo){owned_expect(property_exists($woo->cart,'coupon_discount_totals')&&property_exists($woo->cart,'coupon_discount_tax_totals'));});owned_expect(!property_exists($woo->cart,'coupon_discount_totals')&&!property_exists($woo->cart,'coupon_discount_tax_totals'));};
 $fail=[];foreach($cases as $name=>$test){try{$test();}catch(Throwable $e){$fail[]=$name;fwrite(STDERR,$name.': '.get_class($e).' '.$e->getMessage().' '.$e->getFile().':'.$e->getLine().' '.$e->getTraceAsString()."\n");}}
 echo json_encode(['suite'=>'buy-now-same-object-data','cases'=>count($cases),'failed'=>$fail,'php'=>PHP_VERSION,'limits'=>'Actual selected Woo classes/adapter/handler; controlled lifecycle admission, hooks, construction and SQL/cache. No native quote/order/HTTP acceptance.'])."\n";exit($fail?1:0);

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "woocommerce": "11.2.0",
+  "scope": "Finite reviewed native buy-now item source pins; manually merge after checking source and callbacks. Not installation inventory, automatic admission or native readback proof. WordPress get_metadata/get_metadata_raw use the selected wp-includes/meta.php pin separately.",
+  "sources": {
+    "WC_Order_Factory": {
+      "path": "includes/class-wc-order-factory.php",
+      "sha256": "6093fd78d83a886cd823c70f2550013a504453b425d46821177f2a16f93a744f"
+    },
+    "WC_Order_Item": {
+      "path": "includes/class-wc-order-item.php",
+      "sha256": "dbd9788992510dc3c7fc687d34561491a0b9389ffa29164151159587631590c8"
+    },
+    "WC_Data_Store": {
+      "path": "includes/class-wc-data-store.php",
+      "sha256": "e7b9c236bb0d879c5388ba7bfe0ff0afb7775c085422d33e6206481a32178f43"
+    },
+    "WC_Data_Store_WP": {
+      "path": "includes/data-stores/class-wc-data-store-wp.php",
+      "sha256": "b0be67d82d0c1f21e1cfe0077dde94855d1689e0aa6f714bb536297399e39778"
+    },
+    "Abstract_WC_Order_Item_Type_Data_Store": {
+      "path": "includes/data-stores/abstract-wc-order-item-type-data-store.php",
+      "sha256": "c790272998e8cade3e0671a2a90bc8efa1a46a2c42f099880babe2c5c74cd85d"
+    },
+    "WC_Order_Item_Data_Store": {
+      "path": "includes/data-stores/class-wc-order-item-data-store.php",
+      "sha256": "55c52c7c49e769ca460cff2f77fdb11f3a3e98ab4302863635f38b25d7b68143"
+    },
+    "Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait": {
+      "path": "src/Internal/CostOfGoodsSold/CogsAwareTrait.php",
+      "sha256": "3d8b4520d189f7f1ba77f14ea73cb8caac2aeefe24cfe2b86f35e992253d1123"
+    },
+    "WC_Order_Item_Product": {
+      "path": "includes/class-wc-order-item-product.php",
+      "sha256": "ff8f400d950c6211edf289a493d3bc07dbf66504e782ed4a471b2f43f15316a4"
+    },
+    "WC_Order_Item_Product_Data_Store": {
+      "path": "includes/data-stores/class-wc-order-item-product-data-store.php",
+      "sha256": "ffe84111096169ab1fddfd34a972cdfaae6b402b2a465eb89fee51aa165bd34e"
+    },
+    "WC_Order_Item_Fee": {
+      "path": "includes/class-wc-order-item-fee.php",
+      "sha256": "db1d61f672c1ee9a2a1f53e1bfb411451dc25a0659cb368a62b84d2561cf44bb"
+    },
+    "WC_Order_Item_Fee_Data_Store": {
+      "path": "includes/data-stores/class-wc-order-item-fee-data-store.php",
+      "sha256": "45d89c10bddc70d71d3655c9c368b13a0bdb044c24f35c3ef29cd232b30482cf"
+    },
+    "WC_Order_Item_Shipping": {
+      "path": "includes/class-wc-order-item-shipping.php",
+      "sha256": "70d8b6966dcbc186215aa8d563f4d2b97c3ddf1821ad8f92f9f3c0c6a2f03b18"
+    },
+    "WC_Order_Item_Shipping_Data_Store": {
+      "path": "includes/data-stores/class-wc-order-item-shipping-data-store.php",
+      "sha256": "4b223194e9f796d61abc0c0fd58914710f28f5274cf5c6fd1831315b7f359e19"
+    },
+    "WC_Order_Item_Tax": {
+      "path": "includes/class-wc-order-item-tax.php",
+      "sha256": "5b491e9fc4302ad6c8a6860d4b3a61948edbb7184a51452f8f14f6cc1dc5090f"
+    },
+    "WC_Order_Item_Tax_Data_Store": {
+      "path": "includes/data-stores/class-wc-order-item-tax-data-store.php",
+      "sha256": "4d07e733dce4b10c3c74cd6edb987e9e59ffd3df904b677e7d8857b0d187aa9b"
+    },
+    "WC_Object_Data_Store_Interface": {
+      "path": "includes/interfaces/class-wc-object-data-store-interface.php",
+      "sha256": "45d0deab9d4dfb14b51a0fff10869a2a8fb782830bd97086e4764323a4b44177"
+    },
+    "WC_Order_Item_Data_Store_Interface": {
+      "path": "includes/interfaces/class-wc-order-item-data-store-interface.php",
+      "sha256": "9024e539227f79c324c1f5fed17c6eafde9707413747fedc10cfb033de397470"
+    },
+    "WC_Order_Item_Type_Data_Store_Interface": {
+      "path": "includes/interfaces/class-wc-order-item-type-data-store-interface.php",
+      "sha256": "0a2ef7e69b6036d11cc7e1c2abfceba4f1e8d2387a453f8017f6314718947b7c"
+    },
+    "WC_Order_Item_Product_Data_Store_Interface": {
+      "path": "includes/interfaces/class-wc-order-item-product-data-store-interface.php",
+      "sha256": "7e68eccf46a891208e41bd7a0191b0aa0d60fa68d5ca71c0016bb2f37810b768"
+    }
+  }
+}
