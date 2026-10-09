@@ -8,7 +8,6 @@ namespace WPGraphQL\WooCommerce\Utils {
   public function protects_checkout_order():bool{return false;}
   public function is_cart_operation_callback($callback):bool{return false;}
   public function get_owned_lifecycle(){return $this->lifecycle;}
-  public function has_owned_scope():bool{return false;}
   public function fail_checkout_order($e=null):never{$this->failed=true;throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE, $e);}
  }
 }
@@ -62,7 +61,6 @@ namespace {
   foreach([['address','checkout_update_drop_off',10,2],['ddp','persist_on_order',30,1]] as [$role,$method,$priority,$arity]){$receiver=$handlers[$role];$class=get_class($receiver);add_action('woocommerce_checkout_update_order_meta',[$receiver,$method],$priority,$arity);$manifest[]=['hook'=>'woocommerce_checkout_update_order_meta','priority'=>$priority,'accepted_args'=>$arity,'kind'=>'method','class'=>$class,'method'=>$method,'instance'=>true,'sha256'=>hash_file('sha256',(new ReflectionClass($class))->getFileName()),'stable_registry'=>true,'nonstreaming'=>true];}
   foreach([['address','woocommerce_package_rates','check_additional_packlink_rate',10],['address','woocommerce_package_rates','reset_stale_ddp_selection',20],['ddp','woocommerce_cart_calculate_fees','add_fee',20]] as [$role,$hook,$method,$priority]){$receiver=$handlers[$role];$class=get_class($receiver);add_filter($hook,[$receiver,$method],$priority,1);$manifest[]=['hook'=>$hook,'priority'=>$priority,'accepted_args'=>1,'kind'=>'method','class'=>$class,'method'=>$method,'instance'=>true,'sha256'=>hash_file('sha256',(new ReflectionClass($class))->getFileName()),'stable_registry'=>true,'nonstreaming'=>true];}
   foreach(['option_siteurl'=>'_config_wp_siteurl','pre_option_gmt_offset'=>'wp_timezone_override_offset'] as $hook=>$function){add_filter($hook,$function,10,1);$manifest[]=['hook'=>$hook,'priority'=>10,'accepted_args'=>1,'kind'=>'function','function'=>$function,'sha256'=>hash_file('sha256',(new ReflectionFunction($function))->getFileName()),'stable_registry'=>true,'nonstreaming'=>true];}
-  add_action('updated_option',[$plugin,'update_home_url'],10,3);$manifest[]=['hook'=>'updated_option','priority'=>10,'accepted_args'=>3,'kind'=>'method','class'=>B_PLUGIN,'method'=>'update_home_url','instance'=>true,'sha256'=>hash_file('sha256',(new ReflectionClass(B_PLUGIN))->getFileName()),'stable_registry'=>true,'nonstreaming'=>true];
   $handler=new Handler();$life=new Life($handler,'woocommerce-session',[]);$handler->lifecycle=$life;$GLOBALS['binding_wc']=(object)['session'=>$handler];$binding=new Binding($life,$handler);b_set($life,'installed',true);b_set($life,'packlink_binding',$binding);b_set($life,'manifest',$manifest);
   $pins=[];foreach(array_merge(Binding::SOURCES,\WPGraphQL\WooCommerce\Utils\Cart_Session_Ordinary_Checkout_Receipt::PACKLINK_RECEIPT_SOURCES,array_keys((new ReflectionClass(Binding::class))->getConstant('DELEGATES')),array_column((new ReflectionClass(Binding::class))->getConstant('DELEGATES'),0),['WP_Hook',Life::class,Handler::class,'function:get_current_blog_id','function:_config_wp_siteurl','function:wp_timezone_override_offset']) as $source){$file=str_starts_with($source,'function:')?(new ReflectionFunction(substr($source,9)))->getFileName():(new ReflectionClass($source))->getFileName();$pins[$source]=hash_file('sha256',$file);}b_set($life,'sources',$pins);
   $pins[B_PACKAGE]=hash_file('sha256',(new ReflectionClass(B_PACKAGE))->getFileName());$pins['Packlink\\BusinessLogic\\Http\\DTO\\ShippingServiceSearch']=hash_file('sha256',(new ReflectionClass('Packlink\\BusinessLogic\\Http\\DTO\\ShippingServiceSearch'))->getFileName());
@@ -73,67 +71,6 @@ namespace {
   return [$life,$handler,$binding,$adapter,$plugin,$handlers,$pins];
  }
  $cases=[];
- // The actual native callback must return before selecting its integration service.
- // This extra delegate is outside Binding's finite captured delegate set.
- function b_update_sentinel():array {
-  $key=\Packlink\BusinessLogic\IntegrationRegistration\Interfaces\IntegrationRegistrationServiceInterface::CLASS_NAME;
-  b_assert(!array_key_exists($key,(new ReflectionClass(Binding::class))->getConstant('DELEGATES')));
-  $registry=b_get(B_SERVICES,'instance');$services=b_get($registry,'services');$GLOBALS['b_update_provider_calls']=0;
-  $services[$key]=static function(){++$GLOBALS['b_update_provider_calls'];throw new Error('Unreachable integration/provider delegate');};
-  b_set($registry,'services',$services);return [$registry,$services];
- }
- function b_update_denied(callable $callback,$handler):void {
-  try{$callback();throw new LogicException('Option update admitted');}catch(\WPGraphQL\WooCommerce\Utils\Cart_Session_Error $error){b_assert($handler->failed&&$GLOBALS['b_update_provider_calls']===0);}
- }
- const B_COUNT_OPTIONS=['_transient_shipping-transient-version','_transient_timeout_shipping-transient-version','_transient_wc_shipping_method_count','_transient_timeout_wc_shipping_method_count'];
- foreach(array_merge(B_COUNT_OPTIONS,['wc_plugin_versions']) as $option){$cases['native URL update callback inert for '.$option]=static function()use($option){
-  [$life,$handler,$binding,$adapter,$plugin]=b_fixture();[$registry,$services]=b_update_sentinel();
-  do_action('updated_option',$option,'old','new');
-  b_assert(!$handler->failed&&$GLOBALS['b_update_provider_calls']===0&&b_get($registry,'services')===$services&&b_get($plugin,'config_service')===b_get(B_CONFIG,'instance'));
- };}
- foreach([['home','old','new'],['siteurl','old','new'],['siteurl','same','same'],[null,'old','new'],[[],0,1],['wc_plugin_versions','old'],['wc_plugin_versions','old','new','extra']] as $index=>$arguments){$cases['updated_option rejects unsafe/malformed envelope '.$index]=static function()use($arguments){
-  [$life,$handler]=b_fixture();b_update_sentinel();b_update_denied(static fn()=>do_action('updated_option',...$arguments),$handler);
- };}
- foreach(['source','descriptor-source','receiver','singleton','arity','priority','removed','foreign'] as $bad){$cases['updated_option refuses '.$bad.' before native callback']=static function()use($bad){
-  [$life,$handler,$binding,$adapter,$plugin,$handlers,$pins]=b_fixture();b_update_sentinel();
-  if($bad==='source'){$pins[B_PLUGIN]=str_repeat('0',64);b_set($life,'sources',$pins);}
-  if($bad==='descriptor-source'){$manifest=b_get($life,'manifest');foreach($manifest as &$row){if($row['hook']==='updated_option'){$row['sha256']=str_repeat('0',64);}}unset($row);b_set($life,'manifest',$manifest);}
-  if($bad==='singleton'){b_set(B_PLUGIN,'instance',clone $plugin);}
-  if(in_array($bad,['receiver','arity','priority','removed'],true)){remove_action('updated_option',[$plugin,'update_home_url'],10);if($bad!=='removed'){add_action('updated_option',[$bad==='receiver'?clone $plugin:$plugin,'update_home_url'],$bad==='priority'?11:10,$bad==='arity'?2:3);}}
-  if($bad==='foreign'){add_action('updated_option',static function(){++$GLOBALS['b_update_provider_calls'];},9,3);}
-  b_update_denied(static fn()=>do_action('updated_option','wc_plugin_versions','old','new'),$handler);
- };}
- foreach(['receiver','arity','descriptor-source'] as $bad){$cases['updated_option initial admission refuses '.$bad]=static function()use($bad){
-  [$life,$handler,$binding,$adapter,$plugin]=b_fixture(false);b_update_sentinel();
-  if($bad==='descriptor-source'){$manifest=b_get($life,'manifest');foreach($manifest as &$row){if($row['hook']==='updated_option'){$row['sha256']=str_repeat('0',64);}}unset($row);b_set($life,'manifest',$manifest);}
-  else{remove_action('updated_option',[$plugin,'update_home_url'],10);add_action('updated_option',[$bad==='receiver'?clone $plugin:$plugin,'update_home_url'],10,$bad==='arity'?2:3);}
-  b_update_denied(static fn()=>b_bind($life),$handler);
- };}
- // A controlled count function supplies the actual Count::run call frame and
- // observed values, without executing native count constructors/transient SQL.
- function wc_get_shipping_method_count($include_legacy=false):int {
-  b_assert($include_legacy===true);$count=$GLOBALS['b_count_control'];
-  foreach($GLOBALS['b_count_updates'] as $arguments){do_action('updated_option',...$arguments);}
-  b_set($count,'observed',['shipping-transient-version'=>'controlled-version','wc_shipping_method_count'=>['version'=>'controlled-version','legacy'=>0,'enabled'=>1,'disabled'=>0]]);return 1;
- }
- function b_update_count_fixture($life,$handler,array $updates){
-  $count=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count($life,$handler);b_set($life,'shipping_count',$count);
-  // Count preflight runs before the ordinary registry freeze. Remove this
-  // fixture's later freeze; retain actual sources, descriptors and receiver graph.
-  foreach(['frozen','dispatch_baseline','dispatch_bindings','dispatch_binding_baseline','empty_hook_baseline'] as $field){b_set($life,$field,null);}
-  $GLOBALS['b_count_control']=$count;$GLOBALS['b_count_updates']=$updates;return $count;
- }
- $cases['actual Count run frame permits four option names then unrelated cache update after completion']=static function(){
-  [$life,$handler]=b_fixture();b_update_sentinel();$updates=array_map(static fn($option)=>[$option,'old','new'],B_COUNT_OPTIONS);$count=b_update_count_fixture($life,$handler,$updates);
-  $count->run();b_assert(!$count->active()&&!$handler->failed&&$GLOBALS['b_update_provider_calls']===0);
-  do_action('updated_option','wc_plugin_versions','old','new');b_assert(!$handler->failed&&$GLOBALS['b_update_provider_calls']===0);
- };
- foreach(['unrelated','home','missing-frame'] as $bad){$cases['active Count option boundary refuses '.$bad]=static function()use($bad){
-  [$life,$handler]=b_fixture();b_update_sentinel();$option=$bad==='home'?'home':($bad==='unrelated'?'wc_plugin_versions':B_COUNT_OPTIONS[0]);$count=b_update_count_fixture($life,$handler,[[$option,'old','new']]);
-  if($bad==='missing-frame'){b_set($count,'running',true);try{b_update_denied(static fn()=>do_action('updated_option',$option,'old','new'),$handler);}finally{b_set($count,'running',false);}}
-  else{b_update_denied(static fn()=>$count->run(),$handler);b_assert(!$count->active());}
-  b_assert(b_get($count,'sealed')===null);
- };}
  foreach(['positive','missing','foreign','priority','arity','source','unadmitted'] as $bad){$cases['native helper callback exact cohort '.$bad]=static function()use($bad){[$life,$handler,$binding,$adapter,$plugin,$handlers,$pins]=b_fixture();
   if($bad==='missing'){remove_filter('option_siteurl','_config_wp_siteurl',10);}
   if($bad==='foreign'){add_filter('option_siteurl',static fn($v)=>$v,11,1);}
@@ -220,5 +157,5 @@ namespace {
  }
  $failed=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $e){$failed[]=$name; if($e->getPrevious()){fwrite(STDERR,"CAUSE ".get_class($e->getPrevious())." ".$e->getPrevious()->getMessage()."\n");} fwrite(STDERR,$name.': '.get_class($e).' '.$e->getMessage().' '.$e->getTraceAsString()."\n");}}
  foreach(['flat','pack'] as $part){foreach(glob($settingsRoot.'/'.$part.'/includes/*') as $file){unlink($file);}rmdir($settingsRoot.'/'.$part.'/includes');foreach(glob($settingsRoot.'/'.$part.'/*') as $file){unlink($file);}rmdir($settingsRoot.'/'.$part);}unlink($smartFile);rmdir($settingsRoot);
- echo json_encode(['suite'=>'packlink-physical-binding','cases'=>count($cases),'failed'=>$failed,'php'=>PHP_VERSION,'limits'=>'Actual Pack native registration declarations/getter/adapter and actual Woo binding/Lifecycle; explicit seeded singleton/controller/repo pointers and controlled handler/db. Positive captured binding plus replacement/source/rebind refusal controls. Actual native URL-update callback is registered under an exact descriptor and dispatches through native WP all/specific hooks; an uncaptured integration delegate sentinel must remain untouched. Count frame controls call actual Count::run with a controlled count function, seeded observations and unfrozen preflight registries, without native count constructors/transient reads or option SQL. Native/MU factory capture executes no factory. Producer receiver/parcel/search controls use reflection-seeded helper state and do not execute its constructor/check/observer chain. Genuine native build_parcels and unchanged native/MU transforms use controlled product getters, units and default configuration in an explicitly unadmitted algorithm-only registry. Native constructor/bootstrap/SQL/checkout origin/provider admission remains unqualified.'])."\n";exit($failed?1:0);
+ echo json_encode(['suite'=>'packlink-physical-binding','cases'=>count($cases),'failed'=>$failed,'php'=>PHP_VERSION,'limits'=>'Actual Pack native registration declarations/getter/adapter and actual Woo binding/Lifecycle; explicit seeded singleton/controller/repo pointers and controlled handler/db. Positive captured binding plus replacement/source/rebind refusal controls. Native/MU factory capture executes no factory. Producer receiver/parcel/search controls use reflection-seeded helper state and do not execute its constructor/check/observer chain. Genuine native build_parcels and unchanged native/MU transforms use controlled product getters, units and default configuration in an explicitly unadmitted algorithm-only registry. Native constructor/bootstrap/SQL/checkout origin/provider admission remains unqualified.'])."\n";exit($failed?1:0);
 }

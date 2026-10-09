@@ -1,9 +1,7 @@
 <?php
 /**
  * Actual Lifecycle and native WP_Hook field observations. Handler/Operation are
- * recording seams (the passive accessor is copied from actual Operation source).
- * --native-first-preparation uses the actual Operation with a recording Handler.
- * No resolver execution or cart admission. Source drift touches
+ * recording seams, not GraphQL execution or cart admission. Source drift touches
  * disposable byte-identical copies only; no installed files, HTTP, SQL or orders.
  */
 namespace WPGraphQL\WooCommerce\Utils {
@@ -45,13 +43,6 @@ namespace {
 namespace WPGraphQL\WooCommerce\Utils;
 final class QL_Session_Handler {
     public $operation;
-    public int $ready = 0; public int $prepared = 0; public int $completed = 0; public int $customer_prepared = 0;
-    public function is_graphql_session(): bool { return true; }
-    public function assert_session_ready(): void { ++$this->ready; }
-    public function prepare_session_token(): void { ++$this->prepared; }
-    public function complete_session_preparation(): void { ++$this->completed; }
-    public function prepare_customer_session_token(): void { ++$this->customer_prepared; }
-    public function reject_cart_operation(): void { throw new \RuntimeException('Unexpected Operation rejection'); }
     public function protects_checkout_order(): bool { return false; }
     public function has_cart_quote_invocation(): bool { return false; }
     public function has_cart_coupon_invocation(): bool { return false; }
@@ -68,18 +59,10 @@ final class QL_Session_Handler {
 }
 PHP
     );
-    $operation_bytes = file_get_contents($owner . '/includes/utils/class-cart-session-operation.php');
-    $accessor_start = strpos($operation_bytes, '    /** State only;');
-    $accessor_end = $accessor_start === false ? false : strpos($operation_bytes, "\n\tpublic function reject_batch", $accessor_start);
-    if ($accessor_start === false || $accessor_end === false) { throw new RuntimeException('Actual passive accessor missing'); }
-    $passive_accessor = substr($operation_bytes, $accessor_start, $accessor_end - $accessor_start);
-    $native_preparation = in_array('--native-first-preparation', $argv, true);
-    $field_operation = field_file('operation.php', $native_preparation ? $operation_bytes : str_replace('/* ACTUAL_PASSIVE_ACCESSOR */', $passive_accessor, <<<'PHP'
+    $field_operation = field_file('operation.php', <<<'PHP'
 <?php
 namespace WPGraphQL\WooCommerce\Utils;
 final class Cart_Session_Operation {
-    private $operation; private $schema; private $purpose; private $failed = false; private ?string $cart_mutation_name = null;
-    /* ACTUAL_PASSIVE_ACCESSOR */
     public function __construct() {
         add_action('graphql_before_resolve_field', [$this, 'before_field'], PHP_INT_MIN, 8);
         add_filter('graphql_pre_resolve_field', [$this, 'pre_resolve'], PHP_INT_MAX, 9);
@@ -87,14 +70,13 @@ final class Cart_Session_Operation {
     }
     private function record($value): void {
         $GLOBALS['field_owner_events'][] = [current_filter(), $value, $GLOBALS['field_dispatch_reads']];
-        if (is_callable($GLOBALS['field_during_owner'] ?? null)) { ($GLOBALS['field_during_owner'])(); }
     }
     public function before_field($source, $args, $context, $info, $resolver, $type, $key, $field): void { $this->record($source); }
     public function pre_resolve($value, $source, $args, $context, $info, $type, $key, $field, $resolver) { $this->record($value); return $value; }
     public function after_cart_field($source, $args, $context, $info, $resolver, $type, $key, $field, $result): void { $this->record($source); }
 }
 PHP
-    ));
+    );
     $field_foreign = field_file('foreign.php', <<<'PHP'
 <?php
 final class Field_Dispatch_Foreign {
@@ -128,7 +110,6 @@ PHP
     use WPGraphQL\WooCommerce\Utils\QL_Session_Handler;
 
     const FIELD_HOOKS = ['graphql_before_resolve_field', 'graphql_pre_resolve_field', 'graphql_resolve_field', 'graphql_after_resolve_field'];
-    function get_current_user_id(): int { return 0; }
     function field_expect(bool $ok, string $message = 'Field dispatch assertion failed'): void {
         if (!$ok) { throw new RuntimeException($message); }
     }
@@ -156,8 +137,7 @@ PHP
     /** Manual registration mirrors install -> Operation construction -> pre-freeze arm order. */
     function field_fixture(?string $foreign_hook = null, bool $predicate = false, bool $unrelated = false): array {
         $GLOBALS['wp_filter'] = []; $GLOBALS['wp_actions'] = []; $GLOBALS['wp_filters'] = []; $GLOBALS['wp_current_filter'] = [];
-        global $native_preparation;
-        $_POST = []; $GLOBALS['field_during_foreign'] = null; $GLOBALS['field_during_owner'] = null;
+        $_POST = []; $GLOBALS['field_during_foreign'] = null;
         $handler = new QL_Session_Handler();
         $lifecycle = new Cart_Session_Lifecycle($handler, 'woocommerce-session', []);
         $sources = [];
@@ -170,13 +150,7 @@ PHP
             add_filter($hook, [$lifecycle, 'guard_cohort_entry'], PHP_INT_MIN, 1);
             add_filter($hook, [$lifecycle, 'guard_dispatch_tail'], PHP_INT_MAX, 1);
         }
-        if ($native_preparation) {
-            $handler->operation = (new ReflectionClass(Cart_Session_Operation::class))->newInstanceWithoutConstructor();
-            field_set($handler->operation, 'handler', $handler);
-            add_action('graphql_before_resolve_field', [$handler->operation, 'before_field'], PHP_INT_MIN, 8);
-            add_filter('graphql_pre_resolve_field', [$handler->operation, 'pre_resolve'], PHP_INT_MAX, 9);
-            add_action('graphql_after_resolve_field', [$handler->operation, 'after_cart_field'], PHP_INT_MAX, 9);
-        } else { $handler->operation = new Cart_Session_Operation(); }
+        $handler->operation = new Cart_Session_Operation();
         $manifest = []; $foreign = null;
         if ($foreign_hook !== null) {
             $foreign = new Field_Dispatch_Foreign();
@@ -212,18 +186,15 @@ PHP
         return apply_filters($hook, $value, ...$args);
     }
     function field_change(string $path): void { file_put_contents($path, file_get_contents($path) . "\n// controlled source drift\n"); }
-    function field_initialized($operation): void {
-        field_set($operation, 'operation', new stdClass()); field_set($operation, 'schema', new stdClass());
-    }
 
     $cases = [];
     foreach (FIELD_HOOKS as $hook) {
-        $cases[$hook . ' own-only boundaries preserve value identity and required source reads'] = static function() use ($hook) {
+        $cases[$hook . ' own-only MIN/MAX freshly pin every owner and preserve value identity'] = static function() use ($hook) {
             field_fixture();
             foreach ([new stdClass(), false, null, 0, 'value'] as $value) {
                 field_reset_reads();
                 field_expect(field_dispatch($hook, $value) === $value, 'Filter replaced value/sentinel');
-                foreach (field_pin_paths() as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === ($hook === 'graphql_resolve_field' ? 0 : 2), 'Wrong fresh source count: ' . basename($path)); }
+                foreach (field_pin_paths() as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 2, 'Required source not fresh at both boundaries: ' . basename($path)); }
                 foreach ($GLOBALS['field_owner_events'] as [$seen_hook, $seen_value, $reads]) {
                     field_expect($seen_hook === $hook && $seen_value === $value, 'Wrong owned callback argument');
                     foreach (field_pin_paths() as $path) { field_expect(($reads[$path] ?? 0) === 1, 'Owner did not run between fresh MIN/MAX observations'); }
@@ -313,81 +284,6 @@ PHP
         field_expect($GLOBALS['field_owner_events'] === [] && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 1);
     };
 
-    foreach (['graphql_pre_resolve_field', 'graphql_after_resolve_field'] as $hook) {
-        $cases[$hook . ' initialized passive callbacks execute once with unchanged identity and no source reread'] = static function() use ($hook) {
-            [$lifecycle, $handler] = field_fixture(); field_initialized($handler->operation);
-            foreach ([new stdClass(), false, null, 0, 'value'] as $value) {
-                field_reset_reads(); field_expect(field_dispatch($hook, $value) === $value);
-                field_expect($GLOBALS['field_dispatch_reads'] === [] && count($GLOBALS['field_owner_events']) === 1);
-                field_expect($GLOBALS['field_owner_events'][0][1] === $value);
-            }
-        };
-        foreach (['operation', 'schema', 'failed', 'active'] as $state) {
-            $cases[$hook . ' ' . $state . ' retains fresh owner sources'] = static function() use ($hook, $state) {
-                [$lifecycle, $handler] = field_fixture(); field_initialized($handler->operation);
-                if ($state === 'active') { field_set($handler->operation, $hook === 'graphql_pre_resolve_field' ? 'purpose' : 'cart_mutation_name', $hook === 'graphql_pre_resolve_field' ? 'login' : 'addToCart'); }
-                else { field_set($handler->operation, $state, $state === 'failed' ? true : null); }
-                field_dispatch($hook, null);
-                foreach (field_pin_paths() as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 2); }
-            };
-        }
-        foreach ([false, true] as $starts_active) {
-            $cases[$hook . ' recomputes state between MIN and MAX ' . (int)$starts_active] = static function() use ($hook, $starts_active) {
-                [$lifecycle, $handler] = field_fixture(); field_initialized($handler->operation);
-                $property = $hook === 'graphql_pre_resolve_field' ? 'purpose' : 'cart_mutation_name';
-                $active = $hook === 'graphql_pre_resolve_field' ? 'login' : 'addToCart';
-                field_set($handler->operation, $property, $starts_active ? $active : null);
-                $GLOBALS['field_during_owner'] = static fn() => field_set($handler->operation, $property, $starts_active ? null : $active);
-                field_dispatch($hook, null);
-                foreach (field_pin_paths() as $path) {
-                    field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 1);
-                    field_expect(($GLOBALS['field_owner_events'][0][2][$path] ?? 0) === (int)$starts_active);
-                }
-            };
-        }
-        foreach (['replace', 'null'] as $receiver) {
-            $cases[$hook . ' rejects stale Handler owned receiver ' . $receiver] = static function() use ($hook, $receiver) {
-                [$lifecycle, $handler] = field_fixture(); field_initialized($handler->operation);
-                $handler->operation = $receiver === 'null' ? null : (new ReflectionClass(Cart_Session_Operation::class))->newInstanceWithoutConstructor();
-                field_denied(static fn() => field_dispatch($hook, null)); field_expect($GLOBALS['field_owner_events'] === []);
-            };
-        }
-        $cases[$hook . ' MAX rejects Handler receiver replaced by its owned callback'] = static function() use ($hook) {
-            [$lifecycle, $handler] = field_fixture(); field_initialized($handler->operation);
-            $GLOBALS['field_during_owner'] = static function() use ($handler) { $handler->operation = null; };
-            field_denied(static fn() => field_dispatch($hook, null)); field_expect(count($GLOBALS['field_owner_events']) === 1);
-        };
-        foreach ([$hook, 'all'] as $foreign_hook) {
-            $cases[$hook . ' passive state retains foreign checks on ' . $foreign_hook] = static function() use ($hook, $foreign_hook, $field_foreign) {
-                [$lifecycle, $handler] = field_fixture($foreign_hook); field_initialized($handler->operation);
-                field_dispatch($hook, null);
-                foreach (field_pin_paths() as $index => $path) {
-                    // The existing complete cohort hashes WP_Hook, the registered
-                    // Operation and descriptors, rather than the local four-pin set.
-                    $expected = $foreign_hook === 'all' && in_array($index, [1, 2], true) ? 0 : 2;
-                    field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === $expected);
-                }
-                field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2 && $GLOBALS['field_foreign_calls'] === 1);
-            };
-        }
-        foreach (['registry', 'all', 'callback', 'arity', 'predicate'] as $drift) {
-            $cases[$hook . ' passive state refuses frozen ' . $drift . ' drift'] = static function() use ($hook, $drift) {
-                [$lifecycle, $handler] = field_fixture(null, true, true); field_initialized($handler->operation);
-                if ($drift === 'registry') { $GLOBALS['wp_filter'][$hook] = clone $GLOBALS['wp_filter'][$hook]; }
-                elseif ($drift === 'all') { $GLOBALS['wp_filter']['all'] = clone $GLOBALS['wp_filter']['all']; }
-                elseif ($drift === 'callback') { add_filter($hook, static fn($value) => $value, 10, 1); }
-                elseif ($drift === 'arity') { add_filter($hook, [$handler->operation, $hook === 'graphql_pre_resolve_field' ? 'pre_resolve' : 'after_cart_field'], PHP_INT_MAX, 8); }
-                else { $_POST['field_forbidden_post'] = 'yes'; }
-                field_denied(static fn() => field_dispatch($hook, null)); field_expect($GLOBALS['field_owner_events'] === []);
-            };
-        }
-    }
-
-    $cases['resolve hook owner-only shortcut still rejects frozen registry drift'] = static function() {
-        field_fixture(); $GLOBALS['wp_filter']['graphql_resolve_field'] = clone $GLOBALS['wp_filter']['graphql_resolve_field'];
-        field_denied(static fn() => field_dispatch('graphql_resolve_field', null));
-    };
-
     $getter = 'woocommerce_product_variation_get_attributes';
     $cases['variation attributes preserve original array without unrelated source hashing'] = static function() use ($getter, $field_unrelated) {
         field_fixture(null, false, true); field_change($field_unrelated);
@@ -427,30 +323,6 @@ PHP
         field_denied(static fn() => apply_filters($getter, [], new stdClass()));
     };
 
-    if ($native_preparation) {
-        $cases = ['actual Operation before-field prepares once and remains active on subsequent fields' => static function() {
-            [$lifecycle, $handler] = field_fixture();
-            $query = new \GraphQL\Type\Definition\ObjectType(['name' => 'Query', 'fields' => ['ping' => \GraphQL\Type\Definition\Type::string()]]);
-            $schema = new \GraphQL\Type\Schema(['query' => $query]);
-            $operation = \GraphQL\Language\Parser::parse('{ ping }')->definitions[0];
-            $node = $operation->selectionSet->selections[0]; $field = $query->getField('ping');
-            $info = new \GraphQL\Type\Definition\ResolveInfo($field, new ArrayObject([$node]), $query, ['ping'], $schema, [], null, $operation, [], ['ping']);
-            $resolver_calls = 0; $resolver = static function() use (&$resolver_calls) { ++$resolver_calls; };
-            field_expect(!$handler->operation->passive_field_dispatch('graphql_pre_resolve_field'));
-            for ($i = 0; $i < 2; ++$i) {
-                field_reset_reads();
-                do_action('graphql_before_resolve_field', null, [], new stdClass(), $info, $resolver, 'Query', 'ping', $field);
-                foreach (field_pin_paths() as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 2); }
-                field_expect($handler->prepared === 1 && $handler->completed === 1 && $handler->customer_prepared === 0);
-                field_expect(field_get($handler->operation, 'operation') === $operation && field_get($handler->operation, 'schema') === $schema);
-                foreach (['graphql_pre_resolve_field', 'graphql_resolve_field', 'graphql_after_resolve_field'] as $hook) {
-                    field_reset_reads(); $value = new stdClass(); field_expect(field_dispatch($hook, $value) === $value);
-                    field_expect($GLOBALS['field_dispatch_reads'] === []);
-                }
-            }
-            field_expect($handler->ready === 3 && $resolver_calls === 0);
-        }];
-    }
     $failures = [];
     foreach ($cases as $name => $case) {
         try { $case(); }
@@ -460,8 +332,6 @@ PHP
     foreach (array_keys($field_originals) as $path) { unlink($path); }
     rmdir($field_dir);
     echo json_encode(['suite' => 'cart-session-field-dispatch', 'cases' => count($cases), 'failed' => $failures, 'php' => PHP_VERSION,
-        'limits' => $native_preparation
-            ? 'Actual byte-identical Lifecycle/Operation and native WP_Hook/vendor AST; manually registered field callbacks with reflection-created Operation and recording Handler preparation methods. No resolver execution, real session token/cart/customer admission, HTTP, SQL, provider, or installed runtime acceptance.'
-            : 'Actual byte-identical Lifecycle/native WP_Hook and copied actual pure Operation accessor; explicit manual registration/freeze, reflection-seeded state and recording Handler/Operation callbacks. No full GraphQL resolver, cart/customer admission, HTTP, SQL, provider, or installed runtime acceptance. Foreign all drift is detected at the existing specific-field MIN boundary, after native all callbacks.'], JSON_THROW_ON_ERROR) . "\n";
+        'limits' => 'Actual byte-identical Lifecycle and native WP_Hook copies; explicit manual registration/freeze and recording Handler/Operation callbacks. No full GraphQL resolver, cart/customer admission, HTTP, SQL, provider, or installed runtime acceptance. Foreign all drift is detected at the existing specific-field MIN boundary, after native all callbacks.'], JSON_THROW_ON_ERROR) . "\n";
     exit($failures ? 1 : 0);
 }
