@@ -920,7 +920,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "e57a901b9a0f7de3d61d2c0d25fd9febbe6eb839bf97366ed5bb14266902385c"
+      "sha256": "9072168faf5fb631d0bbc9f092b613811b86b3edc02c2571c81e8279cc33b7f6"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
@@ -955,7 +955,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-scope.php",
-      "sha256": "66123412d0b9a4d92223e2bd7a12e3da348a5b9690e4123b0a1005719bd42bbd"
+      "sha256": "082a6b49188d1bd3a11a51d5d51e5bc93beaf14e609fef012c3af89b15d60017"
     },
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "owner": "woo",

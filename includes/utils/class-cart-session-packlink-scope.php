@@ -259,9 +259,12 @@ final class Cart_Session_Packlink_Scope implements Scope {
  }
  public function loaded_methods(array $package): void {
   $this->boundary(['calculating','preparing']);$args=$this->native_dispatch('woocommerce_load_shipping_methods','WC_Shipping','load_shipping_methods',$this->shipping,185);
-  if(($args[0]??null)!==$package||$this->loader_frame===null||$this->loader_frame['package']!==$package||$this->loader_frame['calls']!==($package===[]?1:2)){$this->refuse();}$methods=$this->shipping->get_shipping_methods();
+  $omitted=$this->mode==='configuration'&&$package===[]&&$args===[];
+  if((!$omitted&&($args[0]??null)!==$package)||$this->loader_frame===null||$this->loader_frame['package']!==$package||$this->loader_frame['calls']!==($package===[]?1:2)){$this->refuse();}$methods=$this->shipping->get_shipping_methods();
   $set=[];foreach($methods as $key=>$method){$class=is_object($method)?get_class($method):'';
-   if(!in_array($class,['WC_Shipping_Flat_Rate','WC_Shipping_Free_Shipping','WC_Shipping_Local_Pickup',Method::class],true)){$this->refuse();}
+   $pickup=$this->mode==='configuration'&&$class==='Automattic\\WooCommerce\\Blocks\\Shipping\\PickupLocation'
+    &&$key==='pickup_location'&&$method->id==='pickup_location'&&$method->instance_id===0;
+   if(!$pickup&&!in_array($class,['WC_Shipping_Flat_Rate','WC_Shipping_Free_Shipping','WC_Shipping_Local_Pickup',Method::class],true)){$this->refuse();}
    $this->lifecycle->qualify_packlink_source($class);$set[$key]=$method;
    if($class===Method::class){$this->binding->capture_shipping_method($method);}
   }

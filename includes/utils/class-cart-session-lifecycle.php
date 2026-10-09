@@ -477,7 +477,7 @@ final class Cart_Session_Lifecycle {
 
 	/** Literal source dependencies are collected even when the declaring callback is absent. */
 	private function collect_empty_hooks(): void {
-		$declared = $this->packlink_binding_attempted ? self::PACKLINK_EMPTY_HOOKS : [];
+		$declared = $this->packlink_binding_attempted ? array_values(array_diff(self::PACKLINK_EMPTY_HOOKS,Cart_Session_Method_Count::READ_CALLBACK_HOOKS)) : [];
         if($this->packlink_binding_attempted){foreach(['active_plugins','blogname','siteurl','upload_path','upload_url_path','uploads_use_yearmonth_folders','timezone_string','gmt_offset'] as $option){foreach(['pre_option_','option_','default_option_'] as $prefix){$hook=$prefix.$option;if(!in_array($hook,['option_siteurl','pre_option_gmt_offset'],true)){$declared[]=$hook;}}}}
 		foreach ( $this->manifest as $record ) {
 			if ( ! is_array( $record ) || ! array_key_exists( 'requires_empty_hooks', $record ) ) { continue; }
@@ -529,7 +529,7 @@ final class Cart_Session_Lifecycle {
 		$hooks = self::COHORT_HOOKS;$hooks[]='woocommerce_cart_needs_shipping_address';
         foreach(Cart_Session_Method_Count::HOOKS as $hook){$hooks[]=$hook;}
         if($this->shipping_count?->active()){foreach(array_merge(['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'],Cart_Session_Method_Count::READ_CALLBACK_HOOKS,Cart_Session_Method_Count::write_hooks()) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
-        if($this->packlink_binding_attempted){foreach(self::PACKLINK_HOOKS as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
+        if($this->packlink_binding_attempted){foreach(array_merge(self::PACKLINK_HOOKS,Cart_Session_Method_Count::READ_CALLBACK_HOOKS) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
 		foreach ( $this->empty_hooks as $hook ) {
 			if ( ! in_array( $hook, $hooks, true ) ) { $hooks[] = $hook; }
 		}
@@ -744,6 +744,7 @@ final class Cart_Session_Lifecycle {
         if(!is_string($hook)){return;}
         if($this->shipping_count?->dispatch($hook)){return;}
         if($this->shipping_count?->active()&&(in_array($hook,self::PACKLINK_EMPTY_HOOKS,true)||$this->packlink_empty_family($hook))){$this->assert_shipping_configuration_empty_dependency($hook);return;}
+        if($this->packlink_scope&&$this->packlink_scope->mode()!=='configuration'&&in_array($hook,Cart_Session_Method_Count::READ_CALLBACK_HOOKS,true)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if(in_array($hook,self::CART_COUPON_EMPTY_HOOKS,true)&&$this->handler->has_cart_coupon_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if(in_array($hook,self::CART_MUTATION_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if($hook==='woocommerce_cart_needs_shipping_address'&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_shipping_address_dependency();return;}
