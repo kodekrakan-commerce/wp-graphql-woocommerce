@@ -8,6 +8,8 @@ use Packlink\WooCommerce\Components\ShippingMethod\Packlink_Shipping_Method as M
 
 final class Cart_Session_Packlink_Scope implements Scope {
 
+ public const ISLAND_RATE_SOURCES=['function:wl_island_pickup_only_rates','function:wl_is_portuguese_island_package','function:get_option','WC_Shipping_Rate'];
+
  /** Fixed native constructors and reached constructor/settings/zone helpers. */
  public const NATIVE_SOURCES=[Cart_Session_Login_Claim::class,Cart_Session_Checkout_Input::class,Cart_Session_Buy_Now::class,Cart_Session_Ordinary_Checkout_Receipt::class,'WooCommerce','WC_Countries','WC_Cart','WC_Customer','WC_Checkout','WC_Shipping','WC_Shipping_Zones','WC_Legacy_Shipping_Zone','WC_Shipping_Zone','WC_Shipping_Zone_Data_Store',
   'WC_Legacy_Cart','WC_Cart_Totals','WC_Item_Totals','WC_Discounts','Automattic\\WooCommerce\\Utilities\\NumberUtil','WC_Cart_Session','WC_Settings_API','WC_Shipping_Method','WC_Shipping_Flat_Rate','WC_Shipping_Free_Shipping','WC_Shipping_Local_Pickup','WC_Shipping_Rate','WC_Cart_Fees','WC_Tax','WC_Cache_Helper',
@@ -338,11 +340,18 @@ final class Cart_Session_Packlink_Scope implements Scope {
    if($method==='packlink_shipping_method'){if($instance<=0||$label===\__('shipping cost','packlink-pro-shipping')){$this->refuse();}$this->assert_packlink_payment();}
   }
   $expected=$union;if(\get_option('woocommerce_shipping_hide_rates_when_free','no')==='yes'){$free=[];$local=[];foreach($union as $id=>$rate){if($rate->get_method_id()==='free_shipping'){$free[$id]=$rate;}elseif($rate->get_method_id()==='local_pickup'){$local[$id]=$rate;}}if($free!==[]){$expected=array_merge($free,$local);}}
-  if($rates!==$expected){$this->refuse();}$this->rates_noop=[$key,$rates,$this->rate_values($rates),$package,$this->noop_memory()];
+  if($rates!==$expected){$this->refuse();}
+  $final=$rates;
+  if($this->lifecycle->qualify_packlink_island_rate_policy()&&\get_option('wl_island_pickup_only','no')==='yes'&&\wl_is_portuguese_island_package($package)){
+   $final=[];foreach($rates as $id=>$rate){if($rate->get_method_id()==='local_pickup'){$final[$id]=$rate;}}
+  }
+  $this->rates_noop=[$key,$rates,$this->rate_values($rates),$package,$this->noop_memory(),$final];
  }
  public function rates_noop_leave(array $rates,array $package): void {
-  $key=$this->rates_frame($rates,$package);$this->assert_no_ddp_choices();if($this->rates_noop===null||$this->rates_noop!==[$key,$rates,$this->rate_values($rates),$package,$this->noop_memory()]){$this->refuse();}$this->rates_noop=null;
+  if($this->rates_noop===null){$this->refuse();}$original=$this->rates_noop[1];
+  $key=$this->rates_frame($original,$package);$this->assert_no_ddp_choices();if($this->rates_noop!==[$key,$original,$this->rate_values($original),$package,$this->noop_memory(),$rates]){$this->refuse();}$this->rates_noop=null;
  }
+ public function has_rate_filter_invocation(): bool {return $this->rates_noop!==null;}
  private function fees_frame($cart): void {
   $this->boundary(['calculating']);if($cart!==$this->cart||!is_object($cart)||get_class($cart)!=='WC_Cart'||$this->rates_noop!==null||$this->loader_frame!==null||$this->producer!==null||$this->observer_acquisition!==null||$this->observer_invocation!==null||$this->quote_guard!==null){$this->refuse();}
   $this->native_dispatch('woocommerce_cart_calculate_fees','WC_Cart','calculate_fees',$cart,2269);$this->lifecycle->qualify_packlink_source('WC_Cart_Totals');$this->lifecycle->qualify_packlink_source('WC_Item_Totals');$totalsFile=(new \ReflectionClass('WC_Cart_Totals'))->getFileName();$cartFile=(new \ReflectionClass('WC_Cart'))->getFileName();$frames=[];

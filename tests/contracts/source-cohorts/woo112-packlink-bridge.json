@@ -920,7 +920,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "4f4dbf7c6bf4dc0b028cfb88c041151926014f06a280c139bfbd446e8386a55d"
+      "sha256": "d45e8f059fc195b6a3d9b3df445470c21abad12f39036092ec12f030713869b2"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
@@ -955,7 +955,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-scope.php",
-      "sha256": "082a6b49188d1bd3a11a51d5d51e5bc93beaf14e609fef012c3af89b15d60017"
+      "sha256": "abf06bb41e61819768ffcedf9d1f05fd243b1420bd8f99b9429a84ea7a15782e"
     },
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "owner": "woo",
@@ -1541,6 +1541,16 @@
       "owner": "wordpress",
       "path": "wp-includes/functions.php",
       "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wl_island_pickup_only_rates": {
+      "owner": "mu",
+      "path": "wl-island-pickup-only.php",
+      "sha256": "df06294f7bb1cbdf15c24668103030f7bda23c82d7337cfc6d68a2f183e18599"
+    },
+    "function:wl_is_portuguese_island_package": {
+      "owner": "mu",
+      "path": "wl-island-pickup-only.php",
+      "sha256": "df06294f7bb1cbdf15c24668103030f7bda23c82d7337cfc6d68a2f183e18599"
     }
   },
   "registration_only_callback_scope": "Exact native registrations may exist in the permanent Packlink cohort. All eight hooks remain forbidden before foreign callback execution during configuration and protected pricing; these descriptors grant no execution authority.",
@@ -1673,5 +1683,146 @@
       "method": "enable_plugin_headers",
       "instance": true
     }
-  ]
+  ],
+  "guarded_callback_descriptors": [
+    {
+      "hook": "woocommerce_checkout_create_order",
+      "priority": 10,
+      "accepted_args": 2,
+      "kind": "method",
+      "sha256": "49935a7f76ec072eb9267817020ae5fc820adcc4df74826b385b3fb5282fdbe9",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Checkout_Handler",
+      "method": "checkout_update_shipping_address",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_checkout_create_order",
+      "priority": 20,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "3efec6f0cda3292b266cce4be4f2df657bba0e73cf89424b759d7c58466147b4",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Surcharge_Handler",
+      "method": "add_surcharge_to_order",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_checkout_create_order",
+      "priority": 25,
+      "accepted_args": 2,
+      "kind": "method",
+      "sha256": "4708ab5ca1fb1b4e8410703fa5ea9c96b6da6a9493ee795aaf9e5612cbf68af8",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Ddp_Fee_Handler",
+      "method": "prepare_on_order",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_checkout_update_order_meta",
+      "priority": 10,
+      "accepted_args": 2,
+      "kind": "method",
+      "sha256": "49935a7f76ec072eb9267817020ae5fc820adcc4df74826b385b3fb5282fdbe9",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Checkout_Handler",
+      "method": "checkout_update_drop_off",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_checkout_update_order_meta",
+      "priority": 30,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "4708ab5ca1fb1b4e8410703fa5ea9c96b6da6a9493ee795aaf9e5612cbf68af8",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Ddp_Fee_Handler",
+      "method": "persist_on_order",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_shipping_methods",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "8fd993c4da2e7047612e1d326abb080acbc16326e5fb9b55e2144968fb1845de",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Plugin",
+      "method": "add_shipping_method",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_package_rates",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "49935a7f76ec072eb9267817020ae5fc820adcc4df74826b385b3fb5282fdbe9",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Checkout_Handler",
+      "method": "check_additional_packlink_rate",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_package_rates",
+      "priority": 20,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "49935a7f76ec072eb9267817020ae5fc820adcc4df74826b385b3fb5282fdbe9",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Checkout_Handler",
+      "method": "reset_stale_ddp_selection",
+      "instance": true
+    },
+    {
+      "hook": "option_siteurl",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "function",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "function": "_config_wp_siteurl"
+    },
+    {
+      "hook": "pre_option_gmt_offset",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "function",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "function": "wp_timezone_override_offset"
+    },
+    {
+      "hook": "woocommerce_cart_calculate_fees",
+      "priority": 20,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "4708ab5ca1fb1b4e8410703fa5ea9c96b6da6a9493ee795aaf9e5612cbf68af8",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Packlink\\WooCommerce\\Components\\Checkout\\Ddp_Fee_Handler",
+      "method": "add_fee",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_package_rates",
+      "priority": 9999,
+      "accepted_args": 2,
+      "kind": "function",
+      "function": "wl_island_pickup_only_rates",
+      "sha256": "df06294f7bb1cbdf15c24668103030f7bda23c82d7337cfc6d68a2f183e18599",
+      "stable_registry": true,
+      "nonstreaming": true
+    }
+  ],
+  "guarded_callback_scope": "Exact Packlink guarded checkout/rate/fee registrations and native method-map/core-option callbacks. Existing Binding/Scope/origin/state rules remain required. Shared island filtering requires the finite original-local-pickup subset policy, source-qualified option/destination dependencies and unchanged original rate data/metadata and surrounding state. Descriptors alone do not establish native pricing or order acceptance."
 }

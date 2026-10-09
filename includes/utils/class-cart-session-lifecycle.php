@@ -207,6 +207,7 @@ final class Cart_Session_Lifecycle {
         'option_siteurl','pre_option_gmt_offset','woocommerce_evaluate_shipping_cost_args','woocommerce_cart_calculate_fees','pre_do_shortcode_tag','do_shortcode_tag','shortcode_atts_fee'];
     /** Reviewed registrations remain observed; this list does not permit callback execution. */
     private const PACKLINK_REGISTRATION_ONLY_HOOKS=['woocommerce_shipping_packages','woocommerce_product_get_weight','woocommerce_product_get_width','woocommerce_product_get_height','woocommerce_product_get_length','upload_dir','wp_get_object_terms','extra_plugin_headers'];
+    private const ISLAND_RATE_EMPTY_HOOKS=['pre_option_wl_island_pickup_only','option_wl_island_pickup_only','default_option_wl_island_pickup_only','pre_option','pre_wp_load_alloptions','pre_cache_alloptions','alloptions','wp_autoload_values_to_autoload','woocommerce_shipping_rate_method_id'];
     private const PACKLINK_EMPTY_HOOKS=['pre_do_shortcode_tag','do_shortcode_tag','shortcode_atts_fee','woocommerce_evaluate_shipping_cost_args','wc_get_price_decimals','wc_get_price_decimal_separator',
         'woocommerce_shipping_zone_shipping_methods','woocommerce_shipping_package_name','woocommerce_shipping_method_supports','woocommerce_shipping_method_add_rate_args','woocommerce_shipping_method_add_rate','woocommerce_shipping_prices_include_tax',
         'woocommerce_cart_item_needs_shipping','woocommerce_product_needs_shipping','wc_shipping_enabled','woocommerce_shipping_packages','woocommerce_get_shipping_classes',
@@ -531,7 +532,7 @@ final class Cart_Session_Lifecycle {
 		$hooks = self::COHORT_HOOKS;$hooks[]='woocommerce_cart_needs_shipping_address';
         foreach(Cart_Session_Method_Count::HOOKS as $hook){$hooks[]=$hook;}
         if($this->shipping_count?->active()){foreach(array_merge(['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'],Cart_Session_Method_Count::READ_CALLBACK_HOOKS,Cart_Session_Method_Count::write_hooks()) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
-        if($this->packlink_binding_attempted){foreach(array_merge(self::PACKLINK_HOOKS,Cart_Session_Method_Count::READ_CALLBACK_HOOKS,self::PACKLINK_REGISTRATION_ONLY_HOOKS) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
+        if($this->packlink_binding_attempted){foreach(array_merge(self::PACKLINK_HOOKS,Cart_Session_Method_Count::READ_CALLBACK_HOOKS,self::PACKLINK_REGISTRATION_ONLY_HOOKS,self::ISLAND_RATE_EMPTY_HOOKS) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
 		foreach ( $this->empty_hooks as $hook ) {
 			if ( ! in_array( $hook, $hooks, true ) ) { $hooks[] = $hook; }
 		}
@@ -747,6 +748,7 @@ final class Cart_Session_Lifecycle {
         if($this->shipping_count?->dispatch($hook)){return;}
         if($this->shipping_count?->active()&&(in_array($hook,self::PACKLINK_EMPTY_HOOKS,true)||$this->packlink_empty_family($hook))){$this->assert_shipping_configuration_empty_dependency($hook);return;}
         if($this->packlink_scope&&$this->packlink_scope->mode()!=='configuration'&&in_array($hook,array_merge(Cart_Session_Method_Count::READ_CALLBACK_HOOKS,self::PACKLINK_REGISTRATION_ONLY_HOOKS),true)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
+        if($this->packlink_scope?->has_rate_filter_invocation()&&in_array($hook,self::ISLAND_RATE_EMPTY_HOOKS,true)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if(in_array($hook,self::CART_COUPON_EMPTY_HOOKS,true)&&$this->handler->has_cart_coupon_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if(in_array($hook,self::CART_MUTATION_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if($hook==='woocommerce_cart_needs_shipping_address'&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_shipping_address_dependency();return;}
@@ -985,6 +987,17 @@ final class Cart_Session_Lifecycle {
     public function packlink_after_rates($package,$method): void {$this->require_tail('woocommerce_after_get_rates_for_package','packlink_after_rates');if(!is_array($package)){$this->reject();}$this->required_packlink_scope()->after_rates($package,$method);}
     public function packlink_zone_store($store){$this->require_tail('woocommerce_shipping-zone_data_store','packlink_zone_store');$this->required_packlink_scope()->assert_native_loader();if($store!=='WC_Shipping_Zone_Data_Store'){$this->reject();}$this->qualify_packlink_source($store);return $store;}
     public function packlink_rates_enter($rates,$package){try{$this->cohort(false);if(!is_array($rates)||!is_array($package)){$this->reject();}$this->required_packlink_scope()->rates_noop_enter($rates,$package);return $rates;}catch(\Throwable $error){$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}}
+    /** Exact admitted registration enables the finite subset policy; presence of a function does not. */
+    public function qualify_packlink_island_rate_policy(): bool {
+        $this->cohort(false);$registry=$GLOBALS['wp_filter']['woocommerce_package_rates']??null;$found=false;
+        if($registry!==null){foreach($registry->callbacks as $priority=>$rows){foreach($rows as $row){
+            if(($row['function']??null)!=='wl_island_pickup_only_rates'){continue;}
+            if($found||$priority!==9999||($row['accepted_args']??null)!==2){$this->reject();}$found=true;
+        }}}
+        if(!$found){return false;}
+        foreach(Cart_Session_Packlink_Scope::ISLAND_RATE_SOURCES as $source){$this->qualified_source($source);}
+        $this->qualify_packlink_empty_dependencies(self::ISLAND_RATE_EMPTY_HOOKS);return true;
+    }
     public function packlink_rates_leave($rates,$package){try{$this->require_tail('woocommerce_package_rates','packlink_rates_leave');if(!is_array($rates)||!is_array($package)){$this->reject();}$this->required_packlink_scope()->rates_noop_leave($rates,$package);return $rates;}catch(\Throwable $error){$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}}
     public function packlink_fees_enter($cart): void {try{$this->cohort(false);$this->required_packlink_scope()->fees_noop_enter($cart);}catch(\Throwable $error){$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}}
     public function packlink_fees_leave($cart): void {try{$this->require_tail('woocommerce_cart_calculate_fees','packlink_fees_leave');$this->required_packlink_scope()->fees_noop_leave($cart);}catch(\Throwable $error){$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}}
