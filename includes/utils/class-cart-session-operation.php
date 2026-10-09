@@ -102,6 +102,16 @@ final class Cart_Session_Operation {
 		throw new Cart_Session_Transition_Error();
 	}
 
+    /** State only; Lifecycle rechecks the registered receiver at each boundary. */
+    public function passive_field_dispatch(string $hook): bool {
+        if($this->failed||$this->operation===null||$this->schema===null){return false;}
+        return match($hook){
+            'graphql_pre_resolve_field'=>$this->purpose!=='login',
+            'graphql_after_resolve_field'=>$this->cart_mutation_name===null,
+            default=>false,
+        };
+    }
+
 	public function reject_batch( $queries ) {
 		if ( $this->handler->is_graphql_session() ) {
 			$this->reject();
