@@ -11,7 +11,7 @@ const ORIGIN_PINS = [
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4',
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'369dd2a1d6ad16436d410b6ca5e050519dd9cca71ac8dc888172815d2a71dcdc',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b',
  'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>'db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10',
  'WPGraphQL\\WooCommerce\\Mutation\\Checkout'=>'1611016055efc0cb66168726a686f6c791ca88d4e2a0428b83e7cf45e4de38b7',
@@ -21,10 +21,10 @@ const ORIGIN_PINS = [
  'WPGraphQL\\Utils\\InstrumentSchema'=>'6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c',
  'WP_Hook'=>'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e',
  'WPGraphQL\\Router'=>'e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c',
- 'WC_Customer'=>'2aa07bb068664241bc4f2c4286d57d6ba9c3ccaaf201aeebda844ef1ccbc7712',
- 'WC_Cart'=>'2aa07bb068664241bc4f2c4286d57d6ba9c3ccaaf201aeebda844ef1ccbc7712',
- 'WC_Cart_Session'=>'2aa07bb068664241bc4f2c4286d57d6ba9c3ccaaf201aeebda844ef1ccbc7712',
- 'WC_Payment_Gateways'=>'2aa07bb068664241bc4f2c4286d57d6ba9c3ccaaf201aeebda844ef1ccbc7712',
+ 'WC_Customer'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
+ 'WC_Cart'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
+ 'WC_Cart_Session'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
+ 'WC_Payment_Gateways'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
 ];
 // SOURCE_PINS_END
 $wp=rtrim(getenv('WL_WORDPRESS_SOURCE')?:'','/');$gql=rtrim(getenv('WL_WPGRAPHQL_SOURCE')?:'','/');

@@ -395,6 +395,10 @@ final class Cart_Session_Lifecycle {
 				: ( in_array( $hook, [ 'graphql_authentication_error_status_code', 'woocommerce_cart_session_initialize' ], true ) ? 2 : 1 ) ) ) )));
 			return PHP_INT_MAX === $priority && $expected === $arguments;
 		}
+		if ( 'woographql_update_session' === $hook && [ $this->handler, 'set_customer_session_token' ] === $callback ) {
+			$this->qualified_source( QL_Session_Handler::class, $digests );
+			return 10 === $priority && 1 === $arguments;
+		}
 		if ( 'graphql_response_headers_to_send' === $hook
 			&& [ $this->handler, 'add_prepared_session_header' ] === $callback ) {
 			$this->qualified_source( QL_Session_Handler::class, $digests );

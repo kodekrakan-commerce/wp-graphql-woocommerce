@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "base_commit": "22a070f0312ed131c98b3f62677a9c50c9cfa379",
+  "php": "8.4.11",
+  "classification": "Confirmed product omission: newly protected woographql_update_session failed to recognize the captured handler\u2019s pre-existing set_customer_session_token10/1 callback. All 38 new checkout and 5 new lifecycle failures restore with unchanged expectations.",
+  "first_case": "account-preflight-positive",
+  "reached_path": "WC_Cart_Session constructor \u2192 woocommerce_cart_session_initialize MIN \u2192 full cohort \u2192 unclassified woographql_update_session captured handler callback, before checkout origin or body.",
+  "temporary_trace": {
+    "exit": 0,
+    "stdout": "{\"errors\":[{\"message\":\"The cart session is temporarily unavailable.\",\"extensions\":{\"code\":\"WL_CART_SESSION_UNAVAILABLE\"}}]}",
+    "stderr": "[\"woographql_update_session\",[\"WPGraphQL\\\\WooCommerce\\\\Utils\\\\QL_Session_Handler\",\"set_customer_session_token\"],10,1]\n[{\"function\":\"reject\",\"line\":553,\"file\":\"\\/Users\\/filipegarrido\\/wl-modernization\\/woographql\\/includes\\/utils\\/class-cart-session-lifecycle.php\"},{\"function\":\"cohort\",\"line\":625,\"file\":\"\\/Users\\/filipegarrido\\/wl-modernization\\/woographql\\/includes\\/utils\\/class-cart-session-lifecycle.php\"},{\"function\":\"dispatch_observation\",\"line\":700,\"file\":\"\\/Users\\/filipegarrido\\/wl-modernization\\/woographql\\/includes\\/utils\\/class-cart-session-lifecycle.php\"},{\"function\":\"guard_cohort_entry\",\"line\":355,\"file\":\"\\/Users\\/filipegarrido\\/simple-store\\/.codex\\/worktrees\\/wl-modernization-consolidated\\/wl-commerce\\/tests\\/modernization\\/sandbox\\/.candidate-runtime\\/site\\/wp-includes\\/class-wp-hook.php\"},{\"function\":\"apply_filters\",\"line\":206,\"file\":\"\\/Users\\/filipegarrido\\/simple-store\\/.codex\\/worktrees\\/wl-modernization-consolidated\\/wl-commerce\\/tests\\/modernization\\/sandbox\\/.candidate-runtime\\/site\\/wp-includes\\/plugin.php\"},{\"function\":\"apply_filters\",\"line\":41,\"file\":\"\\/Users\\/filipegarrido\\/wl-modernization\\/woographql\\/tests\\/contracts\\/cart-session-checkout-origin-fixtures.php\"},{\"function\":\"__construct\",\"line\":32,\"file\":\"\\/Users\\/filipegarrido\\/wl-modernization\\/woographql\\/tests\\/contracts\\/cart-session-checkout-origin-fixtures.php\"}]\n"
+  },
+  "temporary_trace_limits": "Trace-only source instrumentation used a disposable test source pin and was restored byte-exact before any product edit. No native site/bootstrap or admission configuration changed. Original immutable root red receipts remain authoritative.",
+  "correction": "Lifecycle recognizes exactly [captured handler,set_customer_session_token], priority10, accepted_args1, with fresh handler source qualification. Wrong receiver/priority/arity remains unqualified. No generic function/receiver/callback permission.",
+  "meaningful_control": "Existing one-owner checkout case invokes the actual Lifecycle classifier with actual retained Handler; exact callback passes, cloned handler/priority11/arity2 refuse. Existing composed checkout and lifecycle paths preserve their original expectations.",
+  "source_files": {
+    "includes/utils/class-cart-session-lifecycle.php": {
+      "sha256": "b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b",
+      "bytes": 122893
+    },
+    "tests/contracts/cart-session-checkout-origin-fixtures.php": {
+      "sha256": "604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042",
+      "bytes": 21288
+    }
+  },
+  "comparisons": {
+    "checkout-origin": {
+      "baseline_evidence": "/Users/filipegarrido/wl-modernization/evidence/m1-cohort-20261008/cart-query-hydration-a05f90f54cc1-source/checkout-origin.stdout.log",
+      "baseline_sha256": "76fd250c6529b6b25d1fe58f41c575bde118afa1233881fb09653ecf9721047a",
+      "baseline_failures": [
+        "FAIL ordinary-cart [controlled closure/final-branch contract]",
+        "FAIL mixed [controlled closure/final-branch contract]",
+        "FAIL mixed-create [controlled closure/final-branch contract]",
+        "FAIL direct-no-origin [controlled closure/final-branch contract]"
+      ],
+      "22a_evidence": "/Users/filipegarrido/wl-modernization/evidence/m1-cohort-20261008/cart-mutation-22a070f0312e-source/checkout-origin.stdout.log",
+      "22a_sha256": "e81dccd77f0cbe0b3daaf5de71a95d80370c69cb8296d3606e337bab4272ed92",
+      "22a_failures": [
+        "FAIL account-preflight-positive [controlled closure/final-branch contract]",
+        "FAIL account-preflight-input [controlled closure/final-branch contract]",
+        "FAIL account-preflight-context [controlled closure/final-branch contract]",
+        "FAIL account-preflight-info [controlled closure/final-branch contract]",
+        "FAIL account-preflight-consumed [controlled closure/final-branch contract]",
+        "FAIL ordinary-consume [controlled closure/final-branch contract]",
+        "FAIL ordinary-double-consume [controlled closure/final-branch contract]",
+        "FAIL native-registration [controlled closure/final-branch contract]",
+        "FAIL ordinary [controlled closure/final-branch contract]",
+        "FAIL ordinary-cart [controlled closure/final-branch contract]",
+        "FAIL filtered-input [controlled closure/final-branch contract]",
+        "FAIL authenticated [controlled closure/final-branch contract]",
+        "FAIL mixed [controlled closure/final-branch contract]",
+        "FAIL distinct-roots [controlled closure/final-branch contract]",
+        "FAIL merged [controlled closure/final-branch contract]",
+        "FAIL directives [controlled closure/final-branch contract]",
+        "FAIL late-posted [controlled closure/final-branch contract]",
+        "FAIL late-policy [controlled closure/final-branch contract]",
+        "FAIL mixed-create [controlled closure/final-branch contract]",
+        "FAIL double-consume [controlled closure/final-branch contract]",
+        "FAIL prepare-throw [controlled closure/final-branch contract]",
+        "FAIL recursive-entry [controlled closure/final-branch contract]",
+        "FAIL input-drift [controlled closure/final-branch contract]",
+        "FAIL context-drift [controlled closure/final-branch contract]",
+        "FAIL info-drift [controlled closure/final-branch contract]",
+        "FAIL same-source-replacement [controlled closure/final-branch contract]",
+        "FAIL wrong-closure [controlled closure/final-branch contract]",
+        "FAIL nonnull-pre [controlled closure/final-branch contract]",
+        "FAIL nonnull-pre-callback [controlled closure/final-branch contract]",
+        "FAIL schema-drift [controlled closure/final-branch contract]",
+        "FAIL operation-drift [controlled closure/final-branch contract]",
+        "FAIL entry-registry-swap [controlled closure/final-branch contract]",
+        "FAIL consume-registry-swap [controlled closure/final-branch contract]",
+        "FAIL posted-object [controlled closure/final-branch contract]",
+        "FAIL one-owner [controlled closure/final-branch contract]",
+        "FAIL recursive-capture [controlled closure/final-branch contract]",
+        "FAIL path-drift [controlled closure/final-branch contract]",
+        "FAIL registry-swap [controlled closure/final-branch contract]",
+        "FAIL tail-remove [controlled closure/final-branch contract]",
+        "FAIL tail-append [controlled closure/final-branch contract]",
+        "FAIL direct-no-origin [controlled closure/final-branch contract]",
+        "FAIL replay-direct [controlled closure/final-branch contract]"
+      ],
+      "new_failures": [
+        "FAIL account-preflight-positive [controlled closure/final-branch contract]",
+        "FAIL account-preflight-input [controlled closure/final-branch contract]",
+        "FAIL account-preflight-context [controlled closure/final-branch contract]",
+        "FAIL account-preflight-info [controlled closure/final-branch contract]",
+        "FAIL account-preflight-consumed [controlled closure/final-branch contract]",
+        "FAIL ordinary-consume [controlled closure/final-branch contract]",
+        "FAIL ordinary-double-consume [controlled closure/final-branch contract]",
+        "FAIL native-registration [controlled closure/final-branch contract]",
+        "FAIL ordinary [controlled closure/final-branch contract]",
+        "FAIL filtered-input [controlled closure/final-branch contract]",
+        "FAIL authenticated [controlled closure/final-branch contract]",
+        "FAIL distinct-roots [controlled closure/final-branch contract]",
+        "FAIL merged [controlled closure/final-branch contract]",
+        "FAIL directives [controlled closure/final-branch contract]",
+        "FAIL late-posted [controlled closure/final-branch contract]",
+        "FAIL late-policy [controlled closure/final-branch contract]",
+        "FAIL double-consume [controlled closure/final-branch contract]",
+        "FAIL prepare-throw [controlled closure/final-branch contract]",
+        "FAIL recursive-entry [controlled closure/final-branch contract]",
+        "FAIL input-drift [controlled closure/final-branch contract]",
+        "FAIL context-drift [controlled closure/final-branch contract]",
+        "FAIL info-drift [controlled closure/final-branch contract]",
+        "FAIL same-source-replacement [controlled closure/final-branch contract]",
+        "FAIL wrong-closure [controlled closure/final-branch contract]",
+        "FAIL nonnull-pre [controlled closure/final-branch contract]",
+        "FAIL nonnull-pre-callback [controlled closure/final-branch contract]",
+        "FAIL schema-drift [controlled closure/final-branch contract]",
+        "FAIL operation-drift [controlled closure/final-branch contract]",
+        "FAIL entry-registry-swap [controlled closure/final-branch contract]",
+        "FAIL consume-registry-swap [controlled closure/final-branch contract]",
+        "FAIL posted-object [controlled closure/final-branch contract]",
+        "FAIL one-owner [controlled closure/final-branch contract]",
+        "FAIL recursive-capture [controlled closure/final-branch contract]",
+        "FAIL path-drift [controlled closure/final-branch contract]",
+        "FAIL registry-swap [controlled closure/final-branch contract]",
+        "FAIL tail-remove [controlled closure/final-branch contract]",
+        "FAIL tail-append [controlled closure/final-branch contract]",
+        "FAIL replay-direct [controlled closure/final-branch contract]"
+      ],
+      "corrected_stdout": "PASS account-preflight-positive [controlled closure/final-branch contract]\nPASS account-preflight-input [controlled closure/final-branch contract]\nPASS account-preflight-context [controlled closure/final-branch contract]\nPASS account-preflight-info [controlled closure/final-branch contract]\nPASS account-preflight-consumed [controlled closure/final-branch contract]\nPASS ordinary-consume [controlled closure/final-branch contract]\nPASS ordinary-double-consume [controlled closure/final-branch contract]\nPASS native-registration [controlled closure/final-branch contract]\nPASS ordinary [controlled closure/final-branch contract]\nFAIL ordinary-cart [controlled closure/final-branch contract]\nPASS filtered-input [controlled closure/final-branch contract]\nPASS authenticated [controlled closure/final-branch contract]\nFAIL mixed [controlled closure/final-branch contract]\nPASS distinct-roots [controlled closure/final-branch contract]\nPASS merged [controlled closure/final-branch contract]\nPASS directives [controlled closure/final-branch contract]\nPASS late-posted [controlled closure/final-branch contract]\nPASS late-policy [controlled closure/final-branch contract]\nFAIL mixed-create [controlled closure/final-branch contract]\nPASS double-consume [controlled closure/final-branch contract]\nPASS prepare-throw [controlled closure/final-branch contract]\nPASS recursive-entry [controlled closure/final-branch contract]\nPASS input-drift [controlled closure/final-branch contract]\nPASS context-drift [controlled closure/final-branch contract]\nPASS info-drift [controlled closure/final-branch contract]\nPASS same-source-replacement [controlled closure/final-branch contract]\nPASS wrong-closure [controlled closure/final-branch contract]\nPASS nonnull-pre [controlled closure/final-branch contract]\nPASS nonnull-pre-callback [controlled closure/final-branch contract]\nPASS schema-drift [controlled closure/final-branch contract]\nPASS operation-drift [controlled closure/final-branch contract]\nPASS entry-registry-swap [controlled closure/final-branch contract]\nPASS consume-registry-swap [controlled closure/final-branch contract]\nPASS posted-object [controlled closure/final-branch contract]\nPASS one-owner [controlled closure/final-branch contract]\nPASS recursive-capture [controlled closure/final-branch contract]\nPASS path-drift [controlled closure/final-branch contract]\nPASS registry-swap [controlled closure/final-branch contract]\nPASS tail-remove [controlled closure/final-branch contract]\nPASS tail-append [controlled closure/final-branch contract]\nFAIL direct-no-origin [controlled closure/final-branch contract]\nPASS replay-direct [controlled closure/final-branch contract]\nPASS actual natural caller context/info forwarding\nRESULT 43 cases, 4 failures\nSOURCE WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input 6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761\nSOURCE WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity 29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18\nSOURCE WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4\nSOURCE WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b\nSOURCE WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler 294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe\nSOURCE WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10\nSOURCE WPGraphQL\\WooCommerce\\Mutation\\Checkout 1611016055efc0cb66168726a686f6c791ca88d4e2a0428b83e7cf45e4de38b7\nSOURCE WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation 8b5776a23d8ba6e38fcbce9c45942b3957c6259cefba67c0f63cab83c412b93a\nSOURCE WPGraphQL\\Registry\\TypeRegistry f8c3f6af8596a01faa88f09a51637bf0b435ebc86fd3946dcaccdadf45b059cc\nSOURCE WPGraphQL\\Type\\WPMutationType 33bfcaeec264a56c94367a9d49dfa61d1e9f21d24acfe903adca9fc4295207e7\nSOURCE WPGraphQL\\Utils\\InstrumentSchema 6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c\nSOURCE WP_Hook b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e\nSOURCE WPGraphQL\\Router e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c\nSOURCE WC_Customer 604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042\nSOURCE WC_Cart 604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042\nSOURCE WC_Cart_Session 604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042\nSOURCE WC_Payment_Gateways 604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042\n",
+      "corrected_stdout_sha256": "9491ce063ad9efa7e9b1dba00ca6b334587411accdd27ce326f960b01fb7d066",
+      "corrected_failures": [
+        "FAIL ordinary-cart [controlled closure/final-branch contract]",
+        "FAIL mixed [controlled closure/final-branch contract]",
+        "FAIL mixed-create [controlled closure/final-branch contract]",
+        "FAIL direct-no-origin [controlled closure/final-branch contract]"
+      ],
+      "same_failure_names_as_baseline": true
+    },
+    "lifecycle-integration": {
+      "baseline_evidence": "/Users/filipegarrido/wl-modernization/evidence/m1-cohort-20261008/cart-query-hydration-a05f90f54cc1-source/lifecycle-integration.stdout.log",
+      "baseline_sha256": "9929ae716ef66dc9d3dcccf30f69431b66736a65055c83d452355f3208a4de6c",
+      "baseline_failures": [
+        "FAIL ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release [sanitized composed assertion or boundary failure]",
+        "FAIL existing valid token survives frozen registry then native cart-cookie hook and checked flush [sanitized composed assertion or boundary failure]",
+        "FAIL trusted later final-input hold drops actual earlier sibling data and token without flush [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-throw formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-health formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-cohort formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-empty formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-malformed formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-raw-errors formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-error-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-subclass formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-json-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-source formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]"
+      ],
+      "22a_evidence": "/Users/filipegarrido/wl-modernization/evidence/m1-cohort-20261008/cart-mutation-22a070f0312e-source/lifecycle-integration.stdout.log",
+      "22a_sha256": "f573e5581ea6f6d66149726b273d3a831bfe6ee8cb2d92d6e2675e4d7292bfd2",
+      "22a_failures": [
+        "FAIL ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release [sanitized composed assertion or boundary failure]",
+        "FAIL existing valid token survives frozen registry then native cart-cookie hook and checked flush [sanitized composed assertion or boundary failure]",
+        "FAIL mixed-login-first actual operation rejection latches handler then discards with zero callbacks or flush [sanitized composed assertion or boundary failure]",
+        "FAIL mixed-cart-first actual operation rejection latches handler then discards with zero callbacks or flush [sanitized composed assertion or boundary failure]",
+        "FAIL trusted later final-input hold drops actual earlier sibling data and token without flush [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-throw formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-health formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-cohort formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-empty formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-malformed formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-raw-errors formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-error-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-subclass formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-json-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-source formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL detached final-input rejection remains errors-only after clean old-scope release [sanitized composed assertion or boundary failure]",
+        "FAIL unavailable-dominates failed owned storage dominates before translated transition formatting [sanitized composed assertion or boundary failure]",
+        "FAIL detached-unavailable-dominates failed owned storage dominates before translated transition formatting [sanitized composed assertion or boundary failure]"
+      ],
+      "new_failures": [
+        "FAIL mixed-login-first actual operation rejection latches handler then discards with zero callbacks or flush [sanitized composed assertion or boundary failure]",
+        "FAIL mixed-cart-first actual operation rejection latches handler then discards with zero callbacks or flush [sanitized composed assertion or boundary failure]",
+        "FAIL detached final-input rejection remains errors-only after clean old-scope release [sanitized composed assertion or boundary failure]",
+        "FAIL unavailable-dominates failed owned storage dominates before translated transition formatting [sanitized composed assertion or boundary failure]",
+        "FAIL detached-unavailable-dominates failed owned storage dominates before translated transition formatting [sanitized composed assertion or boundary failure]"
+      ],
+      "corrected_stdout": "PASS actual lifecycle handoff precedes begin for guest\nPASS actual lifecycle missing capability cannot begin for guest\nPASS actual lifecycle throw capability cannot begin for guest\nPASS actual lifecycle handoff precedes begin for token\nPASS actual lifecycle missing capability cannot begin for token\nPASS actual lifecycle throw capability cannot begin for token\nFAIL ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release [sanitized composed assertion or boundary failure]\nFAIL existing valid token survives frozen registry then native cart-cookie hook and checked flush [sanitized composed assertion or boundary failure]\nPASS mixed-login-first actual operation rejection latches handler then discards with zero callbacks or flush\nPASS mixed-cart-first actual operation rejection latches handler then discards with zero callbacks or flush\nFAIL trusted later final-input hold drops actual earlier sibling data and token without flush [sanitized composed assertion or boundary failure]\nFAIL native-rejection formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-throw formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-health formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-cohort formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-empty formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-malformed formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-raw-errors formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-error-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-subclass formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-json-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nFAIL native-rejection-source formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]\nPASS detached final-input rejection remains errors-only after clean old-scope release\nPASS unavailable-dominates failed owned storage dominates before translated transition formatting\nPASS detached-unavailable-dominates failed owned storage dominates before translated transition formatting\nPASS canonical retirement with present source follows native construction and safe rejected release\nPASS canonical retirement with missing source follows native construction and safe rejected release\nPASS canonical retirement with replacement source follows native construction and safe rejected release\nPASS canonical retirement with uncertain source follows native construction and safe rejected release\nPASS canonical creation with present source follows native construction and safe rejected release\nPASS canonical creation with missing source follows native construction and safe rejected release\nPASS canonical creation with replacement source follows native construction and safe rejected release\nPASS canonical creation with uncertain source follows native construction and safe rejected release\nPASS composed actual source cohort stays stable across subprocesses\nRESULT 34 cases, 14 failures\nPHP 8.4.11\nSOURCE handler-sha256=294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe\nSOURCE fixture-sha256=7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02\nSOURCE adapter-sha256=e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c\nSOURCE operation-sha256=db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10\nSOURCE lifecycle-sha256=b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b\nSOURCE HTTP-sha256=c3e929710f7394052025cde743c84496f4e452c5bfea8d71eb17452fd3464574\nSOURCE storage-sha256=f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4\nSOURCE WP_Hook-sha256=b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e\nSOURCE plugin.php-sha256=d70b9e18d34ab3fe46e15548a5e8e089ea5920832f06a4d89a9d64b2f7938b0d\nSOURCE InstrumentSchema-sha256=6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c\nSOURCE WPMutationType-sha256=33bfcaeec264a56c94367a9d49dfa61d1e9f21d24acfe903adca9fc4295207e7\nSOURCE AppContext-sha256=ddf6a8696e7e134452e6de07f11f8168dd45da70d81529c5829ccce7a43480b3\nSOURCE ExecutionResult-sha256=899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9\n",
+      "corrected_stdout_sha256": "6a9cf4fb2ac35e58c94a4f9ba475388a8199958a3831c02227cf604e3893e64d",
+      "corrected_failures": [
+        "FAIL ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release [sanitized composed assertion or boundary failure]",
+        "FAIL existing valid token survives frozen registry then native cart-cookie hook and checked flush [sanitized composed assertion or boundary failure]",
+        "FAIL trusted later final-input hold drops actual earlier sibling data and token without flush [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-throw formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-health formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-cohort formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-empty formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-malformed formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-raw-errors formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-error-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-subclass formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-json-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+        "FAIL native-rejection-source formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]"
+      ],
+      "same_failure_names_as_baseline": true
+    }
+  },
+  "affected_positive_controls": {
+    "mutation": {
+      "stdout_sha256": "ba0d832c502687708961a68355e829e7cf6d5926403aca048734a224408ee909",
+      "stdout": "{\"suite\":\"six-cart-mutation-native-source-origins\",\"cases\":36,\"failed\":[],\"php\":\"8.4.11\",\"native_quantity_mode\":false,\"limits\":\"Native quantity mode executes actual WC_Cart\\/CartSession warm empty load, quantity\\/removal and coupon formatting\\/action calls with native wc_format_coupon_code\\/wc_sanitize_coupon_code\\/wc_strtolower and controlled WP charset\\/title\\/KSES\\/capability helpers, with controlled storage\\/owner helpers and stop before totals construction; it proves origin, not pricing\\/admission. Actual six Woo factories\\/helper, GraphQL executor, InstrumentSchema\\/WPMutationType\\/Operation and WP dispatch. Recording handler\\/cart\\/coupon\\/pricing\\/source admission; actual MU factory\\/Customer constructor with controlled WPGraphQL model parent and token field; no native lifecycle, hydration, SQL, provider or customer-token acceptance.\"}\n",
+      "env": {}
+    },
+    "native": {
+      "stdout_sha256": "d0855a3fc6863cef319e37ef2ad6f33a4e0a5d583c7b2c09c0d423cee4aa23ed",
+      "stdout": "{\"suite\":\"six-cart-mutation-native-source-origins\",\"cases\":21,\"failed\":[],\"php\":\"8.4.11\",\"native_quantity_mode\":true,\"limits\":\"Native quantity mode executes actual WC_Cart\\/CartSession warm empty load, quantity\\/removal and coupon formatting\\/action calls with native wc_format_coupon_code\\/wc_sanitize_coupon_code\\/wc_strtolower and controlled WP charset\\/title\\/KSES\\/capability helpers, with controlled storage\\/owner helpers and stop before totals construction; it proves origin, not pricing\\/admission. Actual six Woo factories\\/helper, GraphQL executor, InstrumentSchema\\/WPMutationType\\/Operation and WP dispatch. Recording handler\\/cart\\/coupon\\/pricing\\/source admission; actual MU factory\\/Customer constructor with controlled WPGraphQL model parent and token field; no native lifecycle, hydration, SQL, provider or customer-token acceptance.\"}\n",
+      "env": {
+        "WL_MUTATION_NATIVE_QUANTITY": "1"
+      }
+    },
+    "declarations": {
+      "stdout_sha256": "9de95d411ff1f35a9b381a9c1aa20293eff05e5c46ee42c32fae696abda09d1d",
+      "stdout": "{\"suite\":\"packlink-required-source-declarations\",\"sources\":283,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Static source bytes\\/declarations and closed five include paths, no autoload\\/constructor\\/native SQL\\/HTTP\\/callback or source authority qualification.\"}\n",
+      "env": {}
+    },
+    "digests": {
+      "stdout_sha256": "2ceedf2a5815c7d95afcd2ec6c6a002ec7f51c45a9dcd4439990c101569c2fe9",
+      "stdout": "{\"suite\":\"pass-local-source-digests\",\"cases\":22,\"passed\":22,\"failed\":[],\"skipped\":[],\"php\":\"8.4.11\",\"limits\":\"Actual lifecycle\\/WP_Hook\\/native SHA256; disposable callback\\/autoloader files and controlled handler\\/operation. No WordPress bootstrap, DB\\/order\\/HTTP or native latency attribution.\"}\n",
+      "env": {}
+    },
+    "handoff": {
+      "stdout_sha256": "898865a8c76874a7348b802579705f084e26a93a69b45d1c2062f18b61be76bf",
+      "stdout": "PASS qualified [actual lifecycle/MU/core preflight; no DB]\nPASS placeholder-query [actual lifecycle/MU/core preflight; no DB]\nPASS without-handoff [actual lifecycle/MU/core preflight; no DB]\nPASS missing-pin [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-pin [actual lifecycle/MU/core preflight; no DB]\nPASS malformed-pin [actual lifecycle/MU/core preflight; no DB]\nPASS uninstalled [actual lifecycle/MU/core preflight; no DB]\nPASS incomplete-baseline [actual lifecycle/MU/core preflight; no DB]\nPASS terminal [actual lifecycle/MU/core preflight; no DB]\nPASS missing-all [actual lifecycle/MU/core preflight; no DB]\nPASS missing-own [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-priority [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-arity [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-id [actual lifecycle/MU/core preflight; no DB]\nPASS extra-entry-field [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-own-receiver [actual lifecycle/MU/core preflight; no DB]\nPASS missing-capability [actual lifecycle/MU/core preflight; no DB]\nPASS magic-capability [actual lifecycle/MU/core preflight; no DB]\nPASS private-capability [actual lifecycle/MU/core preflight; no DB]\nPASS static-capability [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-version [actual lifecycle/MU/core preflight; no DB]\nPASS noninterface-driver [actual lifecycle/MU/core preflight; no DB]\nPASS wrong-global [actual lifecycle/MU/core preflight; no DB]\nPASS replaced-global [actual lifecycle/MU/core preflight; no DB]\nPASS throwing-capability [actual lifecycle/MU/core preflight; no DB]\nPASS active-driver [actual lifecycle/MU/core preflight; no DB]\nPASS sealed-driver [actual lifecycle/MU/core preflight; no DB]\nPASS failed-driver [actual lifecycle/MU/core preflight; no DB]\nPASS unknown-query [actual lifecycle/MU/core preflight; no DB]\nPASS unknown-all [actual lifecycle/MU/core preflight; no DB]\nPASS unknown-logging [actual lifecycle/MU/core preflight; no DB]\nPASS manifest-foreign-all [actual lifecycle/MU/core preflight; no DB]\nPASS later-callback [actual lifecycle/MU/core preflight; no DB]\nPASS another-receiver [actual lifecycle/MU/core preflight; no DB]\nPASS another-method [actual lifecycle/MU/core preflight; no DB]\nPASS savequeries [actual lifecycle/MU/core preflight; no DB]\nRESULT 36 cases, 0 failures\nSOURCE wpdb e15403e90032dd0508811301505e491d4212de5152581a98f51b744a1a3903bd\nSOURCE plugin d70b9e18d34ab3fe46e15548a5e8e089ea5920832f06a4d89a9d64b2f7938b0d\nSOURCE WP_Hook b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e\nSOURCE interface 1bc7c915ec34b1ff16e8c9337241b5ff275a0600b16a16bdfaae127c88bdf1b8\nSOURCE driver d0392b5b040fed6c7bd790ef23ab1bba1a47c8b442772efb80b5787ebc8ca370\nSOURCE driver_error 9605e536f838c170d0d0a179e63c5ed800236c514c55a6e2ec6ce007e94cd212\nSOURCE boundary c3e929710f7394052025cde743c84496f4e452c5bfea8d71eb17452fd3464574\nSOURCE error 23294082bf9ccba86331f8fd552e3907e7bc4194618aff44998c5e44fde0cef5\nSOURCE lifecycle b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b\nSOURCE fixture 30a8648650d55acf3218e2538de06611d2b4f113e6d8d7470c5bf1d96c397c90\n",
+      "env": {}
+    },
+    "handler": {
+      "stdout_sha256": "0f2048abbcdcff3c0a758ee74593da75acccd198254c0329d3e2caac768a594e",
+      "stdout": "PASS actual operation callback shapes require retained receiver priority and arity\nPASS storage handoff before begin for valid guest credential\nPASS version-1 missing qualification before begin for valid guest credential\nPASS throwing callback capability before begin for valid guest credential\nPASS storage handoff before begin for absent guest credential\nPASS version-1 missing qualification before begin for absent guest credential\nPASS throwing callback capability before begin for absent guest credential\nPASS lifecycle installs before key filter acquire and authoritative read\nPASS rejected malformed before lock and persisted reads\nPASS rejected cross before lock and persisted reads\nPASS missing capability unavailable without lock read or output\nPASS existing or foreign WC customer rejected before scope\nPASS existing or foreign WC cart rejected before scope\nPASS existing or foreign WC session rejected before scope\nPASS account caches invalidated before controlled customer hydration\nPASS session cache never authoritative and reload never invalidates prefix\nPASS GraphQL omits transaction manager and successful shutdown saver\nPASS checked write result 0\nPASS checked write result 1\nPASS checked write result false\nPASS unrelated old key rejected get_session\nPASS unrelated old key rejected save_data\nPASS unrelated old key rejected delete_session\nPASS checked delete zero rows valid\nPASS checked timestamp zero rows valid\nPASS replacement driver rejects read then captured abort once\nPASS sticky driver failure prevents response without extra persistence\nPASS complete writes seals releases once and all later callbacks inert\nPASS auth detach closes writers seals releases without saving old dirty state\nPASS released driver failure cannot revive deliverable auth outcome\nPASS explicit discard clears memory aborts once without saving\nPASS lifecycle terminal prevents later side effects\nPASS one named header callback cached output needs no driver calls\nPASS OPTIONS constructor and init are inert even configured filters throw\nPASS native cookie absent JWT preserves legacy manager and shutdown path\nPASS fresh guest acquires before authoritative absent-row read\nPASS guest grant and both direct marker absences precede session hydration\nPASS canonical retirement denies guest with present source before hydration\nPASS canonical retirement denies guest with missing source before hydration\nPASS canonical retirement denies guest with renewal source before hydration\nPASS canonical creation denies guest with present source before hydration\nPASS canonical creation denies guest with missing source before hydration\nPASS canonical creation denies guest with renewal source before hydration\nPASS retirement marker malformed unavailable before session hydration\nPASS retirement marker wrong-tuple unavailable before session hydration\nPASS retirement marker read-error unavailable before session hydration\nPASS retirement marker last-error unavailable before session hydration\nPASS retirement marker post-query-loss unavailable before session hydration\nPASS creation marker malformed unavailable before session hydration\nPASS creation marker wrong-tuple unavailable before session hydration\nPASS creation marker read-error unavailable before session hydration\nPASS creation marker last-error unavailable before session hydration\nPASS creation marker post-query-loss unavailable before session hydration\nPASS canonical retirement does not hide uncertain creation marker\nPASS account branch ignores guest markers and preserves cache hydration\nPASS fresh guest marker absences precede token issuance\nPASS marker denial formatter failure remains unavailable instead of ordinary invalid\nPASS guest missing options binding unavailable before marker or session reads\nPASS guest foreign options binding unavailable before marker or session reads\nPASS expired signed guest rejected before grant or marker reads\nPASS fresh generated guest collision with creation marker cannot issue token\nPASS canonical marker throw_seal cannot acknowledge closed INVALID\nPASS canonical marker throw_release cannot acknowledge closed INVALID\nPASS canonical marker report_failed_after_release cannot acknowledge closed INVALID\nPASS invalid effective key blocks acquire and response\nPASS driver acquisition failure stays unavailable before reads\nPASS lost ownership blocks dirty save before any SQL\nPASS false checked delete cannot deliver credentials\nPASS false checked timestamp cannot deliver credentials\nPASS completion throw_seal cannot finalize or publish and remains abortable\nPASS completion throw_release cannot finalize or publish and remains abortable\nPASS initial invalid response remains deliverable without scope\nPASS ordinary identity transition response remains deliverable while storage healthy\nPASS successful SQL with failed eviction keeps dirty and blocks response\nPASS invalid rejection flag pure without scope and original code retained\nPASS transition rejection flag retains abortable scope until explicit discard\nPASS unavailable and clean detached outcome never masquerade as ordinary rejection\nPASS authenticated pending 0 with valid header closes before hydration\nPASS authenticated pending 91 with valid header closes before hydration\nPASS authenticated pending 0 with absent header closes before hydration\nPASS authenticated pending 91 with absent header closes before hydration\nPASS completed creation permits later ordinary authenticated admission and cart purchase writes\nPASS authenticated fence malformed is unavailable before account/session hydration\nPASS authenticated fence read-failure is unavailable before account/session hydration\nPASS authenticated fence last-error is unavailable before account/session hydration\nPASS authenticated fence ownership-failure is unavailable before account/session hydration\nPASS legacy manager cannot add another GraphQL persistence authority\nPASS legacy manager cannot bind an unadmitted GraphQL handler\nPASS 1.x customer user and login token fields consume one prepared JWT\nPASS Store API emitter stays unavailable and cannot mint a second transport\nOwned handler contracts: 90 cases, 0 failures.\nhandler SHA256 294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe\nloader SHA256 27be2e9b0f8b10b1ac796a738dfe11fb9e952815d95bd99f32eb0895605309b5\nstorage SHA256 f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4\nfixture SHA256 e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c\n",
+      "env": {}
+    }
+  },
+  "remaining_limits": [
+    "The exact original four checkout and fourteen lifecycle failures remain open; this correction does not waive or claim they pass.",
+    "Session-operation two historical failures not rerun or changed.",
+    "UID33 selector129 qualification is parent-owned and preserved; no permission behavior change.",
+    "No runtime, package, native HTTP/WP bootstrap/SQL/provider/benchmark or next count/dependency tranche.",
+    "Original cart-mutation/query/account source receipts preserved byte-exact; callback/runtime admission remains root-owned."
+  ]
+}

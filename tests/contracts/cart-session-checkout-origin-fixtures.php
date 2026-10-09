@@ -211,6 +211,9 @@ namespace {
 	define('WOOGRAPHQL_CART_SESSION_CALLBACK_COHORT',$manifest);
 	$handler=new QL_Session_Handler();WC()->session=$handler;$handler->init();$handler->assert_session_ready();
 	if($case==='one-owner'){
+		$life=$handler->get_owned_lifecycle();$classify=new \ReflectionMethod($life,'owned_callback');
+		origin_expect($classify->invoke($life,'woographql_update_session',[$handler,'set_customer_session_token'],10,1));
+		foreach([[clone $handler,10,1],[$handler,11,1],[$handler,10,2]] as [$candidate,$priority,$arity]){origin_expect(!$classify->invoke($life,'woographql_update_session',[$candidate,'set_customer_session_token'],$priority,$arity));}
 		$property=new \ReflectionProperty(QL_Session_Handler::class,'owned_operation');$receiver=$property->getValue($handler);$handler->init();origin_expect($property->getValue($handler)===$receiver);
 		foreach([['graphql_pre_mutate_and_get_payload','before_mutation',PHP_INT_MIN],['graphql_pre_mutate_and_get_payload','capture_checkout_origin',PHP_INT_MAX],['graphql_mutation_response','mutation_response',0]] as [$hook,$method,$priority]){
 			origin_expect($handler->is_cart_operation_callback($hook,[$receiver,$method],$priority,6));
