@@ -880,7 +880,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-scope.php",
-      "sha256": "47143522222f01a4fa8a8de638ced3df67e343d790ec02f2d99986aacb54a3c8"
+      "sha256": "7ae6e504138b8ca3a9fa9e7c34af81df7347adc49623037d590bdc8629e97533"
     },
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "owner": "woo",

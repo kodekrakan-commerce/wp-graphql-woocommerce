@@ -213,7 +213,7 @@ final class Cart_Session_Packlink_Scope implements Scope {
   $this->customer=$customer;$this->owner=$user;$this->account_adopted=true;$this->boundary(['calculating']);
  }
  public function assert_account_calculation(array $data,$context,$info,bool $adopted): void {
-  $this->boundary(['calculating']);$this->assert_calculation_closed();
+  $this->boundary(['calculating']);$this->assert_calculation_frames_closed();
   if($this->mode!=='account'||$this->account_input===null||$context!==$this->account_context||$info!==$this->account_info||Cart_Session_Checkout_Input::copy($data)!==$this->input||$this->account_adopted!==$adopted||($adopted?!is_string($this->uuid):$this->uuid!==null)){$this->refuse();}
   if(!$adopted){$this->handler->assert_packlink_account_invocation($this->account_input,$context,$info);}
   else{$attempt=self::field($this->handler,'checkout_attempt');if(!$attempt||$attempt->uuid!==$this->uuid||$attempt->user_id!==$this->owner||$this->customer!==\WC()->customer){$this->refuse();}}
@@ -414,8 +414,11 @@ final class Cart_Session_Packlink_Scope implements Scope {
  private function assert_quote_payment(): void {
   $now=$this->payment_state();if($this->quote_payment!==$now||!in_array($now[2],[null,'','stripe'],true)){$this->refuse();}
  }
+ private function assert_calculation_frames_closed(): void {
+  if($this->loader_frame!==null||$this->producer!==null||$this->observer_acquisition!==null||$this->observer_invocation!==null||$this->quote_guard!==null||$this->rates_noop!==null||$this->fees_noop!==null||$this->load_only||$this->binding->read_active()||$this->record){$this->refuse();}
+ }
  private function assert_calculation_closed(): void {
-  if($this->loader_frame!==null||$this->producer!==null||$this->observer_acquisition!==null||$this->observer_invocation!==null||$this->quote_guard!==null||$this->rates_noop!==null||$this->fees_noop!==null||$this->load_only||$this->binding->read_active()||$this->record||$this->uuid||$this->input){$this->refuse();}
+  $this->assert_calculation_frames_closed();if($this->uuid||$this->input){$this->refuse();}
  }
  public function finish_hydration(): void {
   $this->boundary(['calculating']);if($this->mode!=='hydration'){$this->refuse();}$this->assert_calculation_closed();

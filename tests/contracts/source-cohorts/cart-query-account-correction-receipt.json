@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "base_revision": "a05f90f54cc187542d4f9d70516e2fa4c1aaeafc",
+  "scope": "Focused account calculation correction only. No native account, callback/source authority, package/runtime/provider acceptance. Original cart-query-slice receipt remains unchanged.",
+  "product_files": {
+    "includes/utils/class-cart-session-packlink-scope.php": "7ae6e504138b8ca3a9fa9e7c34af81df7347adc49623037d590bdc8629e97533"
+  },
+  "reproduced_original": [
+    "actual account scope calculation permits preflight input with closed frames: refused at assert_calculation_closed line418",
+    "actual account scope calculation permits adopted UUID with closed frames: refused at assert_calculation_closed line418"
+  ],
+  "tests": [
+    {
+      "test": "cart-session-packlink-flat-frame-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"packlink-native-flat-frame\",\"cases\":83,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual unchanged native WC shipping\\/get-rates\\/flat\\/evaluator and WP shortcode dispatch; temp source copies enable drift tests. Scope capture, lifecycle\\/binding\\/source owner, zone, cart\\/session\\/options\\/tax boundaries controlled. Actual native availability\\u2192Adapter\\u2192Scope wrapper capture\\/refusal; producer guard is a stop-before-model controlled constructor. Genuine package 0\\/1\\/2-rate and native Cart\\/Cart_Totals no-op frames use native legacy callbacks; source owner\\/registry, zone, precision\\/tax\\/shipping helpers remain controlled. Account calculation tests execute actual Scope assertion\\/bind\\/adoption methods with native customer\\/cart objects; Lifecycle\\/preflight\\/creation\\/transfer\\/binding admission is controlled and no account insert\\/auth\\/order path runs. No SQL\\/HTTP\\/complete checkout or full pricing authority.\"}"
+    },
+    {
+      "test": "cart-session-packlink-scope-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"packlink-scope-direct-memory\",\"cases\":10,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual native WC shipping base\\/Pack method\\/calculator\\/SystemInfo and Woo cleanup code; explicit reflection-seeded state. No constructor, binding\\/origin\\/producer\\/source admission, native SQL\\/HTTP or provider acceptance.\"}"
+    },
+    {
+      "test": "cart-session-packlink-source-declarations-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"packlink-required-source-declarations\",\"sources\":261,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Static source bytes\\/declarations and closed five include paths, no autoload\\/constructor\\/native SQL\\/HTTP\\/callback or source authority qualification.\"}"
+    },
+    {
+      "test": "cart-session-account-hydration-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"cart-account-native-caller-hydration\",\"cases\":7,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual Operation\\/Checkout factory\\/Checkout_Mutation\\/WPMutationType resolver\\/GraphQL\\/WP hooks. Controlled cart\\/customer\\/handler\\/preflight effects\\/account insert\\/auth\\/transfer\\/source admission; stop before order protection. Not native account, SQL, cookie, Packlink or HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-cart-query-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"cart-query-source-origin\",\"cases\":44,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual query factories\\/Operation\\/GraphQL\\/InstrumentSchema\\/WP hooks, recording handler\\/cart. Actual finite Lifecycle empty-dependency predicate; all-hook invocation\\/ownership is controlled. No native hydration, formatting helper execution, provider, full lifecycle\\/source admission or HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-hydration-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"cart-native-hydration\",\"cases\":41,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual WC cart\\/cart-session\\/customer\\/shipping\\/session + WP dispatch; reflection-created objects, controlled admission\\/storage\\/product lookup\\/serialization helpers. Native simple products are reflection-created with controlled lookup; no SQL, nonempty cold pricing\\/provider, actual lifecycle\\/auth\\/adoption admission or HTTP acceptance. Helper account carry uses controlled lifecycle caller\\/capsule\\/transfer admission.\"}"
+    }
+  ],
+  "remaining_gates": "All prior original receipt holds and independent original review remain; current account Scope preflight/transfer/owner/source admission is controlled in focused tests."
+}
