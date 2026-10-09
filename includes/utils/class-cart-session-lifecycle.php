@@ -974,8 +974,9 @@ final class Cart_Session_Lifecycle {
 				foreach ( $registry->callbacks as $priority => $callbacks ) {
 					foreach ( $callbacks as $entry ) {
 						$callback = $entry['function'] ?? null;
-						if ( PHP_INT_MIN === $priority && 1 === ( $entry['accepted_args'] ?? null )
-							&& [ $this, 'guard_cohort_entry' ] === $callback ) { continue; }
+						$arguments = $entry['accepted_args'] ?? null;
+						// The status getter also has the exact owned dispatch MAX guard.
+						if ( is_int( $arguments ) && $this->owned_callback( $hook, $callback, $priority, $arguments ) ) { continue; }
 						$class = 'Automattic\\WooCommerce\\Blocks\\Domain\\Services\\DraftOrders';
 						if ( 'wc_order_statuses' !== $hook || 10 !== $priority || 1 !== ( $entry['accepted_args'] ?? null )
 							|| ! is_array( $callback ) || 2 !== count( $callback ) || ! is_object( $callback[0] )

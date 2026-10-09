@@ -43,6 +43,13 @@ $cases['native owned status guards allow empty non-owner callbacks and freeze al
  foreach(['woocommerce_default_order_status','wc_order_statuses','woocommerce_order_get_status'] as $hook){cohort_expect(apply_filters($hook,'pending')==='pending');}
  $l->assert_checkout_pending_status_cohort();cohort_expect(!$h->failed && $GLOBALS['paid_cohort_effect']===0);
 };
+foreach(['receiver','priority','arity','missing','duplicate'] as $drift){$cases['pending status exact owned MAX rejects frozen '.$drift]=function()use($drift){
+ [$l,$h]=pending_cohort_fixture();$l->qualify_checkout_pending_status();$hook='woocommerce_order_get_status';$callback=[$l,'guard_dispatch_tail'];
+ $entries=$GLOBALS['wp_filter'][$hook]->callbacks[PHP_INT_MAX]??[];cohort_expect(count($entries)===1&&array_values($entries)===[['function'=>$callback,'accepted_args'=>1]]);
+ if($drift!=='duplicate'){remove_filter($hook,$callback,PHP_INT_MAX);}
+ if($drift!=='missing'){add_filter($hook,$drift==='receiver'||$drift==='duplicate'?[clone $l,'guard_dispatch_tail']:$callback,$drift==='priority'?PHP_INT_MAX-1:PHP_INT_MAX,$drift==='arity'?2:1);}
+ cohort_denied(fn()=>$l->assert_checkout_pending_status_cohort(),$h);cohort_expect($GLOBALS['paid_cohort_effect']===0);
+};}
 $cases['exact pinned native DraftOrders callback appends only draft preserving canonical pending']=function(){
  [$l,$h,$callback]=pending_draft_fixture();$l->qualify_checkout_pending_status();
  $before=['wc-pending'=>'Pending','wc-processing'=>'Processing','wc-on-hold'=>'On hold'];$after=apply_filters('wc_order_statuses',$before);
