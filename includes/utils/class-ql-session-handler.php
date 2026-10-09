@@ -1203,7 +1203,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	public function begin_buy_now_data(): array {
 		$this->assert_session_ready(); $this->assert_owned_scope();
 		if ( ! $this->buy_now || $this->buy_now_data_active ) { $this->fail_buy_now(); }
-		$r = [ $this->_data, $this->_dirty ]; $this->_data = []; $this->_dirty = false; $this->buy_now_data_active = true; return $r;
+		$r = [ $this->_data, $this->_dirty ]; $this->_data = [ 'chosen_payment_method' => 'stripe' ]; $this->_dirty = false; $this->buy_now_data_active = true; return $r;
 	}
 	public function restore_buy_now_data( array $state ): void {
 		if ( ! $this->buy_now_data_active || 2 !== count( $state ) ) { $this->fail_buy_now(); }
@@ -1306,6 +1306,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function begin_checkout_customer_creation( $data, $context, $info ): void {
+        if($scope=$this->owned_lifecycle?->packlink_scope()){$scope->reassert_account_creation($data,$context,$info);}
 		$this->assert_session_ready(); $this->assert_owned_scope();
 		if ( ! $this->owned_operation || null !== $this->checkout_attempt || 0 !== $this->admitted_user_id
 			|| 0 !== (int) get_current_user_id() || ( \WC()->session ?? null ) !== $this
@@ -1320,6 +1321,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 			$this->owned_storage->reserve_checkout_creation( $GLOBALS['wpdb']->options );
 			$this->owned_lifecycle->close_writers();
 			$this->checkout_attempt->uuid = $this->owned_storage->freeze_for_checkout_transfer( $this->_data, $this->_session_expiration );
+            if($scope){$scope->bind_account_attempt($this->checkout_attempt->uuid);}
 		} catch ( \Throwable $error ) { $this->latch_owned_failure(); throw $error; }
 	}
 
@@ -1551,8 +1553,23 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function end_checkout( $context, $info ): void {
-		if ( $this->owned_operation ) { $this->owned_operation->leave_checkout( $context, $info ); }
+		try { if ( $this->owned_operation ) { $this->owned_operation->leave_checkout( $context, $info ); } }
+		finally { if($scope=$this->owned_lifecycle?->packlink_scope()){$this->owned_lifecycle->end_packlink_scope($scope);} }
 	}
+ public function prepare_packlink_account_preflight(array $data,array $input,$context,$info): void {
+  $scope=$this->owned_lifecycle?->begin_packlink_scope('account',null,$data);
+  if($scope){$scope->account_preflight($data,$input,$context,$info);}
+ }
+ public function assert_packlink_account_invocation(array $input,$context,$info): void {
+  $this->assert_session_ready();$this->assert_owned_scope();if(!$this->owned_operation){$this->fail_checkout_order();}
+  $this->owned_operation->assert_account_checkout_preflight($input,$context,$info);
+ }
+ public function prepare_packlink_account_order(array $data): void {
+  if($scope=$this->owned_lifecycle?->packlink_scope()){
+   if(!$this->checkout_attempt||!$this->checkout_attempt->adopted||!$this->checkout_attempt->protected){$this->fail_checkout_order();}
+   $scope->prepare($data,$this->checkout_attempt->uuid);
+  }
+ }
 
 	private function persistence_access_allowed() {
 		if ( $this->session_access_allowed() ) {

@@ -18,6 +18,7 @@ final class Cart_Session_Buy_Now {
 	private $save_started = false;
 	private $expected;
 	private $checkout_data;
+	private ?Cart_Session_Packlink_Scope $packlink_scope=null;
 
 	public function __construct( QL_Session_Handler $handler, Cart_Session_Storage $storage, Cart_Session_Lifecycle $lifecycle, string $name ) {
 		$this->handler = $handler; $this->storage = $storage; $this->lifecycle = $lifecycle; $this->name = $name;
@@ -84,10 +85,13 @@ final class Cart_Session_Buy_Now {
 			$d = $customer_state['data']; $c = $customer_state['changes'];
 			foreach ( [ 'billing', 'shipping' ] as $key ) { $d[$key] = array_fill_keys( array_keys( $d[$key] ), '' ); unset( $c[$key] ); }
 			self::property( $customer, 'data', $d ); self::property( $customer, 'changes', $c ); $customer->set_calculated_shipping( false );
+			$this->packlink_scope=$this->lifecycle->begin_packlink_scope('buy_now',null,null,true);
 			$result = $callback();
+			if ($this->handler->get('chosen_payment_method') !== 'stripe') { $this->fail(); }
 			$this->lifecycle->assert_buy_now_objects();
 			return $result;
 		} finally {
+			if($this->packlink_scope){try{$this->packlink_scope->restore_scratch_cache();$this->lifecycle->end_packlink_scope($this->packlink_scope);}catch(\Throwable $error){$violation=true;}finally{$this->packlink_scope=null;}}
 			// No SQL or source callbacks are required for memory restoration, even after disconnect.
 			try {
 				$now = self::snapshot( $customer, array_keys( $customer_state ) );
@@ -234,7 +238,9 @@ final class Cart_Session_Buy_Now {
 		if (($copied['payment_method']??null)!=='stripe' || !is_array($copied['shipping_method']??null) || !array_is_list($copied['shipping_method']) || count($copied['shipping_method'])!==1 || !is_string($copied['shipping_method'][0])) {$this->fail();}
 		foreach(['billing','shipping'] as $type){foreach($shape[$type]??[] as $field=>$value){if(($copied[$type.'_'.$field]??null)!==$value){$this->fail();}}}
 		$this->checkout_data=$copied;
-		$this->expected = $shape; $this->record = $this->storage->reserve_buy_now_attempt( $attempt, $fingerprint, self::digest( $shape ) );
+		$selection=$this->packlink_scope?->prepare($copied,$attempt)->to_array();
+		if($selection===null){foreach($shape['rates']??[] as $rate){if(($rate[1]??null)==='packlink_shipping_method'){$this->fail();}}}
+		$this->expected = $shape; $this->record = $this->storage->reserve_buy_now_attempt( $attempt, $fingerprint, self::buy_now_calculation_proof(self::digest($shape),$selection) );
 	}
 	public function frozen_checkout_input(): array {
 		if (!$this->active || !$this->record || $this->checkout_data===null) {$this->fail();}
@@ -304,6 +310,12 @@ final class Cart_Session_Buy_Now {
 		if ( $fresh->get_order_key( 'edit' ) !== $this->order->get_order_key( 'edit' ) ) { $this->fail(); }
 		return $fresh;
 	}
+ public function assert_bound_order(int $id,\WC_Order $order): void {
+  $this->lifecycle->qualify_buy_now($this->name);$this->handler->assert_owned_scope();
+  if(!$this->active||!$this->record||!$this->saved||$this->saving||$order!==$this->order||$id<=0||$id!==$this->record['order_id']
+   ||$id!==$order->get_id()||$order->get_data_store()!==$this->store||$this->storage->read_buy_now_attempt($this->record['attempt'])!==$this->record){$this->fail();}
+  $this->assert_order($order,true);
+ }
 	public function complete( \WC_Order $order ): void {
 		if ( $this->active || ! $this->record || $this->record['order_id'] !== $order->get_id() ) { $this->fail(); }
 		$this->assert_order( $order, true ); $this->lifecycle->assert_buy_now_objects();

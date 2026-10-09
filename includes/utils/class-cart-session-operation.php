@@ -320,6 +320,14 @@ final class Cart_Session_Operation {
 		$this->assert_checkout_entry($this->checkout_invocation['callback']);
 		$this->checkout_value($data); $this->checkout_state='ordinary_consumed';
 	}
+ /** Compare the entered account invocation; this does not consume its creation origin. */
+ public function assert_account_checkout_preflight(array $input,$context,$info): void {
+  $this->checkout_boundary();
+  if($this->failed||$this->checkout_state!=='entered'||!$this->checkout_binding($context,$info)||!$this->checkout_origin_attempted
+   ||$this->checkout_eligible_key!==$this->checkout_invocation['key']||$this->checkout_value($input)!==$this->checkout_invocation['input']
+   ||$this->starting_identity!==0||(int)get_current_user_id()!==0){$this->reject();}
+  $this->assert_checkout_entry($this->checkout_invocation['callback']);
+ }
 
 	public function consume_checkout_creation_origin( $data, $context, $info ): void {
 		$this->checkout_boundary();

@@ -8,6 +8,7 @@ final class Cart_Session_Ordinary_Checkout {
  private bool $recovery=false; private $input_sha256; private $cart_identity_sha256; private $checkout_data; private $record; private $proof; private $fingerprint; private $order; private $store;
  private $phase='preparing'; private $saving=false; private $saved=false;
  private $save_count=0; private $phase_save_count=0; private $success=false; private $outcome; private $failed=false;
+ private ?string $operation_uuid=null; private ?Cart_Session_Packlink_Scope $packlink_scope=null;
  public function __construct(QL_Session_Handler $handler,Cart_Session_Storage $storage,Cart_Session_Lifecycle $lifecycle) {
   $this->handler=$handler;$this->storage=$storage;$this->lifecycle=$lifecycle;
   $this->cart=\WC()->cart;$this->customer=\WC()->customer;$this->checkout=\WC()->checkout;$this->owner=(int)\get_current_user_id();
@@ -26,23 +27,32 @@ final class Cart_Session_Ordinary_Checkout {
   try {$this->checkout_data=Cart_Session_Checkout_Input::copy($data);$this->input_sha256=Cart_Session_Checkout_Identity::input($this->checkout_data);}catch(\Throwable $error){$this->fail($error);}
  }
  public function blocks_calculation(): bool {return $this->record!==null;}
+ /** Fresh only, after the historical recovery branch and before native effects. */
+ public function begin_fresh(): void {
+  $this->boundary();if($this->phase!=='preparing'||$this->record||$this->proof||$this->operation_uuid||$this->checkout_data===null||!in_array($this->checkout_data['payment_method']??null,['stripe',''],true)){$this->fail();}
+  $b=random_bytes(16);$b[6]=chr((ord($b[6])&15)|64);$b[8]=chr((ord($b[8])&63)|128);$hex=bin2hex($b);
+  $this->operation_uuid=substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
+  $this->packlink_scope=$this->lifecycle->begin_packlink_scope('ordinary',$this->operation_uuid,$this->checkout_data);
+ }
  public function verified_recovery(): bool {return $this->recovery&&!$this->handler->has_ordinary_checkout_cart_retirement();}
  public function read_only_recovery(): bool {return $this->verified_recovery()&&$this->handler->ordinary_recovery_can_omit_writers();}
  /** Independent native cart projection before reservation or WC_Checkout creation. */
  public function prepare(array $data): void {
   $this->boundary();if($this->phase!=='preparing'||$this->proof!==null||$data!==$this->checkout_data||!$this->input_sha256){$this->fail();}
+  if(!$this->operation_uuid){$this->fail();}
   if(!is_finite((float)$this->cart->get_total('edit'))||(float)$this->cart->get_total('edit')<0||((float)$this->cart->get_total('edit')>0 && ($data['payment_method']??null)!=='stripe')){$this->fail();}
+  $selection=$this->packlink_scope?->prepare($data,$this->operation_uuid)->to_array();
   $keys=['first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone'];
   $addresses=[];foreach(['billing','shipping'] as $type){foreach($keys as $field){$addresses[$type][$field]=(string)($data[$type.'_'.$field]??'');}}
   $shape=Cart_Session_Buy_Now::cart_shape($this->cart,$addresses['billing'],$addresses['shipping'],'');$shape['rates']=[];
   $methods=$this->handler->get('chosen_shipping_methods',[]);
   foreach(\WC()->shipping()->get_packages() as $key=>$package){
    if(!isset($methods[$key],$package['rates'][$methods[$key]])){$this->fail();}$rate=$package['rates'][$methods[$key]];
-   if(!is_object($rate)||get_class($rate)!=='WC_Shipping_Rate'||$rate->get_method_id()==='packlink_shipping_method'||isset($rate->get_meta_data()['_wl_packlink_quote_v1'])){$this->fail();}
+   if(!is_object($rate)||get_class($rate)!=='WC_Shipping_Rate'||($selection===null&&($rate->get_method_id()==='packlink_shipping_method'||isset($rate->get_meta_data()['_wl_packlink_quote_v1'])))){$this->fail();}
    $tax=[];foreach($rate->get_taxes() as $id=>$value){$tax[(string)$id]=(string)\wc_format_decimal($value,\wc_get_price_decimals());}ksort($tax);
    $shape['rates'][]=[$rate->get_label(),$rate->get_method_id(),(int)$rate->get_instance_id(),(string)\wc_format_decimal($rate->get_cost(),\wc_get_price_decimals()),$tax];
   }
-  $this->proof=Cart_Session_Ordinary_Checkout_Receipt::calculation_proof(self::digest($shape),(string)$data['payment_method'],$this->cart->get_cart_hash(),(string)($data['order_comments']??''),null);
+  $this->proof=Cart_Session_Ordinary_Checkout_Receipt::calculation_proof(self::digest($shape),(string)$data['payment_method'],$this->cart->get_cart_hash(),(string)($data['order_comments']??''),$selection);
   $this->boundary();
  }
  /** Pending bound deferred recovery is observation, never creation/payment replay. */
@@ -65,9 +75,8 @@ final class Cart_Session_Ordinary_Checkout {
   try {$identity=Cart_Session_Checkout_Identity::session($sessionData);$memory=Cart_Session_Checkout_Identity::cart($this->cart->get_cart(),$this->cart->get_applied_coupons());}catch(\Throwable $error){$this->fail($error);}
   if($identity!==$memory){$this->fail();}$this->cart_identity_sha256=$identity;
   $this->fingerprint=Cart_Session_Checkout_Identity::fingerprint($this->proof,$this->input_sha256,$identity);
-  $b=random_bytes(16);$b[6]=chr((ord($b[6])&15)|64);$b[8]=chr((ord($b[8])&63)|128);$hex=bin2hex($b);
-  $uuid=substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
-  $this->record=$this->storage->reserve_ordinary_checkout($uuid,$this->fingerprint,$this->proof,$sessionData,$this->input_sha256,$this->cart_identity_sha256);$this->phase='creating';
+  if(!$this->operation_uuid){$this->fail();}
+  $this->record=$this->storage->reserve_ordinary_checkout($this->operation_uuid,$this->fingerprint,$this->proof,$sessionData,$this->input_sha256,$this->cart_identity_sha256);$this->phase='creating';
  }
  private function assert_order(\WC_Order $order,bool $persisted): void {
   if(!Cart_Session_Login_Claim::native_order($order)||$order->get_customer_id('edit')!==$this->owner||!Cart_Session_Login_Claim::native_store($order->get_data_store(),'WC_Order_Data_Store_CPT')){$this->fail();}
@@ -103,6 +112,12 @@ final class Cart_Session_Ordinary_Checkout {
  public function created(int $id): \WC_Order {
   $this->boundary();if(!$this->saved||$this->saving||!$this->order||$id!==$this->record['order_id']||$id!==$this->order->get_id()){$this->fail();}
   $this->fresh_readback();if($this->phase==='creating'){$this->phase='returned';}return $this->order;
+ }
+ /** Post-save callback authority observes the owning fence without ending creation. */
+ public function assert_bound_order(int $id,\WC_Order $order): void {
+  $this->boundary();if($this->phase!=='creating'||!$this->saved||$this->saving||$order!==$this->order||$id<=0||$id!==$this->record['order_id']
+   ||$order->get_id()!==$id||$order->get_data_store()!==$this->store||$this->storage->read_ordinary_checkout_attempt()!==$this->record){$this->fail();}
+  $this->assert_order($order,true);
  }
  public function fresh_readback(): \WC_Order {
   $this->boundary();if(!$this->record||$this->record['order_id']<=0){$this->fail();}$fresh=\wc_get_order($this->record['order_id']);if(!($fresh instanceof \WC_Order)||$fresh===$this->order){$this->fail();}$fresh->read_meta_data(true);$this->assert_order($fresh,true);

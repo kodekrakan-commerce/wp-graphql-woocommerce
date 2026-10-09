@@ -1,0 +1,1206 @@
+{
+  "schema": 1,
+  "scope": "Finite reached source declarations for the checkout-only Packlink bridge; externally reviewed pins are required for admission. Static receipt is not a callback inventory, provider permit, native SQL/HTTP qualification or cart quote authority. Exactly five literal native include keys; CPT/single-site only.",
+  "files": {
+    "Abstract_WC_Order_Data_Store_CPT": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/abstract-wc-order-data-store-cpt.php",
+      "sha256": "6170144e3c69a10166bbec11bba2d6d24f020ffc0e94e9252cbe573c52a49caf"
+    },
+    "Abstract_WC_Order_Item_Type_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/abstract-wc-order-item-type-data-store.php",
+      "sha256": "c790272998e8cade3e0671a2a90bc8efa1a46a2c42f099880babe2c5c74cd85d"
+    },
+    "Automattic\\WooCommerce\\Admin\\Overrides\\Order": {
+      "owner": "woocommerce",
+      "path": "src/Admin/Overrides/Order.php",
+      "sha256": "38519a9023a75b4a37ab3a32766278add8faf6203d5249929b07dd6cad834c5a"
+    },
+    "Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait": {
+      "owner": "woocommerce",
+      "path": "src/Internal/CostOfGoodsSold/CogsAwareTrait.php",
+      "sha256": "3d8b4520d189f7f1ba77f14ea73cb8caac2aeefe24cfe2b86f35e992253d1123"
+    },
+    "Automattic\\WooCommerce\\Utilities\\NumberUtil": {
+      "owner": "woocommerce",
+      "path": "src/Utilities/NumberUtil.php",
+      "sha256": "238df72809f8bb8d05cc4f0e68b2b6267e4df529ada2608d1deb34f833806024"
+    },
+    "Logeecom\\Infrastructure\\BootstrapComponent": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/BootstrapComponent.php",
+      "sha256": "e469df228a1f77772ef9c6d5c43e5a6d8512a2362e150156721f4ae532c4fa8d"
+    },
+    "Logeecom\\Infrastructure\\Configuration\\ConfigEntity": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Configuration/ConfigEntity.php",
+      "sha256": "9ed1ac2a59dedb5aaf09c51804d9ac08991dc61422c89ea3c00187e8a8f1b070"
+    },
+    "Logeecom\\Infrastructure\\Configuration\\Configuration": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Configuration/Configuration.php",
+      "sha256": "880b30066f4009d0096f5850d3c03abfecf81c2e3ce5e5faded996c7d11b57ec"
+    },
+    "Logeecom\\Infrastructure\\Data\\DataTransferObject": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Data/DataTransferObject.php",
+      "sha256": "46f609e6d228a6ff4c8649a9f7051ecdd9d25086843f6df2184aae940314d87e"
+    },
+    "Logeecom\\Infrastructure\\Http\\CurlHttpClient": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/CurlHttpClient.php",
+      "sha256": "592694007001d770ebb59651431bafee69d3e58d0e7273a6783b24f2ed4db42a"
+    },
+    "Logeecom\\Infrastructure\\Http\\DTO\\Options": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/DTO/Options.php",
+      "sha256": "c2776c1a82e6100e36fa321fec5d169036072859cd337a3c5e2fd83c1f5c60da"
+    },
+    "Logeecom\\Infrastructure\\Http\\Exceptions\\HttpAuthenticationException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/Exceptions/HttpAuthenticationException.php",
+      "sha256": "dc89129c6e66a19c7b8b742109171d07aa92863d60de8562f6bd9b40b2e2c2b4"
+    },
+    "Logeecom\\Infrastructure\\Http\\Exceptions\\HttpBaseException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/Exceptions/HttpBaseException.php",
+      "sha256": "cd6921bcc6a079ec879c0257b1a9bfadc198f02fc3cd551cb4dfce5e8aa00a31"
+    },
+    "Logeecom\\Infrastructure\\Http\\Exceptions\\HttpCommunicationException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/Exceptions/HttpCommunicationException.php",
+      "sha256": "7c7ce32ef2d09d4376634319ab10564a783b65c557d46d68228e397bf00d0f65"
+    },
+    "Logeecom\\Infrastructure\\Http\\Exceptions\\HttpRequestException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/Exceptions/HttpRequestException.php",
+      "sha256": "1b07ee5726d30c0c1daa103fb176003e239cb9097615016a103b480157d59cd9"
+    },
+    "Logeecom\\Infrastructure\\Http\\Exceptions\\HttpUnhandledException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/Exceptions/HttpUnhandledException.php",
+      "sha256": "1e072eb9d8e24855542df89e246139d44e3fd2f7f1675e46011d8a7c61eae5c3"
+    },
+    "Logeecom\\Infrastructure\\Http\\HttpClient": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/HttpClient.php",
+      "sha256": "91c942bf0e923fdae7d729276c1faa176373e52b28b6ed9e79f5f19beb7513da"
+    },
+    "Logeecom\\Infrastructure\\Http\\HttpResponse": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Http/HttpResponse.php",
+      "sha256": "8a428c1de3a21867c701c1ebf3128f060b00403ddc0c8d2b2b22aae0f15f372e"
+    },
+    "Logeecom\\Infrastructure\\Logger\\Interfaces\\LoggerAdapter": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Logger/Interfaces/LoggerAdapter.php",
+      "sha256": "8eb2415081cb6b1c6474563e240bffb97c9bbb2a9a83832332c65bdcb37f2353"
+    },
+    "Logeecom\\Infrastructure\\Logger\\Interfaces\\ShopLoggerAdapter": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Logger/Interfaces/ShopLoggerAdapter.php",
+      "sha256": "580ef737796e69c5d8bb4c8f151f920fb83a850a7804a7fb3d4ab83b1dcc8e20"
+    },
+    "Logeecom\\Infrastructure\\Logger\\LogContextData": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Logger/LogContextData.php",
+      "sha256": "0a4ca8c31b6dd4d564c21b11065072ca3284be5f7f20977e56adb4122cd3f59a"
+    },
+    "Logeecom\\Infrastructure\\Logger\\LogData": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Logger/LogData.php",
+      "sha256": "4e5037cca9cea8aafab3fc925e161b29bc1c1e8ecb0f5879e71ff0b1d8001f34"
+    },
+    "Logeecom\\Infrastructure\\Logger\\Logger": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Logger/Logger.php",
+      "sha256": "f7000d41dccd2cb1ac29a624f4fba2318b717cf1fa3fac79e4db6712a9afb311"
+    },
+    "Logeecom\\Infrastructure\\Logger\\LoggerConfiguration": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Logger/LoggerConfiguration.php",
+      "sha256": "79aec240accfb187371a5f11d58381a5607af774ac062e8ac1ed8094d0bc735d"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Configuration\\EntityConfiguration": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Configuration/EntityConfiguration.php",
+      "sha256": "4931f5437c67038ff5823fbfa9a8ab85e46a5e8086dd7f7f84f8728659da3b78"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Configuration\\IndexMap": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Configuration/IndexMap.php",
+      "sha256": "7d364212fb4cb770046446ac59029028feafa7295c53779ecb0f8e9125697f2c"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Entity": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Entity.php",
+      "sha256": "23be1a8ab0b22d530fef1ce6c1196b9ae8c2da2f40617ad67538742024dcab90"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Exceptions\\QueryFilterInvalidParamException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Exceptions/QueryFilterInvalidParamException.php",
+      "sha256": "cd027d272012a757ee2d40212c1d20d29aaf0557e6d106d35e913442b30f57a6"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Exceptions\\RepositoryNotRegisteredException": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Exceptions/RepositoryNotRegisteredException.php",
+      "sha256": "7df4ae1ca396bed5042244904c75f526ccc3bc8549928449cccaa838314b1394"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Interfaces\\RepositoryInterface": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Interfaces/RepositoryInterface.php",
+      "sha256": "4582b5a3238190f83c8656f6075acf48502126e6107ee03cdb5d41c11c26813d"
+    },
+    "Logeecom\\Infrastructure\\ORM\\QueryFilter\\Operators": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/QueryFilter/Operators.php",
+      "sha256": "ca62a7ff41fc6107f2f57a87954cebba0b3763baec688a507ae1f1a21a6e47b9"
+    },
+    "Logeecom\\Infrastructure\\ORM\\QueryFilter\\QueryCondition": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/QueryFilter/QueryCondition.php",
+      "sha256": "9c17738770fc086866e5b567dca9db92a507fe05e4da6c99b44361791793e2bd"
+    },
+    "Logeecom\\Infrastructure\\ORM\\QueryFilter\\QueryFilter": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/QueryFilter/QueryFilter.php",
+      "sha256": "dd81aff249eb8be68c5b7281682995d9888e13852c8dc980e6019971ec93fe53"
+    },
+    "Logeecom\\Infrastructure\\ORM\\RepositoryRegistry": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/RepositoryRegistry.php",
+      "sha256": "0de522678342eaaf557f16634ba1dff9a029d5fc6228e2680cd4105491771d5f"
+    },
+    "Logeecom\\Infrastructure\\ORM\\Utility\\IndexHelper": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ORM/Utility/IndexHelper.php",
+      "sha256": "11f26e116265065ba9f69a1837aa87c29338d26949c8acb19c9a6c432d1dff07"
+    },
+    "Logeecom\\Infrastructure\\ServiceRegister": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/ServiceRegister.php",
+      "sha256": "ad59af72e9de91f9ae64ca66597fbfd0f70d4a69e8e9f70d7526b27cb1c8f534"
+    },
+    "Logeecom\\Infrastructure\\Singleton": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Singleton.php",
+      "sha256": "6db466c2d83e82763d3ea5090ea08ae133d097b01fccae4b252e76d4c0c6cc55"
+    },
+    "Logeecom\\Infrastructure\\Utility\\TimeProvider": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Infrastructure/Utility/TimeProvider.php",
+      "sha256": "683237eabed7a256d986fc1478911ab5fb68c64e51fe770591f3330b15275767"
+    },
+    "Packlink\\Brands\\Packlink\\PacklinkConfigurationService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/Brands/Packlink/PacklinkConfigurationService.php",
+      "sha256": "588830ff214e7c20adf6856b30fa5b7d954c93280f45d351b4aaf81739dda7f4"
+    },
+    "Packlink\\BusinessLogic\\BaseService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/BaseService.php",
+      "sha256": "f4ce540037500f51271f106ded90e119a246637c6688ffb19e979d95e33b714b"
+    },
+    "Packlink\\BusinessLogic\\BootstrapComponent": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/BootstrapComponent.php",
+      "sha256": "707ebaa925f23a961bfc87751a3179eda88fc8583ed74832e9d9932a4698e698"
+    },
+    "Packlink\\BusinessLogic\\Brand\\BrandConfigurationService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Brand/BrandConfigurationService.php",
+      "sha256": "f2a95be92b070206029b4d343bc80c26339eb02ff24b984eb0efae07796b1424"
+    },
+    "Packlink\\BusinessLogic\\Brand\\DTO\\BrandConfiguration": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Brand/DTO/BrandConfiguration.php",
+      "sha256": "a49dd2c22d0d26aa1c86dfbcccf74ea6cf0fd5bdcd5facad1eb9e8648f39b14d"
+    },
+    "Packlink\\BusinessLogic\\CashOnDelivery\\Interfaces\\CashOnDeliveryServiceInterface": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/CashOnDelivery/Interfaces/CashOnDeliveryServiceInterface.php",
+      "sha256": "b05ee180f5ad8a2193f72e225db74105bad2a4d16884fcb98fb010461f582592"
+    },
+    "Packlink\\BusinessLogic\\CashOnDelivery\\Model\\CashOnDelivery": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/CashOnDelivery/Model/CashOnDelivery.php",
+      "sha256": "1292970938504adce27d7e3b7de9a89f9fbda454a054e8044c33318599c553eb"
+    },
+    "Packlink\\BusinessLogic\\CashOnDelivery\\Services\\CashOnDeliveryService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/CashOnDelivery/Services/CashOnDeliveryService.php",
+      "sha256": "b5c257b61144b64d199a1ed5b2da6f6c4a32ede6a13d51f1fbafc5adeb82d967"
+    },
+    "Packlink\\BusinessLogic\\CashOnDelivery\\Services\\OfflinePaymentsServices": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/CashOnDelivery/Services/OfflinePaymentsServices.php",
+      "sha256": "d2cfd6e4381c54bdfbe627597353da973e72b3723dfc612d102d067e22b7fca2"
+    },
+    "Packlink\\BusinessLogic\\Configuration": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Configuration.php",
+      "sha256": "fdb5645ec238e23b0910dfa16caaa383f395c3ff83776c2f2ce4af38fbb012ec"
+    },
+    "Packlink\\BusinessLogic\\Controllers\\CashOnDeliveryController": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Controllers/CashOnDeliveryController.php",
+      "sha256": "7768fea6c54501283fc89ad52d5ecfe6827cf82aeba7d7a85f8b96fbf230a93f"
+    },
+    "Packlink\\BusinessLogic\\Controllers\\ShippingMethodController": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Controllers/ShippingMethodController.php",
+      "sha256": "7cffe710d85364a84c13ce4368410941a41ab6f901a6d977293ba52570f38efb"
+    },
+    "Packlink\\BusinessLogic\\CountryLabels\\CountryService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/CountryLabels/CountryService.php",
+      "sha256": "3cf0e627e7fb54e62740758707cd9a0a212079da096b4ce2678d97effaf3b16b"
+    },
+    "Packlink\\BusinessLogic\\CountryLabels\\Interfaces\\CountryService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/CountryLabels/Interfaces/CountryService.php",
+      "sha256": "ec48d98776d872bc8aad8e3bfa1ee560c653c9f96ef9744e662ca3b313127a99"
+    },
+    "Packlink\\BusinessLogic\\DTO\\FrontDto": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/DTO/FrontDto.php",
+      "sha256": "6b672957059d1dbc6eb1cd6dbe27b3c528bc56095d1be85e9546cd9f64afc895"
+    },
+    "Packlink\\BusinessLogic\\DTO\\FrontDtoFactory": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/DTO/FrontDtoFactory.php",
+      "sha256": "a54567bd52937c33bff7013ceac7d6692084cd232630758a667ca3ebb73ce99a"
+    },
+    "Packlink\\BusinessLogic\\FileResolver\\FileResolverService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/FileResolver/FileResolverService.php",
+      "sha256": "cea827b28a010c48e5502b0e34ef4cf505ccb9a11a9658f16bba6797ddca3237"
+    },
+    "Packlink\\BusinessLogic\\Http\\DTO\\Package": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/DTO/Package.php",
+      "sha256": "55c3cbba7e1c89c55cb5055a1e933581dc14caa4bb45bff396557d2d7ad5341a"
+    },
+    "Packlink\\BusinessLogic\\Http\\DTO\\ParcelInfo": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/DTO/ParcelInfo.php",
+      "sha256": "07403d4c9025af2e24b661e104c783a7ec45f8b28d1ef0636f4f62a4bd948773"
+    },
+    "Packlink\\BusinessLogic\\Http\\DTO\\ShippingServiceDetails": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/DTO/ShippingServiceDetails.php",
+      "sha256": "d78b5d4cf34f91b7c0cbe87dc64f0e1a7605b4c55bb94f9daaf62155e9971c2d"
+    },
+    "Packlink\\BusinessLogic\\Http\\DTO\\ShippingServiceSearch": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/DTO/ShippingServiceSearch.php",
+      "sha256": "a75033aba80ad1cb6ee5d8e9bfc041602a55b8baa473c378e3aebe3786c2fa3a"
+    },
+    "Packlink\\BusinessLogic\\Http\\DTO\\SystemInfo": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/DTO/SystemInfo.php",
+      "sha256": "e2abc19e0a9aaeb1e5807125944e4eff793e58c44d06faab71018a28b571de33"
+    },
+    "Packlink\\BusinessLogic\\Http\\Interfaces\\Proxy": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/Interfaces/Proxy.php",
+      "sha256": "602af7558c6a082ad2e09f6704d60ad674830d0f857193f510261a5f1e4168b0"
+    },
+    "Packlink\\BusinessLogic\\Http\\Proxy": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Http/Proxy.php",
+      "sha256": "3cb7b5ebb5973d74e0d24b23d1e7f7731e12a8a1979322d4b242845952db9d5f"
+    },
+    "Packlink\\BusinessLogic\\IntegrationRegistration\\AbstractIntegrationDataProvider": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/IntegrationRegistration/AbstractIntegrationDataProvider.php",
+      "sha256": "6049401400dad629c49aed3ad14b6292de9d830f555f6d246e2ade671c716ab7"
+    },
+    "Packlink\\BusinessLogic\\IntegrationRegistration\\Interfaces\\IntegrationRegistrationDataProviderInterface": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/IntegrationRegistration/Interfaces/IntegrationRegistrationDataProviderInterface.php",
+      "sha256": "2b6d6960740861cd1ff786134330079ac12202e79012bd24db617d972ec871df"
+    },
+    "Packlink\\BusinessLogic\\Language\\Translator": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Language/Translator.php",
+      "sha256": "eeb160b31d1c94b620954a9db4a0ed76006856900d3602e91640ceee2c9297b6"
+    },
+    "Packlink\\BusinessLogic\\PostalCode\\PostalCodeTransformer": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/PostalCode/PostalCodeTransformer.php",
+      "sha256": "ddc5256dc062cd86e1e13a5dffe3ed8b120699c1d7aecbdd2aad0baa865f2fed"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\Interfaces\\ShippingMethodServiceInterface": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/Interfaces/ShippingMethodServiceInterface.php",
+      "sha256": "4c12b8a9d835add8352ee386ea1a9aab3edd68caa14ea46c3986a14de5500c2d"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\Interfaces\\ShopShippingMethodService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/Interfaces/ShopShippingMethodService.php",
+      "sha256": "7ce06dd623e4a862c1a70f4644b740f321931a40e600d281f26a6441fcd6d681"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\Models\\CashOnDeliveryConfig": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/Models/CashOnDeliveryConfig.php",
+      "sha256": "9191c4ff00feba51312c2f7b927736c71d569349f0961031222fd391f21e21fc"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingMethod": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/Models/ShippingMethod.php",
+      "sha256": "ed181f437e7a855851645e863fb536cb04328da78defc7dbfc8a65d103dca756"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingPricePolicy": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/Models/ShippingPricePolicy.php",
+      "sha256": "5c24d1a9b4c5a556e81b7f84b8ceae8d91faca3f07333b98609f66ae247b7b73"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/Models/ShippingService.php",
+      "sha256": "dce8384374e34225b4b47fee754ef24fd88e63155798464c5810155f286ab089"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\PackageTransformer": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/PackageTransformer.php",
+      "sha256": "55080bb7c5f9380146a9a4f5150f4915790e6df91cb4c8560bc0b8de7ee63046"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\ShippingCostCalculator": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/ShippingCostCalculator.php",
+      "sha256": "f932f79eead2092f3f8b8c7ae519bb35ba0f49f8af5370f5e93821483724fc78"
+    },
+    "Packlink\\BusinessLogic\\ShippingMethod\\ShippingMethodService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/ShippingMethodService.php",
+      "sha256": "19f978f0f17cbe73487a4635ca0b43060410d6418dc4825f9499a7b86259352d"
+    },
+    "Packlink\\BusinessLogic\\SystemInformation\\SystemInfoService": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/SystemInformation/SystemInfoService.php",
+      "sha256": "59513abababd328bf4bec9c107d8cc0f17b40115571fe6bf4717523a49aa333d"
+    },
+    "Packlink\\BusinessLogic\\Warehouse\\Warehouse": {
+      "owner": "packlink",
+      "path": "vendor/packlink/integration-core/src/BusinessLogic/Warehouse/Warehouse.php",
+      "sha256": "b39e94acd2377a0f9cb6d92a64996af8aaf12877d5befc6913d8b66c62ac0a89"
+    },
+    "Packlink\\WooCommerce\\Components\\Bootstrap_Component": {
+      "owner": "packlink",
+      "path": "Components/class-bootstrap-component.php",
+      "sha256": "b50c8034841465dcac2699125cf47baa55dc0351501416afccf835f56eb6c934"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Checkout_Handler": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-checkout-handler.php",
+      "sha256": "49935a7f76ec072eb9267817020ae5fc820adcc4df74826b385b3fb5282fdbe9"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Ddp_Checkout": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-ddp-checkout.php",
+      "sha256": "e95b483b106a1e58c7403cc39db43891a02f250fd513ffe2ffe8012023694960"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Ddp_Fee_Handler": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-ddp-fee-handler.php",
+      "sha256": "4708ab5ca1fb1b4e8410703fa5ea9c96b6da6a9493ee795aaf9e5612cbf68af8"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Adapter": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-guarded-checkout-adapter.php",
+      "sha256": "e7cd77dccc5082c0ed88253a95e7966a2b0c8bdba92be17dac8c2b61c7efae65"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Exception": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-guarded-checkout-exception.php",
+      "sha256": "37e0711c2baaade0ced16f68c2015940a9d2b2c43e2bcbb33047da98347cc119"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Preparer": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-guarded-checkout-preparer.php",
+      "sha256": "e47e50c4d2b31ed66bc5913303cbb4b165db3a7aeb311389a2dc1245abec89f8"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Record": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-guarded-checkout-record.php",
+      "sha256": "9aa0eae6f69aba1b5aefecba7cceedff204d8330e97af8112eae7e2cfdaa1f78"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Scope": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-guarded-checkout-scope.php",
+      "sha256": "d965dccf3246d3f5579b2e17e87720c64532067de0437f6d7270b500288c997f"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Shipping_Quote": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-guarded-shipping-quote.php",
+      "sha256": "f79ddf981996e680404988a86e0715530c39959b058caeb56101ada38bad59ac"
+    },
+    "Packlink\\WooCommerce\\Components\\Checkout\\Surcharge_Handler": {
+      "owner": "packlink",
+      "path": "Components/Checkout/class-surcharge-handler.php",
+      "sha256": "3efec6f0cda3292b266cce4be4f2df657bba0e73cf89424b759d7c58466147b4"
+    },
+    "Packlink\\WooCommerce\\Components\\IntegrationRegistration\\Integration_Registration_Data_Provider": {
+      "owner": "packlink",
+      "path": "Components/IntegrationRegistration/class-integration-registration-data-provider.php",
+      "sha256": "4681b09cb5e1eb1b130cec6f29a4bebfba7a7ee8063a1a7989ff2bfef1a5a423"
+    },
+    "Packlink\\WooCommerce\\Components\\Repositories\\Base_Repository": {
+      "owner": "packlink",
+      "path": "Components/Repositories/class-base-repository.php",
+      "sha256": "83bf3bde8a204f3803c80a7ad7d3ba785c1794c53be5797f0dc449a293654ad9"
+    },
+    "Packlink\\WooCommerce\\Components\\Services\\Config_Service": {
+      "owner": "packlink",
+      "path": "Components/Services/class-config-service.php",
+      "sha256": "3d4afca4925e9d8218c40edd37663bc48d27736877707bc38475e7776760b1e4"
+    },
+    "Packlink\\WooCommerce\\Components\\Services\\Logger_Service": {
+      "owner": "packlink",
+      "path": "Components/Services/class-logger-service.php",
+      "sha256": "0ad4987a2e92ce5c1781440b8ec2614581d43beb1ab520418d109a68685ee90e"
+    },
+    "Packlink\\WooCommerce\\Components\\Services\\Offline_Payments_Service": {
+      "owner": "packlink",
+      "path": "Components/Services/class-offline-payments-service.php",
+      "sha256": "d3bdc761060303b42d823c6345cbb1c9284cbdc37c8c2f4e9b359bad2ffd70de"
+    },
+    "Packlink\\WooCommerce\\Components\\Services\\System_Info_Service": {
+      "owner": "packlink",
+      "path": "Components/Services/class-system-info-service.php",
+      "sha256": "ac33613eb42e39e51427a070c82a993eac7a0d7c3d7cf25940fdd885f2c5bb54"
+    },
+    "Packlink\\WooCommerce\\Components\\ShippingMethod\\Packlink_Shipping_Method": {
+      "owner": "packlink",
+      "path": "Components/ShippingMethod/class-packlink-shipping-method.php",
+      "sha256": "ed153c038118b1e8a92e63fc83c2e1bd3545f154234776f596b4cebc913db5e1"
+    },
+    "Packlink\\WooCommerce\\Components\\ShippingMethod\\Shipping_Method_Map": {
+      "owner": "packlink",
+      "path": "Components/ShippingMethod/class-shipping-method-map.php",
+      "sha256": "a1deb85af96a1bd3ca74628307d3b4d4542a8b60e5642d8c7483a84ab0b1b1a1"
+    },
+    "Packlink\\WooCommerce\\Components\\ShippingMethod\\Shop_Shipping_Method_Service": {
+      "owner": "packlink",
+      "path": "Components/ShippingMethod/class-shop-shipping-method-service.php",
+      "sha256": "775a880a07fb283a6fe65fde3d90f778272f234ef3d5f17ad98e6f8740fee885"
+    },
+    "Packlink\\WooCommerce\\Components\\Utility\\Database": {
+      "owner": "packlink",
+      "path": "Components/Utility/class-database.php",
+      "sha256": "1dd931d5e1a6d04a33ec489fe1e9c9ed20d821b283f7795b47c5074f18438a77"
+    },
+    "Packlink\\WooCommerce\\Components\\Utility\\Shop_Helper": {
+      "owner": "packlink",
+      "path": "Components/Utility/class-shop-helper.php",
+      "sha256": "54e4cc3af73ac7db839a0ede83790d90e6df5bebadc695c0d0fb61b0589ccb5b"
+    },
+    "Packlink\\WooCommerce\\Plugin": {
+      "owner": "packlink",
+      "path": "class-plugin.php",
+      "sha256": "8fd993c4da2e7047612e1d326abb080acbc16326e5fb9b55e2144968fb1845de"
+    },
+    "WC_Abstract_Legacy_Product": {
+      "owner": "woocommerce",
+      "path": "includes/legacy/abstract-wc-legacy-product.php",
+      "sha256": "b6b97c96bc2422af0c747c29427eae119b617dcaf2f3b158906f398a059ad61b"
+    },
+    "WC_Abstract_Order": {
+      "owner": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-order.php",
+      "sha256": "76abebbe8b17f0c4ae2c11e462cb0c379df57c3a84ecc81461671d9be7dade8c"
+    },
+    "WC_Cache_Helper": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-cache-helper.php",
+      "sha256": "50e19beee062f05a46c30754753081cf571337657c7fe5107973d2a439f25974"
+    },
+    "WC_Cart": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-cart.php",
+      "sha256": "3c86fdbc3e587a402380cf29f71af017a3aca19b4dd02bf29ea096d017dbe9a9"
+    },
+    "WC_Cart_Fees": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-cart-fees.php",
+      "sha256": "cc3512c6a263f203fb5519df09668ccf9e27b7ad4260eb21536cb82dfea37b98"
+    },
+    "WC_Cart_Session": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-cart-session.php",
+      "sha256": "f704d0402be4460b63883765395165f69aae18184db4582f498137ce62f492d9"
+    },
+    "WC_Cart_Totals": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-cart-totals.php",
+      "sha256": "e4ce6c2bd160e6c33017bfcf4215eaa399775e409529fa7cda143381bf97bfbe"
+    },
+    "WC_Checkout": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-checkout.php",
+      "sha256": "37dc2a28f4399e1cdad226b4c73e35e37be4ed7a98197f840ac15376af664a1b"
+    },
+    "WC_Countries": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-countries.php",
+      "sha256": "72fff67cace868747a210c1d73677ad3d93b4768d3d0a655e380e8adc6bb6730"
+    },
+    "WC_Coupon": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-coupon.php",
+      "sha256": "ff143e40d12fbbd12245dacc72f1b02108d13b3786c4e2504fd9fb9f2583e7c4"
+    },
+    "WC_Coupon_Data_Store_CPT": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-coupon-data-store-cpt.php",
+      "sha256": "8b3d241a2f9f25f5408e51011575fedad16a8ef6a3b1d2156d8f7612713055fa"
+    },
+    "WC_Customer": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-customer.php",
+      "sha256": "b5ca455f8880dc96317df3fe108a37174eb810b9a962e4a3c681bff36949c0ba"
+    },
+    "WC_Data": {
+      "owner": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-data.php",
+      "sha256": "7a9c9f5150506a1d86324f9d95c5f6ed5db8b73ed0d3fdd0ebb341ec7b0f2daf"
+    },
+    "WC_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-data-store.php",
+      "sha256": "e7b9c236bb0d879c5388ba7bfe0ff0afb7775c085422d33e6206481a32178f43"
+    },
+    "WC_Data_Store_WP": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-data-store-wp.php",
+      "sha256": "b0be67d82d0c1f21e1cfe0077dde94855d1689e0aa6f714bb536297399e39778"
+    },
+    "WC_Discounts": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-discounts.php",
+      "sha256": "2c0647d04eb331ae093b756dfc9fe7c4c23c90ec3ab793aa96105269094847a6"
+    },
+    "WC_Eval_Math": {
+      "owner": "woocommerce",
+      "path": "includes/libraries/class-wc-eval-math.php",
+      "sha256": "0bc5d094fa08286ced482ac026ffbabd2798d095cbb9f5651529a5c9d961d387"
+    },
+    "WC_Item_Totals": {
+      "owner": "woocommerce",
+      "path": "includes/traits/trait-wc-item-totals.php",
+      "sha256": "c281c1d689a023354f241b58f9c367bedb5143774f74fc9ea83e65e01f90a819"
+    },
+    "WC_Legacy_Cart": {
+      "owner": "woocommerce",
+      "path": "includes/legacy/class-wc-legacy-cart.php",
+      "sha256": "fdc021d86ca1e05ba80ac95039cdca83c8e1b60803cb1f21ab0c19be72b22fb3"
+    },
+    "WC_Legacy_Coupon": {
+      "owner": "woocommerce",
+      "path": "includes/legacy/class-wc-legacy-coupon.php",
+      "sha256": "316ac8165dddfc442dda53e6747338739bca0ab751b80f394cc3063452bf073f"
+    },
+    "WC_Legacy_Shipping_Zone": {
+      "owner": "woocommerce",
+      "path": "includes/legacy/class-wc-legacy-shipping-zone.php",
+      "sha256": "687fa1b3b365877c2a7c12203a0669be91672532d30de5ba3d424c1c39264cd0"
+    },
+    "WC_Meta_Data": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-meta-data.php",
+      "sha256": "8aa027314ad537d2dfe5207f1e8372ae14f061aacb6e5da20dac7dd1e45f4d3a"
+    },
+    "WC_Object_Data_Store_Interface": {
+      "owner": "woocommerce",
+      "path": "includes/interfaces/class-wc-object-data-store-interface.php",
+      "sha256": "45d0deab9d4dfb14b51a0fff10869a2a8fb782830bd97086e4764323a4b44177"
+    },
+    "WC_Order": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order.php",
+      "sha256": "82e7d9d5dc26bbce34a10d381d1fe1d18d3a3e16839b1524ff68920deefbfc39"
+    },
+    "WC_Order_Data_Store_CPT": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-data-store-cpt.php",
+      "sha256": "d842b74f819839f58aa476a895c8a4c3de9b74b61fcd267a2180f15dd2f05826"
+    },
+    "WC_Order_Factory": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-factory.php",
+      "sha256": "6093fd78d83a886cd823c70f2550013a504453b425d46821177f2a16f93a744f"
+    },
+    "WC_Order_Item": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-item.php",
+      "sha256": "dbd9788992510dc3c7fc687d34561491a0b9389ffa29164151159587631590c8"
+    },
+    "WC_Order_Item_Coupon": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-item-coupon.php",
+      "sha256": "4d1042fa3685938b1d772c350ef3d32cc1fd32156a856321df2f43794c09c27a"
+    },
+    "WC_Order_Item_Coupon_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-item-coupon-data-store.php",
+      "sha256": "aac58b78646220073386fed9fed866593a755f34d51aa4a1b55da4eef1452dfd"
+    },
+    "WC_Order_Item_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-item-data-store.php",
+      "sha256": "55c52c7c49e769ca460cff2f77fdb11f3a3e98ab4302863635f38b25d7b68143"
+    },
+    "WC_Order_Item_Data_Store_Interface": {
+      "owner": "woocommerce",
+      "path": "includes/interfaces/class-wc-order-item-data-store-interface.php",
+      "sha256": "9024e539227f79c324c1f5fed17c6eafde9707413747fedc10cfb033de397470"
+    },
+    "WC_Order_Item_Fee": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-item-fee.php",
+      "sha256": "db1d61f672c1ee9a2a1f53e1bfb411451dc25a0659cb368a62b84d2561cf44bb"
+    },
+    "WC_Order_Item_Fee_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-item-fee-data-store.php",
+      "sha256": "45d89c10bddc70d71d3655c9c368b13a0bdb044c24f35c3ef29cd232b30482cf"
+    },
+    "WC_Order_Item_Product": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-item-product.php",
+      "sha256": "ff8f400d950c6211edf289a493d3bc07dbf66504e782ed4a471b2f43f15316a4"
+    },
+    "WC_Order_Item_Product_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-item-product-data-store.php",
+      "sha256": "ffe84111096169ab1fddfd34a972cdfaae6b402b2a465eb89fee51aa165bd34e"
+    },
+    "WC_Order_Item_Product_Data_Store_Interface": {
+      "owner": "woocommerce",
+      "path": "includes/interfaces/class-wc-order-item-product-data-store-interface.php",
+      "sha256": "7e68eccf46a891208e41bd7a0191b0aa0d60fa68d5ca71c0016bb2f37810b768"
+    },
+    "WC_Order_Item_Shipping": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-item-shipping.php",
+      "sha256": "70d8b6966dcbc186215aa8d563f4d2b97c3ddf1821ad8f92f9f3c0c6a2f03b18"
+    },
+    "WC_Order_Item_Shipping_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-item-shipping-data-store.php",
+      "sha256": "4b223194e9f796d61abc0c0fd58914710f28f5274cf5c6fd1831315b7f359e19"
+    },
+    "WC_Order_Item_Tax": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-order-item-tax.php",
+      "sha256": "5b491e9fc4302ad6c8a6860d4b3a61948edbb7184a51452f8f14f6cc1dc5090f"
+    },
+    "WC_Order_Item_Tax_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-order-item-tax-data-store.php",
+      "sha256": "4d07e733dce4b10c3c74cd6edb987e9e59ffd3df904b677e7d8857b0d187aa9b"
+    },
+    "WC_Order_Item_Type_Data_Store_Interface": {
+      "owner": "woocommerce",
+      "path": "includes/interfaces/class-wc-order-item-type-data-store-interface.php",
+      "sha256": "0a2ef7e69b6036d11cc7e1c2abfceba4f1e8d2387a453f8017f6314718947b7c"
+    },
+    "WC_Product": {
+      "owner": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-product.php",
+      "sha256": "d72918814abbff04dbe4ac3fdcc181402563beb47d59520d50e9dc79ed46a65d"
+    },
+    "WC_Product_Data_Store_CPT": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-product-data-store-cpt.php",
+      "sha256": "5f339e6dfaed5672f0148cdbe1ea5ffbebb4521b7dae860bc0d2041da2fd7585"
+    },
+    "WC_Product_Simple": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-product-simple.php",
+      "sha256": "73af05cb632643c6aa47e553b4c40ad947e9d8aa308632a624a8e6433ac662c0"
+    },
+    "WC_Product_Variable": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-product-variable.php",
+      "sha256": "7316afaf0f7dccf8964361016166e9a950d996af82b7439b383750005e1f870b"
+    },
+    "WC_Product_Variable_Data_Store_CPT": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-product-variable-data-store-cpt.php",
+      "sha256": "df0a9d840fae72671e394aecdbc2ae492769149d444be4e4fc9353322babf324"
+    },
+    "WC_Product_Variation": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-product-variation.php",
+      "sha256": "a207923aa37d3432d4faa16095c6f7f060c460f865e46cf03c7b7265d3dd683e"
+    },
+    "WC_Product_Variation_Data_Store_CPT": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-product-variation-data-store-cpt.php",
+      "sha256": "e792004d09272b4402d44e66290131aeb5a65fe4712e5463d29de517a4ab6442"
+    },
+    "WC_Settings_API": {
+      "owner": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-settings-api.php",
+      "sha256": "e71aab064ab90c0e610f522512d9e7e356b0c80a3cc802769d6ec7b89257dbaa"
+    },
+    "WC_Shipping": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-shipping.php",
+      "sha256": "c274d473d3292208c4f9355643938e4dc419dd1d5647062bfb229ac0c0a57e24"
+    },
+    "WC_Shipping_Flat_Rate": {
+      "owner": "woocommerce",
+      "path": "includes/shipping/flat-rate/class-wc-shipping-flat-rate.php",
+      "sha256": "cfbdbc7dcbc005ea54f870dd7808d6ca3b52cb5e4d4b490434d3d5889a1bd0a2"
+    },
+    "WC_Shipping_Free_Shipping": {
+      "owner": "woocommerce",
+      "path": "includes/shipping/free-shipping/class-wc-shipping-free-shipping.php",
+      "sha256": "8371a7f5a4d9f460f1243e64c6ed7a88df2c7b02825114161bf7b95e5c632712"
+    },
+    "WC_Shipping_Local_Pickup": {
+      "owner": "woocommerce",
+      "path": "includes/shipping/local-pickup/class-wc-shipping-local-pickup.php",
+      "sha256": "7f35634e0c90425d1a3aab0dc669617361da8bb61f46a0afd46c7d8586fc4e22"
+    },
+    "WC_Shipping_Method": {
+      "owner": "woocommerce",
+      "path": "includes/abstracts/abstract-wc-shipping-method.php",
+      "sha256": "474482f576f6e065fe6c6096cc051c94f41dbb608a1ec615b567298e8bf9f7a4"
+    },
+    "WC_Shipping_Rate": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-shipping-rate.php",
+      "sha256": "4d39531e7e2ed2ffa47868e03f9d2cbac213c508cbd708f5530ade25146238eb"
+    },
+    "WC_Shipping_Zone": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-shipping-zone.php",
+      "sha256": "2df31b48ca297396e7bda1e8fbcb7cec53a4efcde32a8a83d33ba2be0ced25d5"
+    },
+    "WC_Shipping_Zone_Data_Store": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-shipping-zone-data-store.php",
+      "sha256": "248d0f0bd139914fe035571c4998edf220c2e0fc87f2f46ba026eec1f7cf8f12"
+    },
+    "WC_Shipping_Zones": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-shipping-zones.php",
+      "sha256": "b0d3cec14e8425fd73b5802d0daa0660e46694668bb94b36fab1ea36b7235558"
+    },
+    "WC_Tax": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-tax.php",
+      "sha256": "de18a75a96ac9045a9e3e52d3ebc5a110bbdf470fe9615a33b3fe090d1617a39"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Buy_Now": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-buy-now.php",
+      "sha256": "d59f936afac2c71f4acde8b67e6f607835be49cfa972b93f41393d6d00ac49af"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-checkout-input.php",
+      "sha256": "6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-lifecycle.php",
+      "sha256": "b4a8729a270fa1474e579298e9a9d4d690855eb2a6c044fc0712783d23c3cbe5"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-login-claim.php",
+      "sha256": "01b2e1591b1390068f2662eeb0eafb438e3b3153eb7e6a6a3e3554351caa343e"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout_Receipt": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-ordinary-checkout-receipt.php",
+      "sha256": "78317ab7d2fd38d45c2cf5337b961cc1a878ed6cdbeb3d370d83a6c76b95bd18"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Binding": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-packlink-binding.php",
+      "sha256": "538ce7d3e6b4d2993904cfc56a2cd711aa8396abf56a251506305bfc8a300263"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Producer": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-packlink-producer.php",
+      "sha256": "d3adb7c4f13ba8b256dd63784c29268914dcf7365023ed17c0ca43131630bbc7"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-packlink-scope.php",
+      "sha256": "964d1d888095f59f52687a234ad98d2679cac319d3ff2ee1b7fb5e5660747deb"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
+      "owner": "woo",
+      "path": "includes/utils/class-ql-session-handler.php",
+      "sha256": "e725e7cdaaad90c8805dd7b0dd4a93f368ae13f359ce273e4e0dd592256e7586"
+    },
+    "WP_Meta_Query": {
+      "owner": "wordpress",
+      "path": "wp-includes/class-wp-meta-query.php",
+      "sha256": "22763447b928ceacc9a3f0cb835c9dc094b168ba1f8f8088319bd0381c8dce70"
+    },
+    "WP_Term": {
+      "owner": "wordpress",
+      "path": "wp-includes/class-wp-term.php",
+      "sha256": "4bceedaf4397db32016cc8e8032d4c02c2d1dda2ad966cd56a6b99d75c7f32ef"
+    },
+    "WP_Term_Query": {
+      "owner": "wordpress",
+      "path": "wp-includes/class-wp-term-query.php",
+      "sha256": "af18376c0aa11cac728190fac6dfe59770a1827fcfeda13ec95b53e4a8c70fbf"
+    },
+    "WooCommerce": {
+      "owner": "woocommerce",
+      "path": "includes/class-woocommerce.php",
+      "sha256": "29238678b77ff36c7aa0c30bf92f08039496d594fddca9e77a334b4327df7cb0"
+    },
+    "file:packlink-shipping-settings": {
+      "owner": "packlink",
+      "path": "Components/ShippingMethod/includes/settings-packlink-shipping.php",
+      "sha256": "051c6298c1e8203feb7c23df1995d4fde439b1b40d03620edd85a1c2b8a46479"
+    },
+    "file:wc-continents": {
+      "owner": "woocommerce",
+      "path": "i18n/continents.php",
+      "sha256": "7da1f7ada936f1d08267b86d0a056823f93ad8ca72dee8b245f42418f1a8ee9c"
+    },
+    "file:wc-countries": {
+      "owner": "woocommerce",
+      "path": "i18n/countries.php",
+      "sha256": "dc6f4956f59ea64eca724ebd80caee3fa96bd25dd51499569c59689dcb9f0e0d"
+    },
+    "file:wc-flat-rate-settings": {
+      "owner": "woocommerce",
+      "path": "includes/shipping/flat-rate/includes/settings-flat-rate.php",
+      "sha256": "a5d3da3e2da7418e6e759fbaf1f1e7faa5a2b8e73db84dae575cc28a3b654e92"
+    },
+    "file:wc-states": {
+      "owner": "woocommerce",
+      "path": "i18n/states.php",
+      "sha256": "1aa65d74e0a91791a44b38c1e7957aa23607801b694f5141937199aab79a3fa1"
+    },
+    "function:__": {
+      "owner": "wordpress",
+      "path": "wp-includes/l10n.php",
+      "sha256": "43c9af6b687ee3eb92608fea4697ebe7b62b3d45490a7657efce71033ac82ed7"
+    },
+    "function:_config_wp_siteurl": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:_wp_upload_dir": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:_x": {
+      "owner": "wordpress",
+      "path": "wp-includes/l10n.php",
+      "sha256": "43c9af6b687ee3eb92608fea4697ebe7b62b3d45490a7657efce71033ac82ed7"
+    },
+    "function:absint": {
+      "owner": "wordpress",
+      "path": "wp-includes/load.php",
+      "sha256": "3efd0934bd8a454a8d7076fbbd21504ea097a753125a48e64b8a1dad380d357a"
+    },
+    "function:add_shortcode": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:admin_url": {
+      "owner": "wordpress",
+      "path": "wp-includes/link-template.php",
+      "sha256": "3e79919111e913b311343c498f30f0cb08b820ff80fd6005218d9e17a258867c"
+    },
+    "function:current_time": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:determine_locale": {
+      "owner": "wordpress",
+      "path": "wp-includes/l10n.php",
+      "sha256": "43c9af6b687ee3eb92608fea4697ebe7b62b3d45490a7657efce71033ac82ed7"
+    },
+    "function:do_shortcode": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:do_shortcode_tag": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:esc_attr": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:esc_html": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:get_bloginfo": {
+      "owner": "wordpress",
+      "path": "wp-includes/general-template.php",
+      "sha256": "3fa163fdd315e122ec721a66cfffbb64863d479d4edbabfac8f1dc4bdda1f845"
+    },
+    "function:get_current_blog_id": {
+      "owner": "wordpress",
+      "path": "wp-includes/load.php",
+      "sha256": "3efd0934bd8a454a8d7076fbbd21504ea097a753125a48e64b8a1dad380d357a"
+    },
+    "function:get_current_user_id": {
+      "owner": "wordpress",
+      "path": "wp-includes/user.php",
+      "sha256": "c837321fbf722f89a080324f3c742b0c44e5853c9bd6d305cb894b5f664fc6cc"
+    },
+    "function:get_file_data": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:get_locale": {
+      "owner": "wordpress",
+      "path": "wp-includes/l10n.php",
+      "sha256": "43c9af6b687ee3eb92608fea4697ebe7b62b3d45490a7657efce71033ac82ed7"
+    },
+    "function:get_metadata": {
+      "owner": "wordpress",
+      "path": "wp-includes/meta.php",
+      "sha256": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e"
+    },
+    "function:get_metadata_raw": {
+      "owner": "wordpress",
+      "path": "wp-includes/meta.php",
+      "sha256": "b1b49d1d3ddbf10d0f17286f53c30ce9582c636a4679f9a0ef92ee5ebb020a3e"
+    },
+    "function:get_option": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
+    },
+    "function:get_plugin_data": {
+      "owner": "wordpress",
+      "path": "wp-admin/includes/plugin.php",
+      "sha256": "8ce517bd2907759934c76663571d5c3ed52ca705c87ecc0063a11fc4c972d02e"
+    },
+    "function:get_shortcode_regex": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:get_term_by": {
+      "owner": "wordpress",
+      "path": "wp-includes/taxonomy.php",
+      "sha256": "281f7aa456cb28bd09b1476b61ee7d9614db78de013f31667141a42c07e31c7b"
+    },
+    "function:get_terms": {
+      "owner": "wordpress",
+      "path": "wp-includes/taxonomy.php",
+      "sha256": "281f7aa456cb28bd09b1476b61ee7d9614db78de013f31667141a42c07e31c7b"
+    },
+    "function:get_the_terms": {
+      "owner": "wordpress",
+      "path": "wp-includes/category-template.php",
+      "sha256": "c090e5d145e6c935f7ab6a360f84b722e906efc45caca4d8b237f058bfb20a88"
+    },
+    "function:get_woocommerce_currency": {
+      "owner": "woocommerce",
+      "path": "includes/wc-core-functions.php",
+      "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
+    },
+    "function:is_multisite": {
+      "owner": "wordpress",
+      "path": "wp-includes/load.php",
+      "sha256": "3efd0934bd8a454a8d7076fbbd21504ea097a753125a48e64b8a1dad380d357a"
+    },
+    "function:path_is_absolute": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:path_join": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:plugin_basename": {
+      "owner": "wordpress",
+      "path": "wp-includes/plugin.php",
+      "sha256": "d70b9e18d34ab3fe46e15548a5e8e089ea5920832f06a4d89a9d64b2f7938b0d"
+    },
+    "function:plugin_dir_path": {
+      "owner": "wordpress",
+      "path": "wp-includes/plugin.php",
+      "sha256": "d70b9e18d34ab3fe46e15548a5e8e089ea5920832f06a4d89a9d64b2f7938b0d"
+    },
+    "function:remove_shortcode": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:sanitize_text_field": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:shortcode_atts": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:shortcode_parse_atts": {
+      "owner": "wordpress",
+      "path": "wp-includes/shortcodes.php",
+      "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:trailingslashit": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:translate": {
+      "owner": "wordpress",
+      "path": "wp-includes/l10n.php",
+      "sha256": "43c9af6b687ee3eb92608fea4697ebe7b62b3d45490a7657efce71033ac82ed7"
+    },
+    "function:translate_with_gettext_context": {
+      "owner": "wordpress",
+      "path": "wp-includes/l10n.php",
+      "sha256": "43c9af6b687ee3eb92608fea4697ebe7b62b3d45490a7657efce71033ac82ed7"
+    },
+    "function:untrailingslashit": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:wc_asort_by_locale": {
+      "owner": "woocommerce",
+      "path": "includes/wc-core-functions.php",
+      "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
+    },
+    "function:wc_format_decimal": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_get_dimension": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_get_price_decimal_separator": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_get_price_decimals": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_get_shipping_method_count": {
+      "owner": "woocommerce",
+      "path": "includes/wc-core-functions.php",
+      "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
+    },
+    "function:wc_get_weight": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_shipping_enabled": {
+      "owner": "woocommerce",
+      "path": "includes/wc-conditional-functions.php",
+      "sha256": "9726d65bc0b28eb8cf76ebdec5e1a6f6cdd267549575026bf1e9f0705530318d"
+    },
+    "function:wc_string_to_bool": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wp_basename": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:wp_get_object_terms": {
+      "owner": "wordpress",
+      "path": "wp-includes/taxonomy.php",
+      "sha256": "281f7aa456cb28bd09b1476b61ee7d9614db78de013f31667141a42c07e31c7b"
+    },
+    "function:wp_get_post_terms": {
+      "owner": "wordpress",
+      "path": "wp-includes/post.php",
+      "sha256": "34678856a4326b7e76ef120ba80a9e46c6903193e058b988555ec5c1f5cb8f26"
+    },
+    "function:wp_get_upload_dir": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_is_stream": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_list_pluck": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_mkdir_p": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_normalize_path": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_parse_args": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_prime_option_caches": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
+    },
+    "function:wp_timezone": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_timezone_override_offset": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_timezone_string": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_upload_dir": {
+      "owner": "wordpress",
+      "path": "wp-includes/functions.php",
+      "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    }
+  }
+}

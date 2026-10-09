@@ -168,6 +168,19 @@ namespace {
 			$operation->consume_ordinary_checkout_origin($data,$context,$info);
 			if($GLOBALS['origin_case']==='ordinary-double-consume'){$operation->consume_ordinary_checkout_origin($data,$context,$info);}
 		}
+
+        if(str_starts_with($GLOBALS['origin_case'],'account-preflight-')){
+            $operation=(new \ReflectionProperty(QL_Session_Handler::class,'owned_operation'))->getValue(WC()->session);
+            $testInput=$input;$testContext=$context;$testInfo=$info;
+            switch($GLOBALS['origin_case']){
+                case 'account-preflight-input':$testInput['clientMutationId']='foreign';break;
+                case 'account-preflight-context':$testContext=clone $context;break;
+                case 'account-preflight-info':$testInfo=clone $info;break;
+                case 'account-preflight-consumed':$operation->consume_ordinary_checkout_origin($data,$context,$info);break;
+            }
+            $operation->assert_account_checkout_preflight($testInput,$testContext,$testInfo);
+            $operation->assert_account_checkout_preflight($testInput,$testContext,$testInfo); // Read assertion grants no second origin.
+        }
 		if($GLOBALS['origin_case']==='double-consume'){
 			$property=new \ReflectionProperty(QL_Session_Handler::class,'owned_operation');$operation=$property->getValue(WC()->session);
 			$operation->consume_checkout_creation_origin($data,$context,$info);

@@ -638,6 +638,7 @@ class Checkout_Mutation {
 		$ordinary=null;
         $creates_account=0===(int)get_current_user_id()&&(self::is_registration_required()||!empty($data['createaccount']));
         if($handler&&$creates_account&&$handler->blocks_ordinary_calculation()){$handler->fail_checkout_order();}
+        if($handler&&$creates_account){$handler->prepare_packlink_account_preflight($data,$input,$context,$info);}
 		if ($handler && !$creates_account) {
 			$ordinary=$handler->prepare_ordinary_checkout($data,$context,$info);
 			if ($ordinary && ($recovered=$ordinary->recover())) {
@@ -645,6 +646,7 @@ class Checkout_Mutation {
 				if ($retirement_nonce!==null) { self::retire_deferred_checkout_cart($recovered->get_id(),$recovered,$results,$retirement_nonce); }
 				return $recovered->get_id();
 			}
+			if($ordinary){$ordinary->begin_fresh();}
 		}
 
 		do_action( 'woocommerce_before_checkout_process' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
@@ -710,6 +712,7 @@ class Checkout_Mutation {
 		$handler = WC()->session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler ? WC()->session : null;
 		if ( $handler && $handler->has_checkout_creation() ) {
 			$handler->protect_checkout_order();
+			$handler->prepare_packlink_account_order($data);
 			if ( WC()->session->get( 'order_awaiting_payment' ) ) { throw new \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error(); }
 		}
 		if ($ordinary) { $handler->reserve_ordinary_checkout(); }
