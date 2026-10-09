@@ -146,7 +146,7 @@ PHP
         }
         field_set($lifecycle, 'sources', $sources);
         add_filter('all', [$lifecycle, 'guard_sanitizer_dispatch'], PHP_INT_MIN, 1);
-        foreach (FIELD_HOOKS as $hook) {
+        foreach (array_merge(FIELD_HOOKS, ['woocommerce_product_variation_get_attributes']) as $hook) {
             add_filter($hook, [$lifecycle, 'guard_cohort_entry'], PHP_INT_MIN, 1);
             add_filter($hook, [$lifecycle, 'guard_dispatch_tail'], PHP_INT_MAX, 1);
         }
@@ -282,6 +282,45 @@ PHP
         field_change($field_unrelated);
         field_denied(static fn() => field_dispatch('graphql_before_resolve_field', null));
         field_expect($GLOBALS['field_owner_events'] === [] && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 1);
+    };
+
+    $getter = 'woocommerce_product_variation_get_attributes';
+    $cases['variation attributes preserve original array without unrelated source hashing'] = static function() use ($getter, $field_unrelated) {
+        field_fixture(null, false, true); field_change($field_unrelated);
+        $value = ['pa_size' => 'large'];
+        field_expect(apply_filters($getter, $value, new stdClass()) === $value);
+        field_expect(($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0);
+    };
+    $cases['variation attributes freshly check reached foreign callback at MIN and MAX'] = static function() use ($getter, $field_foreign) {
+        field_fixture($getter); $value = ['pa_size' => 'large'];
+        field_expect(apply_filters($getter, $value, new stdClass()) === $value && $GLOBALS['field_foreign_calls'] === 1);
+        field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2);
+        foreach (array_slice(field_pin_paths(), 0, 3) as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 2); }
+    };
+    $cases['variation attributes reject reached source drift before callback'] = static function() use ($getter, $field_foreign) {
+        field_fixture($getter); field_change($field_foreign);
+        field_denied(static fn() => apply_filters($getter, [], new stdClass()));
+        field_expect($GLOBALS['field_foreign_calls'] === 0);
+    };
+    $cases['variation attributes MAX rereads foreign source after callback'] = static function() use ($getter, $field_foreign) {
+        field_fixture($getter); $GLOBALS['field_during_foreign'] = static fn() => field_change($field_foreign);
+        field_denied(static fn() => apply_filters($getter, [], new stdClass()));
+        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2);
+    };
+    $cases['variation attributes preserve complete checks with foreign all'] = static function() use ($getter, $field_foreign, $field_unrelated) {
+        field_fixture('all', false, true); $value = ['pa_size' => 'large'];
+        field_expect(apply_filters($getter, $value, new stdClass()) === $value);
+        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2
+            && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 2);
+    };
+    $cases['variation attributes reject changed frozen registry before callback'] = static function() use ($getter) {
+        field_fixture($getter); $GLOBALS['wp_filter'][$getter] = clone $GLOBALS['wp_filter'][$getter];
+        field_denied(static fn() => apply_filters($getter, [], new stdClass()));
+        field_expect($GLOBALS['field_foreign_calls'] === 0);
+    };
+    $cases['variation attributes retain predicates on unrelated frozen callbacks'] = static function() use ($getter) {
+        field_fixture(null, true, true); $_POST['field_forbidden_post'] = 'yes';
+        field_denied(static fn() => apply_filters($getter, [], new stdClass()));
     };
 
     $failures = [];

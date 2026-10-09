@@ -603,6 +603,7 @@ final class Cart_Session_Lifecycle {
         'woocommerce_product_data_store','woocommerce_product-variation_data_store','woocommerce_product-variable_data_store','woocommerce_coupon_data_store','woocommerce_order_data_store',
         'woocommerce_order-item_data_store','woocommerce_order-item-product_data_store','woocommerce_order-item-fee_data_store','woocommerce_order-item-shipping_data_store','woocommerce_order-item-tax_data_store','woocommerce_order-item-coupon_data_store',
         'get_post_metadata','get_order_item_metadata','woocommerce_data_store_wp_post_read_meta','woocommerce_data_store_wp_order_item_read_meta',
+        'woocommerce_product_variation_get_attributes',
         'get_object_subtype_post','add_post_metadata','update_post_metadata_by_mid','delete_post_metadata_by_mid','get_post_metadata_by_mid',
         'add_post_meta','added_post_meta','update_post_meta','updated_post_meta','update_postmeta','updated_postmeta','delete_post_meta','deleted_post_meta','delete_postmeta','deleted_postmeta',
         'added_order_meta','updated_order_meta','deleted_order_meta',
@@ -661,7 +662,7 @@ final class Cart_Session_Lifecycle {
         $selector=$hook==='woocommerce_data_stores'||$hook==='woocommerce_product_class'||$hook==='woocommerce_order_class'||$hook==='woocommerce_get_order_item_classname'||str_ends_with($hook,'_data_store');
         $foreign=array_filter($bindings,static fn($binding)=>!$binding['own']);
         $field=in_array($hook,self::FIELD_DISPATCH_HOOKS,true);
-        if($field){
+        if($field||$hook==='woocommerce_product_variation_get_attributes'){
             $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
             if(!$all instanceof \WP_Hook||get_class($all)!=='WP_Hook'||$all->callbacks!==[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){$this->cohort(false);return;}
         }
@@ -680,7 +681,7 @@ final class Cart_Session_Lifecycle {
             }
         }
         // Target autoload may reenter/change source/registries. Reobserve before hashing.
-        $this->assert_dispatch_structure();$digests=[];
+        if($targets!==[]){$this->assert_dispatch_structure();}$digests=[];
         foreach($required as $source){$this->qualified_source($source,$digests);}
         foreach($foreign as $binding){$descriptor=$binding['descriptor'];$file=$descriptor['reflection']->getFileName();$expected=$descriptor['record']['sha256'];
             if(!$file||!$this->dispatch_hash_matches($expected,$file,$digests)){$this->reject();}

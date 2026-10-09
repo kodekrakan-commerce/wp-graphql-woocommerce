@@ -920,7 +920,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "d45e8f059fc195b6a3d9b3df445470c21abad12f39036092ec12f030713869b2"
+      "sha256": "6eeb07228fe7e3ca3eb1cde288634f5dd7f45261bc14b88f46e9c4e390c1397e"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
