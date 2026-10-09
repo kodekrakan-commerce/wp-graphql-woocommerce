@@ -371,11 +371,7 @@ class Cart_Type {
 					'description' => static function () {
 						return __( 'Is customer shipping address needed', 'graphql-for-ecommerce' );
 					},
-					'resolve'     => static function ( $source ) {
-						return ! is_null( $source->needs_shipping_address() )
-							? $source->needs_shipping_address()
-							: null;
-					},
+					'resolve'     => self::needs_shipping_address_quote_resolver(),
 				],
 				'fees'                     => [
 					'type'              => [ 'list_of' => 'CartFee' ],
@@ -804,6 +800,19 @@ class Cart_Type {
 	}
 
 	/** Exact source-owned query occurrence; finally closes authority after any exception. */
+	private static function needs_shipping_address_quote_resolver(): \Closure {
+		return static function ($source, array $args, AppContext $context, \GraphQL\Type\Definition\ResolveInfo $info) {
+			$session=\WC()->session;
+			$handler=$session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token=null; $success=false;
+			try {
+				if($handler){$token=$handler->begin_cart_quote($source,$args,$context,$info);}
+				$result=$source->needs_shipping_address();
+				if($token!==null){$handler->record_cart_quote_result($token,$result);}$success=true;return $result;
+			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
+		};
+	}
+
 	private static function available_shipping_quote_resolver(): \Closure {
 		return static function ($source, array $args, AppContext $context, \GraphQL\Type\Definition\ResolveInfo $info) {
 			$session=\WC()->session;

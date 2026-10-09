@@ -20,7 +20,7 @@ final class Cart_Session_Hydration {
  private function refuse(): never {$this->state='failed';$this->handler->fail_checkout_order();}
  private function boundary(): void {
   $this->lifecycle->assert_hydration_owner($this);
-  foreach(self::SOURCES as $source){$this->lifecycle->qualify_packlink_source($source);}
+  $this->lifecycle->qualify_cart_hydration_sources();
   if(\WC()->cart!==$this->cart||\WC()->session!==$this->handler||\WC()->customer!==$this->customer||\WC()->shipping()!==$this->shipping||self::read($this->cart,'session')!==$this->session||\WC()->product_factory!==$this->product_factory){$this->refuse();}
  }
  private function frame(string $hook,int $line): void {
@@ -62,7 +62,8 @@ final class Cart_Session_Hydration {
  public function hydrate(string $mode): void {
   $this->boundary();$this->handler->assert_cart_hydration_invocation($mode);if($this->state==='hydrated'){return;}if($this->state!=='deferred'||!in_array($mode,['cart_quote','checkout','claim','buy_now','cart_mutation'],true)){$this->refuse();}
   $this->handler->assert_cart_hydration_invocation($mode);
-  if(!\WC_Cart_Session::are_updates_enabled_for_cart($this->cart)||isset($_GET['order_again'])||\get_user_meta(\get_current_user_id(),'_woocommerce_load_saved_cart_after_login',false)!==[]){$this->refuse();}
+  $user_id=\get_current_user_id();
+  if(!\WC_Cart_Session::are_updates_enabled_for_cart($this->cart)||isset($_GET['order_again'])||\get_user_meta($user_id,'_woocommerce_load_saved_cart_after_login',false)!==($user_id===0?false:[])){$this->refuse();}
   if($this->handler->blocks_ordinary_calculation()&&($this->handler->get('cart_totals')===null||$this->handler->get('cart')===null)){$this->refuse();}
   $this->data=[self::read($this->handler,'_data'),self::read($this->handler,'_dirty')];$this->mode=$mode;
   if($mode==='buy_now'){
@@ -93,7 +94,7 @@ final class Cart_Session_Hydration {
   $trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,4);$caller=$trace[1]??[];$method=new \ReflectionMethod(Cart_Session_Lifecycle::class,'adopt_checkout_customer');
   if(($caller['class']??null)!==Cart_Session_Lifecycle::class||($caller['function']??null)!=='adopt_checkout_customer'||($caller['object']??null)!==$this->lifecycle||($caller['args']??null)!==[$context]||($trace[0]['file']??null)!==$method->getFileName()||($trace[0]['line']??0)<$method->getStartLine()||($trace[0]['line']??0)>$method->getEndLine()
    ||$this->state!=='hydrated'||$this->completed_mode!=='checkout'||$this->mode!==null||$this->neutral!==null||$this->neutral_baseline||$this->account_adopted||$this->customer!==$guest||get_class($guest)!=='WC_Customer'||get_class($customer)!=='WC_Customer'||$guest===$customer||$guest->get_id()!==0){$this->refuse();}
-  $this->lifecycle->assert_hydration_owner($this);foreach(self::SOURCES as $source){$this->lifecycle->qualify_packlink_source($source);}
+  $this->lifecycle->assert_hydration_owner($this);$this->lifecycle->qualify_cart_hydration_sources();
   if(\WC()->cart!==$this->cart||\WC()->session!==$this->handler||\WC()->customer!==$customer||\WC()->shipping()!==$this->shipping||\WC()->product_factory!==$this->product_factory||self::read($this->cart,'session')!==$this->session){$this->refuse();}
   $this->handler->assert_hydration_account_transition($guest,$customer,$context);
   foreach(['billing','shipping'] as $type){$old=$guest->{'get_'.$type}('edit');$new=$customer->{'get_'.$type}('edit');foreach(['first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone'] as $field){if(array_key_exists($field,$old)&&($new[$field]??null)!==$old[$field]){$this->refuse();}}}

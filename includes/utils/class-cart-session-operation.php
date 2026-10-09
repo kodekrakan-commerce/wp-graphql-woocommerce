@@ -149,7 +149,7 @@ final class Cart_Session_Operation {
         if($this->cart_mutation_name!==null&&$this->cart_mutation_capture===null&&$info->path===[$this->cart_mutation_key]&&$info->fieldName===$this->cart_mutation_name){$this->capture_cart_mutation_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);if($this->cart_mutation_preparation_pending){$this->handler->prepare_session_token();if($this->selects_customer_token($info)){$this->handler->prepare_customer_session_token();}$this->handler->complete_session_preparation();$this->cart_mutation_preparation_pending=false;}}
         if($this->cart_mutation_name!==null&&count($info->path)===2&&$info->path[0]===$this->cart_mutation_key&&$info->fieldName==='customer'){$this->capture_cart_customer_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
         if($this->cart_mutation_name!==null&&count($info->path)===2&&$info->path[0]===$this->cart_mutation_key&&$info->fieldName==='cart'){$this->capture_mutation_cart_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
-        if($this->cart_mutation_name!==null&&$info->parentType===$this->schema->getType('Cart')&&in_array($info->fieldName,['total','availableShippingMethods','chosenShippingMethods'],true)&&$this->cart_query_factory($info)===null){$this->reject();}
+        if($this->cart_mutation_name!==null&&$info->parentType===$this->schema->getType('Cart')&&in_array($info->fieldName,['total','availableShippingMethods','chosenShippingMethods','needsShippingAddress'],true)&&$this->cart_query_factory($info)===null){$this->reject();}
         if($this->cart_query||$this->cart_mutation_name!==null){$this->capture_cart_query($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
         if($info->fieldName==='checkout'&&count($info->path)===1&&$this->checkout_eligible_key===$info->path[0]&&$resolver instanceof \Closure){
             $native=new \ReflectionFunction($resolver);$factory=new \ReflectionMethod(\WPGraphQL\Type\WPMutationType::class,'get_resolver');$receiver=$native->getClosureThis();
@@ -671,11 +671,11 @@ final class Cart_Session_Operation {
             return ['WPGraphQL\\WooCommerce\\Type\\WPObject\\Root_Query','cart_quote_resolver'];
         }
         if(count($info->path)===2&&isset($this->cart_query_roots[$info->path[0]])&&$info->parentType===$this->schema->getType('Cart')){
-            $factory=['total'=>'total_quote_resolver','availableShippingMethods'=>'available_shipping_quote_resolver','chosenShippingMethods'=>'chosen_shipping_quote_resolver'][$info->fieldName]??null;
+            $factory=['total'=>'total_quote_resolver','availableShippingMethods'=>'available_shipping_quote_resolver','chosenShippingMethods'=>'chosen_shipping_quote_resolver','needsShippingAddress'=>'needs_shipping_address_quote_resolver'][$info->fieldName]??null;
             return $factory===null?null:['WPGraphQL\\WooCommerce\\Type\\WPObject\\Cart_Type',$factory];
         }
         if($this->cart_mutation_name!==null&&count($info->path)===3&&$info->path[0]===$this->cart_mutation_key&&$info->parentType===$this->schema->getType('Cart')){
-            $factory=['total'=>'total_quote_resolver','availableShippingMethods'=>'available_shipping_quote_resolver','chosenShippingMethods'=>'chosen_shipping_quote_resolver'][$info->fieldName]??null;
+            $factory=['total'=>'total_quote_resolver','availableShippingMethods'=>'available_shipping_quote_resolver','chosenShippingMethods'=>'chosen_shipping_quote_resolver','needsShippingAddress'=>'needs_shipping_address_quote_resolver'][$info->fieldName]??null;
             if($factory===null){return null;}$this->cart_mutation_boundary();
             if($this->cart_mutation_state!=='reconciled'||!isset($this->cart_mutation_carts[implode('.',array_slice($info->path,0,2))])){$this->reject();}
             return ['WPGraphQL\\WooCommerce\\Type\\WPObject\\Cart_Type',$factory];
@@ -734,6 +734,7 @@ final class Cart_Session_Operation {
     public function record_cart_quote_result(object $token,$result): void {
         $this->assert_cart_quote($token);if($this->cart_mutation_name===null){return;}if($this->cart_quote_result!==null){$this->reject();}$c=$this->cart_quote_capture;
         if($c['name']==='total'){if(!is_int($result)&&!is_float($result)&&!is_string($result)){$this->reject();}}
+        elseif($c['name']==='needsShippingAddress'){if(!is_bool($result)){$this->reject();}}
         elseif(!is_array($result)){$this->reject();}
         $this->cart_quote_result=['capture'=>$c,'result'=>$result,'memory'=>$this->cart_quote_output_memory($result)];
     }

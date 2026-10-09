@@ -1,7 +1,23 @@
 <?php
 /** Dormant checkout origin composition: actual retained closure/customer branch;
  * genuine WP_Hook/Executor/InstrumentSchema/WPMutationType. Controlled WC/SQL/auth
- * and a before-checkout reflection boundary stop before order/process_checkout. */
+ * and a before-checkout reflection boundary stop before order/process_checkout.
+ * Shipping preflight is a fixed-pinned ordering recorder, with no native count proof. */
+namespace WPGraphQL\WooCommerce\Utils {
+ /** Bootstrap ordering recorder only; grants no loader, pricing or provider authority. */
+ final class Cart_Session_Method_Count {
+  public const HOOKS=[];public const SOURCES=[];public const READ_CALLBACK_HOOKS=[];public const EMPTY_READ_HOOKS=[];
+  private QL_Session_Handler $handler;private bool $ran=false;
+  public function __construct($lifecycle,QL_Session_Handler $handler){$this->handler=$handler;}
+  public function install(): void {}public function active(): bool {return false;}public static function write_hooks(): array {return [];}
+  public function owns_callback($hook,$callback,$priority,$arity): bool {return false;}public function dispatch($hook): void {}
+  public function run(): void {
+   if($this->ran||$this->handler->has_owned_scope()||(\WC()->session??null)!==$this->handler||(\WC()->cart??null)!==null||(\WC()->customer??null)!==null){throw new \RuntimeException('Controlled configuration ordering failed.');}
+   $this->ran=true;\HandlerContractBoundary::event('controlled.shipping-preflight');
+  }
+  public function assert_configuration(): never {throw new \RuntimeException('Recording preflight grants no loader authority.');}
+ }
+}
 namespace {
 	error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
 	function integration_translate( $text ) { $GLOBALS['integration_translations']++; if ( $GLOBALS['integration_forbid_translation'] ) { throw new \RuntimeException( 'Synthetic translation boundary forbidden.' ); } return $text; }
@@ -196,6 +212,7 @@ namespace {
 	$case=$argv[1]??'';$GLOBALS['origin_case']=$case;$GLOBALS['integration_translations']=0;$GLOBALS['integration_forbid_translation']=false;
 	$GLOBALS['origin_final']=false;$GLOBALS['origin_final_policy_calls']=0;$GLOBALS['origin_entries']=0;$GLOBALS['origin_prepare_calls']=0;$GLOBALS['origin_response_calls']=0;
 	$GLOBALS['origin_effects']=['account'=>0,'auth'=>0,'replacement'=>0];
+	$GLOBALS['origin_cart_entries']=0; $GLOBALS['origin_direct_context_captured']=false; $GLOBALS['origin_direct_rejected']=false;
 	HandlerContractBoundary::$user=$case==='authenticated'?17:0;HandlerContractBoundary::$graphql=true;
 	HandlerContractBoundary::$woocommerce=new Origin_Woo();
 	HandlerContractBoundary::$cache=[WC_SESSION_CACHE_GROUP.':wc_'.WC_SESSION_CACHE_GROUP.'_cache_prefix'=>'fixed-prefix'];
@@ -203,13 +220,16 @@ namespace {
 	$id=HandlerContractBoundary::$user?(string)HandlerContractBoundary::$user:str_repeat('a',32);HandlerContractBoundary::$rows[$id]=['cart'=>'synthetic'];
 	// This closure/final-branch fixture excludes renewal; allow a 60-second clock margin.
 	$_SERVER['HTTP_WOOCOMMERCE_SESSION']='Session '.JWT::encode(['iss'=>get_bloginfo('url'),'iat'=>time()-2,'nbf'=>time()-2,'exp'=>time()+172860,'data'=>['customer_id'=>$id]],GRAPHQL_WOOCOMMERCE_SECRET_KEY,'HS256');
-	// Runner supplies fixed reviewed hashes; never derive an allowlist from registry.
+	// Runner supplies fixed reviewed hashes, including this recording count class.
 	$sources=json_decode(getenv('WL_ORIGIN_SOURCE_PINS'),true);define('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT',$sources);
 	$manifest=[];foreach([['graphql_mutation_input','origin_input',10,4],['graphql_pre_mutate_and_get_payload','origin_pre',10,6],['graphql_mutation_response','origin_response',10,6]] as [$hook,$function,$priority,$args]){
 		$manifest[]=['hook'=>$hook,'kind'=>'function','function'=>$function,'priority'=>$priority,'accepted_args'=>$args,'stable_registry'=>true,'nonstreaming'=>true,'sha256'=>getenv('WL_ORIGIN_FIXTURE_SHA')];
 	}
 	define('WOOGRAPHQL_CART_SESSION_CALLBACK_COHORT',$manifest);
 	$handler=new QL_Session_Handler();WC()->session=$handler;$handler->init();$handler->assert_session_ready();
+	$bootstrap=array_column(HandlerContractBoundary::$events,'kind');
+	origin_expect(1===count(array_filter($bootstrap,static fn($event)=>$event==='controlled.shipping-preflight'))
+		&&array_search('controlled.shipping-preflight',$bootstrap,true)<array_search('scope-begin',$bootstrap,true));
 	if($case==='one-owner'){
 		$life=$handler->get_owned_lifecycle();$classify=new \ReflectionMethod($life,'owned_callback');
 		origin_expect($classify->invoke($life,'woographql_update_session',[$handler,'set_customer_session_token'],10,1));
@@ -245,10 +265,16 @@ namespace {
 		$mutation=new Integration_Mutation('checkout',$entry);$schema->getMutationType()->getField('checkout')->resolveFn=$mutation->resolver();
 	}
 	$GLOBALS['origin_mutation']=$mutation;
-	$cart_mutation=new Integration_Mutation('addToCart',static function($input,$ctx,$ri){$GLOBALS['origin_info']=$ri;$GLOBALS['origin_context']=$ctx;return ['success'=>true];});$schema->getMutationType()->getField('addToCart')->resolveFn=$cart_mutation->resolver();
+	$cart_mutation=new Integration_Mutation('addToCart',static function($input,$ctx,$ri){$GLOBALS['origin_cart_entries']++;$GLOBALS['origin_info']=$ri;$GLOBALS['origin_context']=$ctx;return ['success'=>true];});$schema->getMutationType()->getField('addToCart')->resolveFn=$cart_mutation->resolver();
+	// Harmless controlled Query captures native typed context/info; it grants no checkout origin.
+	$schema->getQueryType()->getField('ok')->resolveFn=static function($source,$args,$ctx,$ri){
+		origin_expect($ctx instanceof \WPGraphQL\AppContext && $ri instanceof \GraphQL\Type\Definition\ResolveInfo);
+		$GLOBALS['origin_context']=$ctx; $GLOBALS['origin_info']=$ri; $GLOBALS['origin_direct_context_captured']=true; return true;
+	};
 	foreach($schema->getTypeMap() as $type){if($type instanceof ObjectType&&0!==strpos($type->name,'__')){InstrumentSchema::instrument_resolvers($type,$type->name);}}
 	$query=match($case){
-		'ordinary-cart','direct-no-origin'=>'mutation { addToCart(input:{}) { success } }',
+		'ordinary-cart'=>'mutation { addToCart(input:{}) { success } }',
+		'direct-no-origin'=>'query { ok }',
 		'mixed','mixed-create'=>'mutation { addToCart(input:{}) { success } checkout(input:{}) { id } }',
 		'distinct-roots'=>'mutation { first:checkout(input:{}) { id } second:checkout(input:{}) { id } }',
 		'merged'=>'mutation { selected:checkout(input:{}){id} ...More } fragment More on Mutation { selected:checkout(input:{}){id} }',
@@ -259,13 +285,14 @@ namespace {
 	$context=(new \ReflectionClass(\WPGraphQL\AppContext::class))->newInstanceWithoutConstructor();
 	$response=GraphQL::executeQuery($schema,$query,null,$context)->toArray();
 	if(in_array($case,['direct-no-origin','replay-direct'],true)){
+		if($case==='direct-no-origin'){origin_expect(($response['errors']??[])===[] && ($response['data']['ok']??false)===true && $GLOBALS['origin_direct_context_captured']);}
 		try{\WPGraphQL\WooCommerce\Mutation\Checkout::mutate_and_get_payload()([],$GLOBALS['origin_context'],$GLOBALS['origin_info']);origin_expect(false);}
-		catch(\WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error $error){$response['errors'][]=\GraphQL\Error\FormattedError::createFromException($error);}
+		catch(\WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error $error){$GLOBALS['origin_direct_rejected']=true;$response['errors'][]=\GraphQL\Error\FormattedError::createFromException($error);}
 	}
 	$operation=(new \ReflectionProperty(QL_Session_Handler::class,'owned_operation'))->getValue($handler);
 	$record=(new \ReflectionProperty(\WPGraphQL\WooCommerce\Utils\Cart_Session_Operation::class,'checkout_invocation'))->getValue($operation);
 	origin_expect(null===$record&&$GLOBALS['origin_effects']===['account'=>0,'auth'=>0,'replacement'=>0]&&0===$db->writes);
 	$codes=array_map(static fn($e)=>$e['extensions']['code']??'ordinary',$response['errors']??[]);
 	$handler->discard_owned_scope();$handler->get_owned_lifecycle()->cleanup();
-	fwrite(STDOUT,json_encode(['codes'=>$codes,'entries'=>$GLOBALS['origin_entries'],'prepare'=>$GLOBALS['origin_prepare_calls'],'final_policy'=>$GLOBALS['origin_final_policy_calls'],'cart_success'=>$response['data']['addToCart']['success']??false,'wiped'=>true,'effects_zero'=>true,'writes'=>0])."\n");
+	fwrite(STDOUT,json_encode(['codes'=>$codes,'entries'=>$GLOBALS['origin_entries'],'prepare'=>$GLOBALS['origin_prepare_calls'],'final_policy'=>$GLOBALS['origin_final_policy_calls'],'cart_success'=>$response['data']['addToCart']['success']??false,'cart_entries'=>$GLOBALS['origin_cart_entries'],'response_calls'=>$GLOBALS['origin_response_calls'],'direct_context_captured'=>$GLOBALS['origin_direct_context_captured'],'direct_rejected'=>$GLOBALS['origin_direct_rejected'],'wiped'=>true,'effects_zero'=>true,'writes'=>0])."\n");
 }

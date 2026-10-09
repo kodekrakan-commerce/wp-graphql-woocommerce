@@ -11,9 +11,10 @@ const ORIGIN_PINS = [
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4',
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b',
- 'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe',
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>'db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'e57a901b9a0f7de3d61d2c0d25fd9febbe6eb839bf97366ed5bb14266902385c',
+ 'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'382e3e07a9d32bfe95187e4b8fe3baf1ab04756e36f8dffffda60c6945406a75',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>'4920ed4aa9af9e61f1dc1ac4d0225467b527e75d33930e5fa47af979e7d0eddc',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count'=>'5308ad8a45b6c32994ea8740a7a3b7f437e66376f9f09e169eab7c4c5f045ea1',
  'WPGraphQL\\WooCommerce\\Mutation\\Checkout'=>'1611016055efc0cb66168726a686f6c791ca88d4e2a0428b83e7cf45e4de38b7',
  'WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation'=>'8b5776a23d8ba6e38fcbce9c45942b3957c6259cefba67c0f63cab83c412b93a',
  'WPGraphQL\\Registry\\TypeRegistry'=>'f8c3f6af8596a01faa88f09a51637bf0b435ebc86fd3946dcaccdadf45b059cc',
@@ -21,10 +22,10 @@ const ORIGIN_PINS = [
  'WPGraphQL\\Utils\\InstrumentSchema'=>'6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c',
  'WP_Hook'=>'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e',
  'WPGraphQL\\Router'=>'e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c',
- 'WC_Customer'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
- 'WC_Cart'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
- 'WC_Cart_Session'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
- 'WC_Payment_Gateways'=>'604d7ac397b6c2a538bba39e3cc995ad46b512e27755c33bbc0cbf1f4c859042',
+ 'WC_Customer'=>'5308ad8a45b6c32994ea8740a7a3b7f437e66376f9f09e169eab7c4c5f045ea1',
+ 'WC_Cart'=>'5308ad8a45b6c32994ea8740a7a3b7f437e66376f9f09e169eab7c4c5f045ea1',
+ 'WC_Cart_Session'=>'5308ad8a45b6c32994ea8740a7a3b7f437e66376f9f09e169eab7c4c5f045ea1',
+ 'WC_Payment_Gateways'=>'5308ad8a45b6c32994ea8740a7a3b7f437e66376f9f09e169eab7c4c5f045ea1',
 ];
 // SOURCE_PINS_END
 $wp=rtrim(getenv('WL_WORDPRESS_SOURCE')?:'','/');$gql=rtrim(getenv('WL_WPGRAPHQL_SOURCE')?:'','/');
@@ -35,6 +36,7 @@ $paths=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>$owner.'/includes/utils/class-cart-session-lifecycle.php',
  'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>$owner.'/includes/utils/class-ql-session-handler.php',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>$owner.'/includes/utils/class-cart-session-operation.php',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count'=>$fixture,
  'WPGraphQL\\WooCommerce\\Mutation\\Checkout'=>$owner.'/includes/mutation/class-checkout.php',
  'WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation'=>$owner.'/includes/data/mutation/class-checkout-mutation.php',
  'WPGraphQL\\Registry\\TypeRegistry'=>$gql.'/src/Registry/TypeRegistry.php',
@@ -51,11 +53,11 @@ $cases=[
  'account-preflight-consumed'=>['WL_CART_SESSION_TRANSITION_INVALID',1,1,0],
  'ordinary-consume'=>['ordinary',1,1,1],'ordinary-double-consume'=>['WL_CART_SESSION_TRANSITION_INVALID',1,1,0],
  'native-registration'=>['ordinary',1,1,1],
- 'ordinary'=>['ordinary',1,1,1],'ordinary-cart'=>[null,0,0,0],'filtered-input'=>['ordinary',1,1,1],
- 'authenticated'=>['ordinary',1,1,0],'mixed'=>['ordinary',1,1,1],'distinct-roots'=>['ordinary',2,2,2],
+ 'ordinary'=>['ordinary',1,1,1],'ordinary-cart'=>['WL_CART_SESSION_UNAVAILABLE',0,0,0],'filtered-input'=>['ordinary',1,1,1],
+ 'authenticated'=>['ordinary',1,1,0],'mixed'=>['WL_CART_SESSION_TRANSITION_INVALID',0,0,0],'distinct-roots'=>['ordinary',2,2,2],
  'merged'=>['ordinary',1,1,1],'directives'=>['ordinary',1,1,1],
  'late-posted'=>['WL_CART_SESSION_UNAVAILABLE',1,1,1],'late-policy'=>['WL_CART_SESSION_UNAVAILABLE',1,1,1],
- 'mixed-create'=>['WL_CART_SESSION_TRANSITION_INVALID',1,1,1],'double-consume'=>['WL_CART_SESSION_TRANSITION_INVALID',1,1,0],
+ 'mixed-create'=>['WL_CART_SESSION_TRANSITION_INVALID',0,0,0],'double-consume'=>['WL_CART_SESSION_TRANSITION_INVALID',1,1,0],
  'prepare-throw'=>['ordinary',0,1,0],'recursive-entry'=>['WL_CART_SESSION_TRANSITION_INVALID',0,1,0],
  'input-drift'=>['WL_CART_SESSION_TRANSITION_INVALID',0,0,0],'context-drift'=>['WL_CART_SESSION_TRANSITION_INVALID',0,0,0],
  'info-drift'=>['WL_CART_SESSION_TRANSITION_INVALID',0,0,0],'same-source-replacement'=>['WL_CART_SESSION_TRANSITION_INVALID',0,0,0],
@@ -77,6 +79,16 @@ foreach($cases as $name=>[$code,$entries,$prepare,$policy]){
  $ok=$exit===0&&$err===''&&is_array($result)&&$result['entries']===$entries&&$result['prepare']===$prepare&&$result['final_policy']===$policy
   &&$result['wiped']===true&&$result['effects_zero']===true&&$result['writes']===0;
  $ok=$ok&&($code===null?$result['codes']===[]:in_array($code,$result['codes'],true));
+ if($name==='ordinary-cart'){$ok=$ok&&$result['cart_entries']===0&&$result['response_calls']===0&&$result['cart_success']===false;}
+ if(in_array($name,['mixed','mixed-create'],true)){
+  $ok=$ok&&$result['cart_entries']===0&&$result['response_calls']===0&&$result['cart_success']===false
+   &&$result['codes']===['WL_CART_SESSION_TRANSITION_INVALID','WL_CART_SESSION_TRANSITION_INVALID'];
+ }
+ if($name==='direct-no-origin'){
+  $ok=$ok&&$result['direct_context_captured']===true&&$result['direct_rejected']===true
+   &&$result['cart_entries']===0&&$result['response_calls']===0&&$result['cart_success']===false
+   &&$result['codes']===['WL_CART_SESSION_TRANSITION_INVALID'];
+ }
  if(!$ok){$failures++;}echo($ok?'PASS ':'FAIL ').$name." [controlled closure/final-branch contract]\n";
 }
 // Verify the natural production caller forwards exact context/info despite the

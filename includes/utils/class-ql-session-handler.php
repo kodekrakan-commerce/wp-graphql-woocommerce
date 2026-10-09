@@ -314,6 +314,9 @@ class QL_Session_Handler extends WC_Session_Handler {
 		}
 		$this->admitted_user_id = (int) get_current_user_id();
 		$this->session_admitted = true;
+		// Global shipping configuration is warmed before entering the owned transaction.
+		// Invalid credentials return above; no cart/customer/session data is loaded here.
+		if ( $this->graphql_mode ) { $this->owned_lifecycle->preflight_shipping_configuration(); }
 		if ( false !== $token ) {
 			$this->_customer_id          = (string) $token->data->customer_id;
 			$this->admitted_customer_id   = $this->_customer_id;

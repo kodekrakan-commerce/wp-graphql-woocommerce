@@ -51,6 +51,7 @@ namespace {
 	require $owner . '/includes/utils/class-cart-session-error.php';
 	require $owner . '/includes/utils/class-cart-session-operation.php';
 	require $owner . '/includes/utils/class-cart-session-http-boundary.php';
+	require $owner . '/includes/utils/class-cart-session-method-count.php';
 	require $owner . '/includes/utils/class-cart-session-lifecycle.php';
 
 	use WPGraphQL\WooCommerce\Utils\Cart_Session_Error;
@@ -94,6 +95,7 @@ namespace {
 			if ( 'customer-failure' === $GLOBALS['lifecycle_case'] ) { throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE ); }
 			if ( 'customer-replaces-cart' === $GLOBALS['lifecycle_case'] ) { WC()->cart = new \stdClass(); }
 			if ( 'writer-readded-at-flush' === $GLOBALS['lifecycle_case'] ) { add_action( 'shutdown', [ $this, 'save' ], 11, 0 ); }
+			if ( 'coupon-writer-readded-at-flush' === $GLOBALS['lifecycle_case'] ) { add_action( 'woocommerce_applied_coupon', [ WC()->cart, 'calculate_totals' ], 20, 0 ); }
 			if ( 'cohort-changed-at-flush' === $GLOBALS['lifecycle_case'] ) { add_filter( 'graphql_process_http_request_response', 'lifecycle_unknown', 5, 1 ); }
 		}
 	}
@@ -195,6 +197,9 @@ namespace {
 		$register( 'send_auth_cookies', 'lifecycle_auth_policy', 10, 1 );
 		$register( 'set_auth_cookie', 'lifecycle_observe_auth_cookie', 10, 6 );
 	}
+	foreach ( [ ['woocommerce_applied_coupon','WC_Cart','calculate_totals'], ['woocommerce_removed_coupon','WC_Cart','calculate_totals'], ['woocommerce_removed_coupon','WC_Cart_Session','set_session'] ] as [ $hook, $class, $method ] ) {
+		$manifest[] = [ 'hook'=>$hook, 'priority'=>20, 'accepted_args'=>0, 'stable_registry'=>true, 'nonstreaming'=>true, 'sha256'=>getenv('WL_LIFECYCLE_FIXTURE_SHA'), 'kind'=>'method', 'class'=>$class, 'method'=>$method, 'instance'=>true ];
+	}
 	define( 'WOOGRAPHQL_CART_SESSION_CALLBACK_COHORT', $manifest );
 	$fixture_hash = getenv( 'WL_LIFECYCLE_FIXTURE_SHA' );
 	$sources = [ 'WP_Hook' => 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e' ];
@@ -202,6 +207,7 @@ namespace {
 	foreach ( [ 'WPGraphQL\\Router', 'WC_Customer', 'WC_Cart', 'WC_Cart_Session', 'WC_Payment_Gateways', QL_Session_Handler::class ] as $class ) { $sources[ $class ] = $fixture_hash; }
 	if ( 'source-wrong' === $case ) { $sources['WC_Customer'] = str_repeat( '0', 64 ); }
 	if ( 'source-missing' === $case ) { unset( $sources['WC_Cart'] ); }
+	$sources['WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count'] = '79f1df60a36703c5e9faa307eefa0ea9eeae2577005218ca69d0d27ce14fc856';
 	define( 'WOOGRAPHQL_CART_SESSION_SOURCE_COHORT', $sources );
 	$lifecycle = new Cart_Session_Lifecycle( $handler, 'woocommerce-session', [ 'cart-owned' ] );
 	register_shutdown_function( static function () use ( $ledger, $lifecycle, $handler ) {
@@ -221,9 +227,11 @@ namespace {
 		$GLOBALS['lifecycle_state']['initial_cart_enabled'] = true === $cart->session->enabled;
 	}
 	if ( 'disabled-secondary' === $case ) {
-		$secondary = new WC_Cart();
-		$GLOBALS['lifecycle_state']['secondary_disabled'] = false === $secondary->session->enabled;
+		$secondary = (new \ReflectionClass(WC_Cart::class))->newInstanceWithoutConstructor();
+		$secondary_session = new WC_Cart_Session($secondary);
+		$GLOBALS['lifecycle_state']['secondary_disabled'] = false === $secondary_session->enabled && WC()->cart === $cart && WC()->cart->session === $cart->session;
 	}
+	if ( 'second-cart-coupon-receiver' === $case ) { new WC_Cart(); }
 	if ( 'rearmed-max' === $case ) { add_filter( 'graphql_process_http_request_response', 'lifecycle_known_response', PHP_INT_MAX, 1 ); }
 	if ( 'auth-detached' === $case ) { $handler->detached = true; $handler->owned = false; }
 	do_action( 'do_graphql_request' );

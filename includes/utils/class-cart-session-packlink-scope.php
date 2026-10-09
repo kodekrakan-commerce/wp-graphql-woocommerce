@@ -33,7 +33,7 @@ final class Cart_Session_Packlink_Scope implements Scope {
  private bool $scratch; private bool $restored=false; private ?string $cart_proof=null; private bool $preparation_read=false;
  private ?array $account_input=null; private $account_context; private $account_info; private array $account_routes=[]; private bool $account_no_shipping=false; private bool $account_adopted=false;
  public function __construct(Cart_Session_Lifecycle $lifecycle,QL_Session_Handler $handler,Cart_Session_Packlink_Binding $binding,string $mode,?string $uuid,?array $input,bool $scratch=false) {
-  if(!in_array($mode,['ordinary','buy_now','account','cart_quote','hydration'],true)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+  if(!in_array($mode,['ordinary','buy_now','account','cart_quote','hydration','configuration'],true)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
   $this->lifecycle=$lifecycle;$this->handler=$handler;$this->binding=$binding;$this->mode=$mode;$this->uuid=$uuid;$this->scratch=$scratch;
   $this->woo=\WC();$this->countries=$this->woo->countries;$this->cart=\WC()->cart;$this->customer=\WC()->customer;$this->shipping=\WC()->shipping();$this->checkout=\WC()->checkout;$this->owner=(int)\get_current_user_id();
   if(in_array($mode,['cart_quote','hydration'],true)&&($uuid!==null||$input!==null||$scratch)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
@@ -45,11 +45,16 @@ final class Cart_Session_Packlink_Scope implements Scope {
  private static function field($object,string $key){return(new \ReflectionProperty($object,$key))->getValue($object);}
  private function boundary(array $phases): void {
   if($this->failed||!in_array($this->phase,$phases,true)){$this->refuse();}
+  if($this->mode==='configuration'){
+   $this->lifecycle->assert_packlink_scope_owner($this);$this->lifecycle->assert_shipping_configuration();$this->binding->assert();
+   if(\WC()!==$this->woo||\WC()->session!==$this->handler||\WC()->cart!==null||\WC()->customer!==null||\WC()->shipping()!==$this->shipping||\WC()->checkout!==$this->checkout){$this->refuse();}return;
+  }
   $this->lifecycle->assert_packlink_scope_owner($this);if($this->mode==='cart_quote'){$this->handler->assert_cart_quote_invocation();$this->assert_quote_payment();}elseif($this->mode==='hydration'){$this->handler->assert_hydration_prelude();}$this->lifecycle->qualify_packlink_source(self::class);$this->handler->assert_session_ready();$this->handler->assert_owned_scope();$this->binding->assert();if($this->record&&$this->record->to_array()['shipping']!==null){$this->assert_packlink_payment();}if($this->geography_locale!==null){$this->qualify_geography();}
   if($this->mode==='buy_now'&&$this->handler->get('chosen_payment_method')!=='stripe'){$this->refuse();}
   if(\WC()!==$this->woo||\WC()->countries!==$this->countries||\WC()->session!==$this->handler||\WC()->cart!==$this->cart||\WC()->customer!==$this->customer||\WC()->shipping()!==$this->shipping||\WC()->checkout!==$this->checkout||(int)\get_current_user_id()!==$this->owner){$this->refuse();}
  }
  public function assert_resolver_use(): void {
+  if($this->mode==='configuration'){$this->refuse();}
   $this->boundary(['calculating','preparing','prepared','creating','persisted','returned']);
   if($this->phase==='persisted'){$this->lifecycle->assert_packlink_bound_order($this->order->get_id(),$this->order);}
  }
@@ -103,7 +108,9 @@ final class Cart_Session_Packlink_Scope implements Scope {
    if(($frame['class']??null)==='WC_Shipping'&&($frame['function']??null)==='load_shipping_methods'&&($frame['object']??null)===$this->shipping){$load=$frame;}
    if(($frame['class']??null)==='WC_Shipping'&&($frame['function']??null)==='calculate_shipping_for_package'&&($frame['object']??null)===$this->shipping){$caller=$frame;}
   }
-  if(!$load){$this->refuse();}$this->qualify_geography();$package=$load['args'][0]??[];if(!is_array($package)){$this->refuse();}
+  if(!$load){$this->refuse();}
+  if($this->mode==='configuration'){$this->lifecycle->assert_shipping_configuration();if($caller!==null||($load['args']??[])!==[]){$this->refuse();}return [];}
+  $this->qualify_geography();$package=$load['args'][0]??[];if(!is_array($package)){$this->refuse();}
   if($this->load_only){if(($load['file']??null)!==__FILE__){$this->refuse();}}
   elseif($package!==[]){if(!$caller||($load['file']??null)!==$file||($load['line']??null)!==331||($caller['args'][0]??null)!==$package){$this->refuse();}}
   else{if(($load['file']??null)!==$file||($load['line']??null)!==225){$this->refuse();}$this->lifecycle->qualify_packlink_source('function:wc_get_shipping_method_count');$count=false;

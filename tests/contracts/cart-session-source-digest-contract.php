@@ -9,6 +9,8 @@ namespace WPGraphQL\WooCommerce\Utils {
 	}
 	final class QL_Session_Handler {
 		public $operation;
+		public function has_cart_quote_invocation(): bool { return true; }
+		public function has_cart_coupon_invocation(): bool { return false; }
 		public function protects_checkout_order(): bool { return false; }
 		public function is_cart_operation_callback( $hook, $callback, $priority, $arguments ): bool {
 			return $this->operation && 6 === $arguments && (
@@ -38,6 +40,8 @@ namespace {
 	require $gql . '/vendor/autoload.php';
 	$owner = dirname( __DIR__, 2 );
 	require $owner . '/includes/utils/class-cart-session-error.php';
+	require $owner . '/includes/utils/class-cart-session-method-count.php';
+	require $owner . '/includes/utils/class-cart-session-hydration.php';
 	require $owner . '/includes/utils/class-cart-session-http-boundary.php';
 	require getenv( 'WL_LIFECYCLE_TEST_SOURCE' ) ?: $owner . '/includes/utils/class-cart-session-lifecycle.php';
 	use WPGraphQL\WooCommerce\Utils\Cart_Session_Error;
@@ -92,6 +96,38 @@ namespace {
 		file_put_contents( $path, '<?php final class ' . $class . ' { public static function callback($value) { throw new RuntimeException("Never execute"); } }' );
 		chmod( $path, 0600 ); return $path;
 	}
+
+	foreach([null,'malformed'] as $pin){$cases['hydration missing or malformed pin rejects before autoload '.($pin??'missing')]=function()use($pin){
+		$l=digest_fixture();$hydration=\WPGraphQL\WooCommerce\Utils\Cart_Session_Hydration::class;$sources=[$hydration=>hash_file('sha256',(new ReflectionClass($hydration))->getFileName())];if($pin!==null){$sources['WC_Cart']=$pin;}digest_set($l,'sources',$sources);$calls=0;digest_loader('WC_Cart',static function()use(&$calls){++$calls;throw new RuntimeException('Must not autoload');});digest_denied(fn()=>$l->qualify_cart_hydration_sources());digest_expect($calls===0);
+	};}
+	foreach(\WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count::READ_CALLBACK_HOOKS as $hook){
+		$cases['reviewed configuration translation '.$hook]=function()use($hook){$record=digest_record('wl_digest_alpha');$record['hook']=$hook;$l=digest_fixture([$record]);$h=(new ReflectionProperty($l,'handler'))->getValue($l);$count=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count($l,$h);digest_set($count,'running',true);digest_set($l,'shipping_count',$count);$l->assert_shipping_count_dependencies([$hook]);digest_set($count,'running',false);digest_denied(fn()=>$l->assert_shipping_count_dependencies([$hook]));};
+		$cases['unreviewed configuration translation '.$hook]=function()use($hook){$l=digest_fixture();$h=(new ReflectionProperty($l,'handler'))->getValue($l);$count=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count($l,$h);digest_set($count,'running',true);digest_set($l,'shipping_count',$count);$calls=0;add_filter($hook,static function($v)use(&$calls){++$calls;return $v;});digest_denied(fn()=>$l->assert_shipping_count_dependencies([$hook]));digest_expect($calls===0);};
+	}
+
+    function digest_configuration_fixture(array $records=[]): Cart_Session_Lifecycle {
+        $l=digest_fixture($records);$h=(new ReflectionProperty($l,'handler'))->getValue($l);
+        $count=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count($l,$h);
+        digest_set($count,'running',true);digest_set($l,'shipping_count',$count);
+        add_filter('all',[$l,'guard_sanitizer_dispatch'],PHP_INT_MIN,1);
+        return $l;
+    }
+    $cases['unfrozen passive configuration checks no unrelated source files']=function()use($file){$l=digest_configuration_fixture([digest_record('wl_digest_alpha')]);$l->assert_shipping_configuration_empty_dependency('pre_option');digest_expect(digest_reads($file)===0);};
+    $cases['late passive configuration callback rejects without execution']=function(){$l=digest_configuration_fixture();$calls=0;add_filter('pre_option',static function($v)use(&$calls){++$calls;return $v;});digest_denied(fn()=>$l->assert_shipping_configuration_empty_dependency('pre_option'));digest_expect($calls===0);};
+    $cases['changed all during configuration rejects without execution']=function(){$l=digest_configuration_fixture();$calls=0;add_filter('all',static function()use(&$calls){++$calls;});digest_denied(fn()=>$l->assert_shipping_configuration_empty_dependency('pre_option'));digest_expect($calls===0);};
+    $cases['passive configuration retains declared empty dependency identity']=function(){$l=digest_configuration_fixture();digest_set($l,'empty_hooks',['declared_empty']);digest_set($l,'empty_hook_baseline',digest_call($l,'empty_hook_state'));add_filter('declared_empty',static fn($v)=>$v);digest_denied(fn()=>$l->assert_shipping_configuration_empty_dependency('pre_option'));};
+    foreach(['gettext_woocommerce','add_option'] as $hook){$cases['configuration source drift refuses before '.$hook]=function()use($hook,$file,$original){$record=digest_record('wl_digest_alpha');$record['hook']=$hook;$l=digest_configuration_fixture([$record]);$l->assert_shipping_configuration_empty_dependency('pre_option');file_put_contents($file,str_replace('AAA','BBB',$original));digest_denied(function()use($l,$hook){if($hook==='add_option'){$l->assert_shipping_count_write_dependencies();}else{$l->assert_shipping_count_dependencies([$hook]);}});};}
+	function digest_query_fixture(array $records=[],$freeze=true) {
+		$l=digest_fixture($records);add_filter('all',[$l,'guard_sanitizer_dispatch'],PHP_INT_MIN,1);if($freeze){digest_call($l,'cohort',true);}$GLOBALS['digest_reads']=[];return $l;
+	}
+	$cases['frozen owner-only empty query dispatch does not hash unrelated callback files']=function()use($file){$l=digest_query_fixture([digest_record('wl_digest_alpha')]);apply_filters('pre_option',false);digest_expect(digest_reads($file)===0);};
+	$cases['late query callback is rejected before execution']=function(){ $l=digest_query_fixture();$calls=0;add_filter('pre_option',static function($v)use(&$calls){++$calls;return $v;});digest_denied(fn()=>apply_filters('pre_option',false));digest_expect($calls===0);};
+	$cases['changed all registry is rejected before foreign dispatch']=function(){ $l=digest_query_fixture();$calls=0;add_filter('all',static function()use(&$calls){++$calls;});digest_denied(fn()=>apply_filters('pre_option',false));digest_expect($calls===0);};
+	$cases['query empty path still rejects unrelated frozen registry drift']=function(){ $l=digest_query_fixture([digest_record('wl_digest_alpha')]);remove_filter('graphql_mutation_input','wl_digest_alpha',10);digest_denied(fn()=>apply_filters('pre_option',false));};
+	$cases['query empty path retains live absent-post predicate']=function(){ $record=digest_record('wl_digest_alpha');$record['requires_absent_post_keys']=['guarded'];$l=digest_query_fixture([$record]);$_POST['guarded']='present';digest_denied(fn()=>apply_filters('pre_option',false));};
+	$cases['unfrozen empty query falls back to source checks']=function()use($file){$l=digest_query_fixture([digest_record('wl_digest_alpha')],false);apply_filters('pre_option',false);digest_expect(digest_reads($file)===1);};
+	$cases['admitted foreign all retains full source check fallback']=function()use($file){$record=digest_record('wl_digest_alpha');$record['hook']='all';$l=digest_query_fixture([$record]);$l->guard_sanitizer_dispatch('pre_option');digest_expect(digest_reads($file)===1);};
+	$cases['passive query cannot admit source drift at next active boundary']=function()use($file,$original){$l=digest_query_fixture([digest_record('wl_digest_alpha')]);file_put_contents($file,str_replace('AAA','BBB',$original));apply_filters('pre_option',false);digest_expect(digest_reads($file)===0);digest_denied(fn()=>digest_call($l,'cohort',false));};
 
 	$cases['duplicate callback file is hashed once per scan and freshly on the next frozen scan'] = function () use ( $file, $hook_file ) {
 		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ), digest_record( 'wl_digest_beta', 20 ) ] );

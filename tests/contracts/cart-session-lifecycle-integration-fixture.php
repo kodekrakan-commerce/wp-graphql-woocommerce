@@ -2,11 +2,29 @@
 /**
  * Actual handler/operation/lifecycle/HTTP + native WP_Hook + graphql-php Executor,
  * InstrumentSchema/WPMutationType. WC cart/customer, SQL/cache/auth and Router
- * are explicitly controlled. This file and shared adapter are pinned by runner.
+ * are explicitly controlled. Shipping preflight is a fixed-pinned recorder;
+ * native count/cache work is covered separately. This file and adapter are pinned.
  * No site bootstrap, native SQL, durable orders, payment or installed-state proof.
+ * Controlled read-only Query response cases test real prepared tokens and terminal
+ * cleanup; they do not admit native cart/customer mutations or substitute for them.
  */
 namespace WPGraphQL\WooCommerce\Data\Mutation {
 	final class Checkout_Mutation { public static function is_registration_required() { return false; } }
+}
+namespace WPGraphQL\WooCommerce\Utils {
+ /** Bootstrap ordering recorder only; grants no loader, pricing or provider authority. */
+ final class Cart_Session_Method_Count {
+  public const HOOKS=[];public const SOURCES=[];public const READ_CALLBACK_HOOKS=[];public const EMPTY_READ_HOOKS=[];
+  private QL_Session_Handler $handler;private bool $ran=false;
+  public function __construct($lifecycle,QL_Session_Handler $handler){$this->handler=$handler;}
+  public function install(): void {}public function active(): bool {return false;}public static function write_hooks(): array {return [];}
+  public function owns_callback($hook,$callback,$priority,$arity): bool {return false;}public function dispatch($hook): void {}
+  public function run(): void {
+   if($this->ran||$this->handler->has_owned_scope()||(\WC()->session??null)!==$this->handler||(\WC()->cart??null)!==null||(\WC()->customer??null)!==null){throw new \RuntimeException('Controlled configuration ordering failed.');}
+   $this->ran=true;\HandlerContractBoundary::event('controlled.shipping-preflight');
+  }
+  public function assert_configuration(): never {throw new \RuntimeException('Recording preflight grants no loader authority.');}
+ }
 }
 namespace {
 	error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
@@ -14,6 +32,21 @@ namespace {
 	function __( $text, $domain = null ) { return integration_translate( $text ); }
 	function esc_html( $value ) { return $value; }
 	function integration_event( $event ) { HandlerContractBoundary::event( $event ); }
+	/** Controlled cookie-intent caller; actual native dispatcher/handler perform the work. */
+	function integration_cookie_intent($handler): void {
+		$registry = $GLOBALS['wp_filter']['graphql_response_headers_to_send']; $before = $registry->callbacks;
+		$issued = new ReflectionProperty( $handler, '_issuing_new_token' );
+		$expiration = new ReflectionProperty( $handler, '_session_expiration' );
+		$timestamp = new ReflectionProperty( $handler, '_session_issued' );
+		$claims_before = [ $timestamp->getValue( $handler ), $expiration->getValue( $handler ) ];
+		$unissued = false === (bool) $issued->getValue( $handler );
+		$no_header_before = ! isset( apply_filters( 'graphql_response_headers_to_send', [] )['woocommerce-session'] );
+		WC()->cart->session->maybe_set_cart_cookies();
+		$headers = apply_filters( 'graphql_response_headers_to_send', [] );
+		$GLOBALS['integration_cookie_registry_stable'] = $registry === $GLOBALS['wp_filter']['graphql_response_headers_to_send'] && $before === $registry->callbacks;
+		$GLOBALS['integration_cookie_issuance_preserved'] = $unissued && true === (bool) $issued->getValue( $handler ) && $claims_before === [ $timestamp->getValue( $handler ), $expiration->getValue( $handler ) ];
+		$GLOBALS['integration_cookie_token_policy'] = $no_header_before && is_string( $headers['woocommerce-session'] ?? null ) && $headers['woocommerce-session'] === $handler->build_token();
+	}
 	function integration_trusted_input( $input, $context, $info, $name ) {
 		$case=$GLOBALS['integration_current_case'];$db=$GLOBALS['integration_db'];
 		if ( 'checkout' === $name ) { $input['account'] = [ 'username' => 'synthetic' ]; integration_event( 'trusted.checkout.input' ); }
@@ -101,6 +134,7 @@ namespace {
 	$refresh_case = str_starts_with($case,'refresh-');
 	if ($refresh_case) { require __DIR__.'/cart-session-native-refresh-fixtures.php'; }
 	$native_result_case = str_starts_with( $case, 'native-rejection' );
+	$response_component_case = $native_result_case || in_array($case,['controlled-response-rejection','controlled-response-success','existing-token-cart-cookie'],true);
 	$ledger = 'cli' === PHP_SAPI ? ( $argv[2] ?? '' ) : getenv( 'WL_INTEGRATION_HTTP_LEDGER' );
 	$GLOBALS['integration_translations'] = 0; $GLOBALS['integration_forbid_translation'] = false;
 	$GLOBALS['integration_creation_order'] = false;
@@ -136,6 +170,7 @@ namespace {
 		QL_Session_Handler::class => getenv( 'WL_INTEGRATION_HANDLER_SHA' ),
 		\WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle::class => getenv( 'WL_INTEGRATION_LIFECYCLE_SHA' ),
 		\WPGraphQL\WooCommerce\Utils\Cart_Session_Operation::class => getenv( 'WL_INTEGRATION_OPERATION_SHA' ),
+		\WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count::class => $fixture_hash,
 		\GraphQL\Executor\ExecutionResult::class => 'native-rejection-source' === $case ? str_repeat( '0', 64 ) : getenv( 'WL_INTEGRATION_RESULT_SHA' ),
 	];
 	$source_cohort += json_decode(getenv('WL_INTEGRATION_STORAGE_PINS'),true);
@@ -222,7 +257,8 @@ type LogoutPayload { success: Boolean }
 type User { databaseId: Int }
 type RefreshTokenPayload { authToken: String, authTokenExpiration: String, success: Boolean, clientMutationId: String, user: User, customer: Customer, cart: CartPayload, sessionToken: String }
 type CartPayload { success: Boolean, customer: Customer }
-type Query { ok: Boolean, viewer: User }
+type ControlledResponse { success: Boolean, customer: Customer, fault: Boolean }
+type Query { ok: Boolean, viewer: User, controlledResponse: ControlledResponse }
 type Mutation { refreshToken(input: RefreshTokenInput!): RefreshTokenPayload, logout(input: EmptyInput!): LogoutPayload, login(input: LoginInput!): LoginPayload, addToCart(input: EmptyInput!): CartPayload, checkout(input: CheckoutInput!): CartPayload }
 SDL;
 	if ('refresh-wrong-payload-type'===$case) { $schema_text=str_replace('RefreshTokenPayload','UnexpectedRefreshPayload',$schema_text); }
@@ -233,20 +269,6 @@ SDL;
 		$callback = static function ( $input ) use ( $name, $handler, $case ) {
 			integration_event( 'callback.' . $name );
 			if ( 'login' === $name ) { HandlerContractBoundary::$user = 23; return [ 'id' => 23, 'user' => (object) [ 'ID' => 23 ], 'authToken' => 'synthetic-auth-token' ]; }
-			if ( 'existing-token-cart-cookie' === $case ) {
-				$registry = $GLOBALS['wp_filter']['graphql_response_headers_to_send']; $before = $registry->callbacks;
-				$issued = new ReflectionProperty( $handler, '_issuing_new_token' );
-				$expiration = new ReflectionProperty( $handler, '_session_expiration' );
-				$timestamp = new ReflectionProperty( $handler, '_session_issued' );
-				$claims_before = [ $timestamp->getValue( $handler ), $expiration->getValue( $handler ) ];
-				$unissued = false === (bool) $issued->getValue( $handler );
-				$no_header_before = ! isset( apply_filters( 'graphql_response_headers_to_send', [] )['woocommerce-session'] );
-				WC()->cart->session->maybe_set_cart_cookies();
-				$headers = apply_filters( 'graphql_response_headers_to_send', [] );
-				$GLOBALS['integration_cookie_registry_stable'] = $registry === $GLOBALS['wp_filter']['graphql_response_headers_to_send'] && $before === $registry->callbacks;
-				$GLOBALS['integration_cookie_issuance_preserved'] = $unissued && true === (bool) $issued->getValue( $handler ) && $claims_before === [ $timestamp->getValue( $handler ), $expiration->getValue( $handler ) ];
-				$GLOBALS['integration_cookie_token_policy'] = $no_header_before && is_string( $headers['woocommerce-session'] ?? null ) && $headers['woocommerce-session'] === $handler->build_token();
-			}
 			$handler->set( 'cart', 'synthetic-callback-cart' ); return [ 'success' => true, 'customer' => [] ];
 		};
 		if ('refreshToken'===$name && $refresh_case) { $callback=\WPGraphQL\Login\Mutation\RefreshToken::mutate_and_get_payload(); if ('refresh-missing-factory'===$case) { $callback=null; } if ('refresh-wrong-factory'===$case) { $callback=static function(){ integration_event('replacement.refresh'); return ['success'=>true]; }; } }
@@ -254,24 +276,44 @@ SDL;
 		$field->resolveFn = $mutation->resolver();
 	}
 	$schema->getQueryType()->getField('viewer')->resolveFn=static fn()=>['databaseId'=>get_current_user_id()];
-	$schema->getType( 'Customer' )->getField( 'sessionToken' )->resolveFn = static fn() => $handler->build_customer_token();
+	$schema->getType( 'Customer' )->getField( 'sessionToken' )->resolveFn = static function () use ( $handler, $response_component_case ) {
+		$token = $handler->build_customer_token();
+		if ( $response_component_case ) { integration_event( 'response.controlled_token' ); }
+		return $token;
+	};
+	// Explicit response component producer: genuine Executor/InstrumentSchema and
+	// prepared Handler token, controlled data/WC/SQL/cache. No native cart grant.
+	$schema->getQueryType()->getField( 'controlledResponse' )->resolveFn = static function () use ($handler,$case) {
+		integration_event( 'callback.controlledResponse' );
+		if($case==='existing-token-cart-cookie'){integration_cookie_intent($handler);}
+		return [ 'success' => true, 'customer' => [] ];
+	};
+	$schema->getType( 'ControlledResponse' )->getField( 'fault' )->resolveFn = static function () use ( $handler ) {
+		integration_event( 'response.controlled_fault' );
+		$handler->reject_cart_operation();
+		throw new \WPGraphQL\WooCommerce\Utils\Cart_Session_Transition_Error();
+	};
 	foreach ( $schema->getTypeMap() as $type ) { if ( $type instanceof ObjectType && 0 !== strpos( $type->name, '__' ) ) { InstrumentSchema::instrument_resolvers( $type, $type->name ); } }
 	if ( 'unavailable-dominates' === $case ) { $db->report_failed = true; $GLOBALS['integration_forbid_translation'] = true; $GLOBALS['integration_translations'] = 0; }
-	$query = $marker_case ? 'mutation { addToCart(input:{}) { success customer { sessionToken } } }' : match ( $native_result_case ? 'later-filtered-input' : $case ) {
+	$query = $marker_case ? 'mutation { addToCart(input:{}) { success customer { sessionToken } } }' : match ( $case ) {
 		'ordinary-success', 'existing-token-cart-cookie' => 'mutation { addToCart(input:{}) { success customer { sessionToken } } }',
 		'mixed-cart-first' => 'mutation { addToCart(input:{}) { success } login(input:{provider:PASSWORD}) { authToken } }',
 		'later-filtered-input' => 'mutation { addToCart(input:{}) { success customer { sessionToken } } checkout(input:{}) { success } }',
 		'detached-input-rejection', 'detached-unavailable-dominates' => 'mutation { login(input:{provider:PASSWORD}) { authToken } }',
 		default => 'mutation { login(input:{provider:PASSWORD}) { authToken } addToCart(input:{}) { success } }',
 	};
+	if ( $response_component_case ) { $query = in_array($case,['controlled-response-success','existing-token-cart-cookie'],true)
+		? 'query { controlledResponse { success customer { sessionToken } } }'
+		: 'query { controlledResponse { success customer { sessionToken } fault } }'; }
 	if ($refresh_case) { $query=refresh_query($case); }
 	$context = ( new \ReflectionClass( \WPGraphQL\AppContext::class ) )->newInstanceWithoutConstructor();
 	// Preserve the genuine single-HTTP ExecutionResult through the terminal hook.
 	// Only the controlled Router catch for a thrown bootstrap error uses an array.
 	if ('refresh-batch'===$case) { try { do_action('graphql_execute_batch_queries', [[],[]]); } catch (\GraphQL\Error\UserError $error) { $response=new \GraphQL\Executor\ExecutionResult(null,[$error]); } }
 	else { $response = GraphQL::executeQuery( $schema, $query, null, $context, 'refresh-variable-directives'===$case ? ['run'=>true,'skipCart'=>true] : null ); }
-	$GLOBALS['integration_partial'] = true === ( $response->data['addToCart']['success'] ?? false );
-	$GLOBALS['integration_partial_token'] = is_string( $response->data['addToCart']['customer']['sessionToken'] ?? null );
+	$partial_key = $response_component_case ? 'controlledResponse' : 'addToCart';
+	$GLOBALS['integration_partial'] = true === ( $response->data[$partial_key]['success'] ?? false );
+	$GLOBALS['integration_partial_token'] = is_string( $response->data[$partial_key]['customer']['sessionToken'] ?? null );
 	if ( $marker_case ) { $response = $response->toArray(); }
 	if ( $native_result_case ) {
 		$response->data['discarded'] = new class implements \JsonSerializable {

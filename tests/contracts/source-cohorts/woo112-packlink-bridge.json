@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "Finite reached source declarations for the checkout-only Packlink bridge; externally reviewed pins are required for admission. Static receipt is not a callback inventory, provider permit, native SQL/HTTP qualification or cart quote authority. Exactly five literal native include keys; CPT/single-site only. First query/hydration source slice declarations only; native dependency/count/mutation gates remain closed and external admission is unchanged.",
+  "scope": "Finite reached source declarations for the Packlink bridge and native shipping configuration preflight; externally reviewed pins are required for admission. Static receipt is not a callback inventory, provider permit, native SQL/HTTP qualification or cart quote authority. Exactly five literal native include keys; CPT/single-site only. Query/hydration/mutation and shipping configuration source declarations only; external admission is unchanged.",
   "files": {
     "Abstract_WC_Order_Data_Store_CPT": {
       "owner": "woocommerce",
@@ -16,6 +16,16 @@
       "owner": "woocommerce",
       "path": "src/Admin/Overrides/Order.php",
       "sha256": "38519a9023a75b4a37ab3a32766278add8faf6203d5249929b07dd6cad834c5a"
+    },
+    "Automattic\\WooCommerce\\Blocks\\Shipping\\PickupLocation": {
+      "owner": "woocommerce",
+      "path": "src/Blocks/Shipping/PickupLocation.php",
+      "sha256": "8f8f1f4a9c24ff43d495811808c0b300ed6342f010c1750ee4583925bb9c3e47"
+    },
+    "Automattic\\WooCommerce\\Blocks\\Utils\\CartCheckoutUtils": {
+      "owner": "woocommerce",
+      "path": "src/Blocks/Utils/CartCheckoutUtils.php",
+      "sha256": "5c0c2f46d20d57e5f0c7524651f6aa4e04caa4ebd5670ee35020db9dab305016"
     },
     "Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait": {
       "owner": "woocommerce",
@@ -817,6 +827,11 @@
       "path": "includes/class-wc-tax.php",
       "sha256": "de18a75a96ac9045a9e3e52d3ebc5a110bbdf470fe9615a33b3fe090d1617a39"
     },
+    "WPGraphQL": {
+      "owner": "wpgraphql",
+      "path": "src/WPGraphQL.php",
+      "sha256": "4190187a6b46b630089014c7da77f4965374ce5153f052e6f963f9d3cd00c71a"
+    },
     "WPGraphQL\\Model\\Model": {
       "owner": "wpgraphql",
       "path": "src/Model/Model.php",
@@ -870,7 +885,7 @@
     "WPGraphQL\\WooCommerce\\Type\\WPObject\\Cart_Type": {
       "owner": "woo",
       "path": "includes/type/object/class-cart-type.php",
-      "sha256": "641d82b9dc2501c14a4775de0224a00ed4f6682e46652d530be103f3f3b19a92"
+      "sha256": "88befd4b427df56ea6f112edd9e7cf907065bf8da61d8696f10f9f21ef8ca84b"
     },
     "WPGraphQL\\WooCommerce\\Type\\WPObject\\Customer_Type": {
       "owner": "woo",
@@ -900,22 +915,27 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Hydration": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-hydration.php",
-      "sha256": "a9eb1de562922fd86c4d823eb4cdd5f55c893bd9b4a34ce93a27e5ac3f473761"
+      "sha256": "07f9678d24ad9e39337df06299ca1f9a3c0c6b6deea1e99701587abe762b49ac"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b"
+      "sha256": "e57a901b9a0f7de3d61d2c0d25fd9febbe6eb839bf97366ed5bb14266902385c"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-login-claim.php",
       "sha256": "01b2e1591b1390068f2662eeb0eafb438e3b3153eb7e6a6a3e3554351caa343e"
     },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-method-count.php",
+      "sha256": "79f1df60a36703c5e9faa307eefa0ea9eeae2577005218ca69d0d27ce14fc856"
+    },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-operation.php",
-      "sha256": "db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10"
+      "sha256": "4920ed4aa9af9e61f1dc1ac4d0225467b527e75d33930e5fa47af979e7d0eddc"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout_Receipt": {
       "owner": "woo",
@@ -935,12 +955,12 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-scope.php",
-      "sha256": "7ae6e504138b8ca3a9fa9e7c34af81df7347adc49623037d590bdc8629e97533"
+      "sha256": "66123412d0b9a4d92223e2bd7a12e3da348a5b9690e4123b0a1005719bd42bbd"
     },
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "owner": "woo",
       "path": "includes/utils/class-ql-session-handler.php",
-      "sha256": "294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe"
+      "sha256": "382e3e07a9d32bfe95187e4b8fe3baf1ab04756e36f8dffffda60c6945406a75"
     },
     "WPGraphQL\\WooCommerce\\WooCommerce": {
       "owner": "woo",
@@ -952,6 +972,11 @@
       "path": "wp-includes/class-wp-meta-query.php",
       "sha256": "22763447b928ceacc9a3f0cb835c9dc094b168ba1f8f8088319bd0381c8dce70"
     },
+    "WP_Post": {
+      "owner": "wordpress",
+      "path": "wp-includes/class-wp-post.php",
+      "sha256": "6006f7114154e87c0d7b974cb4dbbea1362a69808911d775d75b1a5579f674dd"
+    },
     "WP_Term": {
       "owner": "wordpress",
       "path": "wp-includes/class-wp-term.php",
@@ -961,6 +986,11 @@
       "owner": "wordpress",
       "path": "wp-includes/class-wp-term-query.php",
       "sha256": "af18376c0aa11cac728190fac6dfe59770a1827fcfeda13ec95b53e4a8c70fbf"
+    },
+    "WP_Theme": {
+      "owner": "wordpress",
+      "path": "wp-includes/class-wp-theme.php",
+      "sha256": "cbef310938ba91e8e2055f296561afce199eab2a9aa5154ce86d46f2c0ca6656"
     },
     "WP_User": {
       "owner": "wordpress",
@@ -1027,6 +1057,11 @@
       "path": "wp-includes/load.php",
       "sha256": "3efd0934bd8a454a8d7076fbbd21504ea097a753125a48e64b8a1dad380d357a"
     },
+    "function:add_option": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
+    },
     "function:add_shortcode": {
       "owner": "wordpress",
       "path": "wp-includes/shortcodes.php",
@@ -1046,6 +1081,11 @@
       "owner": "wordpress",
       "path": "wp-includes/capabilities.php",
       "sha256": "f5aaf3dd6a3c669f244fd6f01ad3a906556afd55941b443f1e9b34f65bb08573"
+    },
+    "function:delete_option": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
     },
     "function:determine_locale": {
       "owner": "wordpress",
@@ -1068,6 +1108,11 @@
       "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
     },
     "function:esc_html": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:esc_sql": {
       "owner": "wordpress",
       "path": "wp-includes/formatting.php",
       "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
@@ -1117,10 +1162,25 @@
       "path": "wp-admin/includes/plugin.php",
       "sha256": "8ce517bd2907759934c76663571d5c3ed52ca705c87ecc0063a11fc4c972d02e"
     },
+    "function:get_post": {
+      "owner": "wordpress",
+      "path": "wp-includes/post.php",
+      "sha256": "34678856a4326b7e76ef120ba80a9e46c6903193e058b988555ec5c1f5cb8f26"
+    },
+    "function:get_raw_theme_root": {
+      "owner": "wordpress",
+      "path": "wp-includes/theme.php",
+      "sha256": "b32dd01a7df72ad34fd6770ace7db730759fc0e5bd06b9ed82a3c7c92da428e9"
+    },
     "function:get_shortcode_regex": {
       "owner": "wordpress",
       "path": "wp-includes/shortcodes.php",
       "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:get_stylesheet": {
+      "owner": "wordpress",
+      "path": "wp-includes/theme.php",
+      "sha256": "b32dd01a7df72ad34fd6770ace7db730759fc0e5bd06b9ed82a3c7c92da428e9"
     },
     "function:get_term_by": {
       "owner": "wordpress",
@@ -1136,6 +1196,11 @@
       "owner": "wordpress",
       "path": "wp-includes/category-template.php",
       "sha256": "c090e5d145e6c935f7ab6a360f84b722e906efc45caca4d8b237f058bfb20a88"
+    },
+    "function:get_transient": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
     },
     "function:get_user_meta": {
       "owner": "wordpress",
@@ -1161,6 +1226,26 @@
       "owner": "woocommerce",
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:has_block": {
+      "owner": "wordpress",
+      "path": "wp-includes/blocks.php",
+      "sha256": "99de93fa9afbf4576d5a34d1e46365980d510de59f565bece9f4db178625a460"
+    },
+    "function:has_blocks": {
+      "owner": "wordpress",
+      "path": "wp-includes/blocks.php",
+      "sha256": "99de93fa9afbf4576d5a34d1e46365980d510de59f565bece9f4db178625a460"
+    },
+    "function:is_admin": {
+      "owner": "wordpress",
+      "path": "wp-includes/load.php",
+      "sha256": "3efd0934bd8a454a8d7076fbbd21504ea097a753125a48e64b8a1dad380d357a"
+    },
+    "function:is_graphql_request": {
+      "owner": "wpgraphql",
+      "path": "access-functions.php",
+      "sha256": "cc04784b7e185f1e5ec99fa410c23f771a4afd3665dad436079b001d01d6275e"
     },
     "function:is_multisite": {
       "owner": "wordpress",
@@ -1202,6 +1287,11 @@
       "path": "wp-includes/formatting.php",
       "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
     },
+    "function:set_transient": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
+    },
     "function:shortcode_atts": {
       "owner": "wordpress",
       "path": "wp-includes/shortcodes.php",
@@ -1211,6 +1301,11 @@
       "owner": "wordpress",
       "path": "wp-includes/shortcodes.php",
       "sha256": "8b41aed4d1f2dd9a0b517bf85b941bacf4616ae148bff0a7cdf48286df6e7854"
+    },
+    "function:taxonomy_is_product_attribute": {
+      "owner": "woocommerce",
+      "path": "includes/wc-conditional-functions.php",
+      "sha256": "9726d65bc0b28eb8cf76ebdec5e1a6f6cdd267549575026bf1e9f0705530318d"
     },
     "function:trailingslashit": {
       "owner": "wordpress",
@@ -1231,6 +1326,11 @@
       "owner": "wordpress",
       "path": "wp-includes/formatting.php",
       "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:update_option": {
+      "owner": "wordpress",
+      "path": "wp-includes/option.php",
+      "sha256": "fe3f0b7e115b2a50c31162ed6428abe4088c080b0f71b9678d84806168fe90d0"
     },
     "function:wc_asort_by_locale": {
       "owner": "woocommerce",
@@ -1261,6 +1361,11 @@
       "owner": "woocommerce",
       "path": "includes/wc-notice-functions.php",
       "sha256": "1bf866807c2d42cb741bbe7e60a928dcdd7131c391b924fbb151974b844c0a85"
+    },
+    "function:wc_get_page_id": {
+      "owner": "woocommerce",
+      "path": "includes/wc-page-functions.php",
+      "sha256": "11281d2800a401e7cf8cc167d994bfe2fe9ad436c570deff3ae997c5b32b1338"
     },
     "function:wc_get_price_decimal_separator": {
       "owner": "woocommerce",
@@ -1312,6 +1417,11 @@
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
     },
+    "function:wc_ship_to_billing_address_only": {
+      "owner": "woocommerce",
+      "path": "includes/wc-order-functions.php",
+      "sha256": "9065831bb61e74c99b25c3a50f91d17b1a08ceba1708a26adf18d84583575407"
+    },
     "function:wc_shipping_enabled": {
       "owner": "woocommerce",
       "path": "includes/wc-conditional-functions.php",
@@ -1342,6 +1452,11 @@
       "path": "wp-includes/formatting.php",
       "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
     },
+    "function:wp_doing_ajax": {
+      "owner": "wordpress",
+      "path": "wp-includes/load.php",
+      "sha256": "3efd0934bd8a454a8d7076fbbd21504ea097a753125a48e64b8a1dad380d357a"
+    },
     "function:wp_get_current_user": {
       "owner": "wordpress",
       "path": "wp-includes/pluggable.php",
@@ -1357,10 +1472,20 @@
       "path": "wp-includes/post.php",
       "sha256": "34678856a4326b7e76ef120ba80a9e46c6903193e058b988555ec5c1f5cb8f26"
     },
+    "function:wp_get_theme": {
+      "owner": "wordpress",
+      "path": "wp-includes/theme.php",
+      "sha256": "b32dd01a7df72ad34fd6770ace7db730759fc0e5bd06b9ed82a3c7c92da428e9"
+    },
     "function:wp_get_upload_dir": {
       "owner": "wordpress",
       "path": "wp-includes/functions.php",
       "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
+    },
+    "function:wp_is_block_theme": {
+      "owner": "wordpress",
+      "path": "wp-includes/theme.php",
+      "sha256": "b32dd01a7df72ad34fd6770ace7db730759fc0e5bd06b9ed82a3c7c92da428e9"
     },
     "function:wp_is_stream": {
       "owner": "wordpress",

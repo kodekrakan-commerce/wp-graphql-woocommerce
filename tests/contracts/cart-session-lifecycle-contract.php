@@ -7,7 +7,7 @@
  * Set WL_WORDPRESS_SOURCE, WL_WPGRAPHQL_SOURCE, WL_MU_PLUGINS_SOURCE. PHP8.2+.
  */
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
-const LIFECYCLE_FIXTURE_SHA = 'e50b7c5865f4a660c5a269d35ab753d6942751a79709588e35b616cfdc19e7d9';
+const LIFECYCLE_FIXTURE_SHA = '10eba42b0d0c583c38c556f2bbfbd48629f192707010799285589c8afe5817dc';
 const LIFECYCLE_WP_HOOK_SHA = 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e';
 $endpoint = __DIR__ . '/cart-session-lifecycle-fixtures.php';
 $owner = dirname( __DIR__, 2 );
@@ -74,15 +74,15 @@ foreach ( [ 'serialize-throw', 'serialize-invalid', 'replacement-customer', 'rep
 		lifecycle_expect( true === $state['cleanup_terminal'] && false === $state['owned_after'] );
 	} );
 }
-foreach ( [ 'customer-failure', 'customer-replaces-cart', 'cart-failure', 'complete-failure', 'cohort-changed-at-flush', 'post-release-rejection' ] as $case ) {
+foreach ( [ 'customer-failure', 'customer-replaces-cart', 'cart-failure', 'complete-failure', 'cohort-changed-at-flush', 'coupon-writer-readded-at-flush', 'post-release-rejection' ] as $case ) {
 	lifecycle_case( $case . ' checked finalization failure cleans once without shutdown replay', function () use ( $case, $failure_body ) {
 		[ $body, $state ] = lifecycle_child( $case ); lifecycle_expect( $failure_body === $body );
 		lifecycle_expect( 1 === count( array_filter( $state['events'], fn( $event ) => 'scope.discard' === $event ) ) );
 		lifecycle_expect( ! in_array( 'handler.shutdown.save', $state['events'], true ) && 1 === count( array_filter( $state['events'], fn( $event ) => 'customer.save' === $event ) ) );
-		if ( in_array( $case, [ 'customer-failure', 'customer-replaces-cart', 'cohort-changed-at-flush' ], true ) ) { lifecycle_expect( ! in_array( 'cart.set_session', $state['events'], true ) ); }
+		if ( in_array( $case, [ 'customer-failure', 'customer-replaces-cart', 'cohort-changed-at-flush', 'coupon-writer-readded-at-flush' ], true ) ) { lifecycle_expect( ! in_array( 'cart.set_session', $state['events'], true ) ); }
 	} );
 }
-foreach ( [ 'unknown-before-install', 'unknown-all', 'manifest-wrong-source', 'manifest-unstable', 'manifest-streaming', 'manifest-wrong-signature', 'source-wrong', 'source-missing', 'unknown-after-freeze', 'registry-changed', 'callback-arguments-changed', 'receiver-changed', 'all-after-freeze', 'header-cohort-changed', 'auth-cohort-changed' ] as $case ) {
+foreach ( [ 'second-cart-coupon-receiver', 'unknown-before-install', 'unknown-all', 'manifest-wrong-source', 'manifest-unstable', 'manifest-streaming', 'manifest-wrong-signature', 'source-wrong', 'source-missing', 'unknown-after-freeze', 'registry-changed', 'callback-arguments-changed', 'receiver-changed', 'all-after-freeze', 'header-cohort-changed', 'auth-cohort-changed' ] as $case ) {
 	lifecycle_case( $case . ' refused before relevant callback and write effects', function () use ( $case, $failure_body ) {
 		[ $body, $state ] = lifecycle_child( $case ); lifecycle_expect( $failure_body === $body );
 		lifecycle_expect( ! in_array( 'unknown.callback', $state['events'], true ) && ! in_array( 'known.response', $state['events'], true ) && ! in_array( 'customer.save', $state['events'], true ) && ! in_array( 'scope.complete', $state['events'], true ) );

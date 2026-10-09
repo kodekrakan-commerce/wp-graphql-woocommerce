@@ -7,11 +7,13 @@
 namespace WPGraphQL\WooCommerce\Utils;
 
 final class Cart_Session_Lifecycle {
-    public const CART_QUERY_SOURCES=[Cart_Session_Hydration::class,Cart_Session_Operation::class,\WPGraphQL\WooCommerce\WooCommerce::class,\WPGraphQL\WooCommerce\Type\WPObject\Root_Query::class,\WPGraphQL\WooCommerce\Type\WPObject\Cart_Type::class,\WPGraphQL\WooCommerce\Data\Factory::class,'GraphQL\\Executor\\Values','GraphQL\\Type\\Definition\\ResolveInfo','function:wc_get_notices','function:wc_graphql_price','function:wp_parse_args','function:wc_get_price_thousand_separator','function:wc_get_price_decimal_separator','function:wc_get_price_decimals','function:get_woocommerce_price_format','function:get_woocommerce_currency','function:get_woocommerce_currency_symbols','function:get_woocommerce_currency_symbol','function:wc_trim_zeros'];
+    public const CART_QUERY_SOURCES=[Cart_Session_Hydration::class,Cart_Session_Operation::class,\WPGraphQL\WooCommerce\WooCommerce::class,\WPGraphQL\WooCommerce\Type\WPObject\Root_Query::class,\WPGraphQL\WooCommerce\Type\WPObject\Cart_Type::class,\WPGraphQL\WooCommerce\Data\Factory::class,'GraphQL\\Executor\\Values','GraphQL\\Type\\Definition\\ResolveInfo','function:wc_get_notices','function:wc_graphql_price','function:wp_parse_args','function:wc_get_price_thousand_separator','function:wc_get_price_decimal_separator','function:wc_get_price_decimals','function:get_woocommerce_price_format','function:get_woocommerce_currency','function:get_woocommerce_currency_symbols','function:get_woocommerce_currency_symbol','function:wc_trim_zeros','function:wc_ship_to_billing_address_only'];
 
     public const CART_MUTATION_EMPTY_HOOKS=['graphql_woocommerce_session_token_errors','graphql_woocommerce_new_cart_item_data','graphql_woocommerce_before_set_item_quantities','graphql_woocommerce_before_remove_item','graphql_woocommerce_after_remove_item','graphql_woocommerce_before_set_item_quantity','graphql_woocommerce_after_set_item_quantity','graphql_woocommerce_before_empty_cart','graphql_woocommerce_after_empty_cart','woocommerce_shipping_package_details_array'];
     /** Query delegates only; these do not retire callbacks outside quote work. */
     public const CART_QUERY_EMPTY_HOOKS=['graphql_woocommerce_cart_get_total','wc_price_args','raw_woocommerce_price','formatted_woocommerce_price','woocommerce_price_trim_zeros','graphql_woocommerce_price','wc_get_price_thousand_separator','wc_get_price_decimal_separator','wc_get_price_decimals','woocommerce_price_format','woocommerce_currency_symbols','woocommerce_currency_symbol','pre_option','pre_wp_load_alloptions','pre_cache_alloptions','alloptions',
+        'woocommerce_cart_needs_shipping',
+        'pre_option_woocommerce_ship_to_destination','option_woocommerce_ship_to_destination','default_option_woocommerce_ship_to_destination',
         'pre_option_woocommerce_currency','option_woocommerce_currency','default_option_woocommerce_currency',
         'pre_option_woocommerce_price_thousand_sep','option_woocommerce_price_thousand_sep','default_option_woocommerce_price_thousand_sep',
         'pre_option_woocommerce_price_decimal_sep','option_woocommerce_price_decimal_sep','default_option_woocommerce_price_decimal_sep',
@@ -190,6 +192,7 @@ final class Cart_Session_Lifecycle {
     private ?Cart_Session_Packlink_Scope $packlink_scope=null;
     private bool $packlink_binding_attempted=false;
     private bool $packlink_failed=false;
+    private ?Cart_Session_Method_Count $shipping_count=null;
     /** Optional hooks are admitted only with the actual already initialized Pack bootstrap. */
     private const PACKLINK_CALLBACKS=[
         'woocommerce_shipping_methods'=>['packlink_shipping_classes',PHP_INT_MAX,1],
@@ -273,6 +276,9 @@ final class Cart_Session_Lifecycle {
 		if ( $this->installed ) { $this->reject(); }
 		$this->boundary->install();
 		$this->installed = true;
+		$this->qualified_source(Cart_Session_Method_Count::class);
+		$this->shipping_count=new Cart_Session_Method_Count($this,$this->handler);
+		$this->shipping_count->install();
 		$this->packlink_binding_attempted=class_exists('Packlink\\WooCommerce\\Plugin',false);
 		foreach ( self::SOURCE_COHORT as $class => $unused ) { $this->qualified_source( $class ); }
 		if ( ! is_array( $this->manifest ) ) { $this->reject(); }
@@ -367,10 +373,17 @@ final class Cart_Session_Lifecycle {
 			remove_filter( $hook, [ $this, $method ], PHP_INT_MAX );
 			add_filter( $hook, [ $this, $method ], PHP_INT_MAX, 'send_response' === $method ? 6 : 1 );
 		}
+        foreach (self::FIELD_DISPATCH_HOOKS as $hook) {
+            remove_filter($hook, [$this, 'guard_dispatch_tail'], PHP_INT_MAX);
+            add_filter($hook, [$this, 'guard_dispatch_tail'], PHP_INT_MAX, 1);
+        }
 	}
 
 	/** Exact known owner callbacks are not a file-wide whitelist. */
 	private function owned_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
+        if($this->shipping_count?->owns_callback($hook,$callback,$priority,$arguments)){return true;}
+        if(in_array($hook,['woocommerce_shipping_methods','woocommerce_load_shipping_methods'],true)
+            &&$callback===[$this,$hook==='woocommerce_shipping_methods'?'packlink_shipping_classes':'packlink_loaded_methods']){return $priority===PHP_INT_MAX&&$arguments===1;}
         if($this->packlink_binding_attempted){
             if(isset(self::PACKLINK_CALLBACKS[$hook])){[$method,$p,$a]=self::PACKLINK_CALLBACKS[$hook];if($callback===[$this,$method]){return $priority===$p&&$arguments===$a;}}
             foreach(['woocommerce_package_rates'=>['packlink_rates_enter',PHP_INT_MIN,2],'woocommerce_cart_calculate_fees'=>['packlink_fees_enter',PHP_INT_MIN,1],'woocommerce_checkout_create_order'=>['packlink_enter_create',PHP_INT_MIN,2], 'woocommerce_checkout_update_order_meta'=>['packlink_enter_persisted',PHP_INT_MIN,2]] as $h=>[$m,$p,$a]){if($hook===$h&&$callback===[$this,$m]){return $priority===$p&&$arguments===$a;}}
@@ -506,14 +519,16 @@ final class Cart_Session_Lifecycle {
 
     /** Closed native option/term dependency families; these permit no foreign callback. */
     private function packlink_empty_family(string $hook): bool {
-        if(!$this->packlink_binding_attempted){return false;}
+        if(!$this->packlink_binding_attempted&&!$this->shipping_count?->active()){return false;}
         if(in_array($hook,['option_siteurl','pre_option_gmt_offset'],true)){return false;}
         if(preg_match('/\A(?:pre_option|option|default_option)_(?:active_plugins|blogname|siteurl|upload_path|upload_url_path|uploads_use_yearmonth_folders|timezone_string|gmt_offset)\z/D',$hook)){return true;}
         return (bool) preg_match('/\A(?:(?:pre_option|option|default_option)_woocommerce_(?:(?:flat_rate|free_shipping|local_pickup|packlink_shipping_method)(?:_[0-9]+)?_settings|dimension_unit|weight_unit|currency|price_num_decimals|shipping_debug_mode|shipping_hide_rates_when_free|ship_to_countries|allowed_countries|specific_ship_to_countries|specific_allowed_countries|calc_taxes|tax_display_cart|shipping_tax_class|prices_include_tax|tax_based_on|tax_round_at_subtotal)|get_product_shipping_class)\z/D',$hook);
     }
 	/** Watch protected sanitizer families and explicit declarations, including absence. */
 	private function cohort_hooks(): array {
-		$hooks = self::COHORT_HOOKS;
+		$hooks = self::COHORT_HOOKS;$hooks[]='woocommerce_cart_needs_shipping_address';
+        foreach(Cart_Session_Method_Count::HOOKS as $hook){$hooks[]=$hook;}
+        if($this->shipping_count?->active()){foreach(array_merge(['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'],Cart_Session_Method_Count::READ_CALLBACK_HOOKS,Cart_Session_Method_Count::write_hooks()) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
         if($this->packlink_binding_attempted){foreach(self::PACKLINK_HOOKS as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}
 		foreach ( $this->empty_hooks as $hook ) {
 			if ( ! in_array( $hook, $hooks, true ) ) { $hooks[] = $hook; }
@@ -571,6 +586,12 @@ final class Cart_Session_Lifecycle {
         }
 	}
 
+    /** Active GraphQL coordinators retain fresh owner pins at both field boundaries. */
+    private const FIELD_DISPATCH_HOOKS = [
+        'graphql_before_resolve_field', 'graphql_pre_resolve_field',
+        'graphql_resolve_field', 'graphql_after_resolve_field',
+    ];
+
     /** Closed read/metadata dispatch set; dynamic getters remain complete observations. */
     private const LOCAL_DISPATCH_HOOKS = [
         'woocommerce_get_cart_contents','woocommerce_cart_get_fees','woocommerce_cart_hash','woocommerce_currency','woocommerce_price_num_decimals',
@@ -585,6 +606,7 @@ final class Cart_Session_Lifecycle {
     ];
     private function local_dispatch_hook(string $hook): bool {
         return in_array($hook,self::LOCAL_DISPATCH_HOOKS,true)
+            || in_array($hook,self::FIELD_DISPATCH_HOOKS,true)
             || (str_starts_with($hook,'woocommerce_order_get_')&&in_array($hook,self::COHORT_HOOKS,true));
     }
     /** Pure structural observation: no source reflection, callbacks or autoload. */
@@ -625,6 +647,7 @@ final class Cart_Session_Lifecycle {
     }
     /** Each MIN/MAX observation has its own map. Nothing survives a callback/return. */
     private function dispatch_observation(string $hook,$selection=null): void {
+        if($this->packlink_failed){$this->reject();}
         if(!$this->local_dispatch_hook($hook)||$this->frozen===null||$this->dispatch_baseline===null||$this->dispatch_bindings===null){$this->cohort(false);return;}
         $this->assert_dispatch_structure();
         if(!array_key_exists($hook,$this->dispatch_bindings)){$this->cohort(false);return;}
@@ -634,8 +657,15 @@ final class Cart_Session_Lifecycle {
         $bindings=$this->dispatch_bindings[$hook]??[];
         $selector=$hook==='woocommerce_data_stores'||$hook==='woocommerce_product_class'||$hook==='woocommerce_order_class'||$hook==='woocommerce_get_order_item_classname'||str_ends_with($hook,'_data_store');
         $foreign=array_filter($bindings,static fn($binding)=>!$binding['own']);
-        if(!$foreign&&!$selector){return;} // Frozen own-only passive read: no constructor/callback.
-        foreach(['WP_Hook',self::class,QL_Session_Handler::class] as $source){if(!isset($this->sources[$source])){$this->cohort(false);return;}}
+        $field=in_array($hook,self::FIELD_DISPATCH_HOOKS,true);
+        if($field){
+            $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
+            if(!$all instanceof \WP_Hook||get_class($all)!=='WP_Hook'||$all->callbacks!==[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){$this->cohort(false);return;}
+        }
+        if(!$foreign&&!$selector&&!$field){return;} // Frozen own-only passive read: no constructor/callback.
+        $required=['WP_Hook',self::class,QL_Session_Handler::class];
+        if($field){$required[]=Cart_Session_Operation::class;}
+        foreach($required as $source){if(!isset($this->sources[$source])){$this->cohort(false);return;}}
         $targets=$this->dispatch_targets($hook,$selection);$reflections=[];
         // Missing finite dependency keeps the complete path, never invents a pin.
         foreach($targets as $target){if(!isset($this->sources[$target])){$this->cohort(false);return;}}
@@ -648,7 +678,7 @@ final class Cart_Session_Lifecycle {
         }
         // Target autoload may reenter/change source/registries. Reobserve before hashing.
         $this->assert_dispatch_structure();$digests=[];
-        foreach(['WP_Hook',self::class,QL_Session_Handler::class] as $source){$this->qualified_source($source,$digests);}
+        foreach($required as $source){$this->qualified_source($source,$digests);}
         foreach($foreign as $binding){$descriptor=$binding['descriptor'];$file=$descriptor['reflection']->getFileName();$expected=$descriptor['record']['sha256'];
             if(!$file||!$this->dispatch_hash_matches($expected,$file,$digests)){$this->reject();}
         }
@@ -712,12 +742,18 @@ final class Cart_Session_Lifecycle {
 	/** Native all dispatch checks declared empty dependencies without creating their hooks. */
 	public function guard_sanitizer_dispatch( $hook ): void {
         if(!is_string($hook)){return;}
+        if($this->shipping_count?->dispatch($hook)){return;}
+        if($this->shipping_count?->active()&&(in_array($hook,self::PACKLINK_EMPTY_HOOKS,true)||$this->packlink_empty_family($hook))){$this->assert_shipping_configuration_empty_dependency($hook);return;}
         if(in_array($hook,self::CART_COUPON_EMPTY_HOOKS,true)&&$this->handler->has_cart_coupon_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if(in_array($hook,self::CART_MUTATION_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
-        if(in_array($hook,self::CART_QUERY_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_query_empty_dependencies();return;}
-        // Count cache effects are a separate finite gate; refuse before their first read.
-        if($this->cart_hydration!==null&&$hook==='pre_transient_shipping-transient-version'){
-            foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,48) as $frame){if(($frame['function']??null)==='wc_get_shipping_method_count'){$this->cohort(false);$this->reject();}}
+        if($hook==='woocommerce_cart_needs_shipping_address'&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_shipping_address_dependency();return;}
+        if(in_array($hook,self::CART_QUERY_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){
+            $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
+            // Empty query dependencies cannot dispatch foreign code when all is owner-only.
+            if($this->frozen!==null&&$this->dispatch_baseline!==null&&$all instanceof \WP_Hook&&get_class($all)==='WP_Hook'
+                &&$all->callbacks===[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){$this->assert_dispatch_structure();}
+            else{$this->cohort(false);}
+            $this->assert_cart_query_empty_dependencies();return;
         }
         if($this->packlink_empty_family($hook)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if($this->packlink_scope&&$hook==='woocommerce_shipping_packages'){$this->packlink_scope->assert_shipping_calculation();}
@@ -787,7 +823,14 @@ final class Cart_Session_Lifecycle {
     private function skip_unhydrated_cart_writers(): bool {return $this->cart_hydration!==null&&$this->cart_hydration->skip_writers();}
     public function qualify_cart_query_sources(): void {
         $this->assert_objects();$this->assert_checkout_origin_boundary();
-        foreach(self::CART_QUERY_SOURCES as $source){$this->qualified_source($source);}$this->assert_cart_query_empty_dependencies();
+        $digests=[];foreach(self::CART_QUERY_SOURCES as $source){$this->qualified_source($source,$digests);}$this->assert_cart_shipping_address_dependency();$this->assert_cart_query_empty_dependencies();
+    }
+    public function qualify_cart_hydration_sources(): void {
+        $digests=[];foreach(Cart_Session_Hydration::SOURCES as $source){
+            $expected=$this->sources[$source]??null;
+            if(!is_string($expected)||!preg_match('/\A[a-f0-9]{64}\z/D',$expected)){$this->reject();}
+            $this->qualified_source($source,$digests);
+        }
     }
     public const CART_MUTATION_SOURCES=[\WPGraphQL\WooCommerce\Mutation\Cart_Add_Item::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Item_Quantities::class,\WPGraphQL\WooCommerce\Mutation\Cart_Apply_Coupon::class,\WPGraphQL\WooCommerce\Mutation\Cart_Remove_Coupons::class,\WPGraphQL\WooCommerce\Mutation\Cart_Empty::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Shipping_Method::class,\WPGraphQL\WooCommerce\Data\Mutation\Cart_Mutation::class,'GraphQL\\Executor\\ReferenceExecutor',Cart_Session_Checkout_Identity::class];
     public const CART_CUSTOMER_SOURCES=['function:wl_cart_customer_payload_resolver',\WPGraphQL\WooCommerce\Model\Customer::class,\WPGraphQL\WooCommerce\Type\WPObject\Customer_Type::class,'WPGraphQL\\Model\\Model','WP_User','function:wp_get_current_user','function:_wp_get_current_user'];
@@ -807,6 +850,24 @@ final class Cart_Session_Lifecycle {
     }
     public function qualify_cart_mutation_sources(): void {
         $this->qualify_cart_query_sources();foreach(self::CART_MUTATION_SOURCES as $source){$this->qualified_source($source);}foreach(self::CART_MUTATION_EMPTY_HOOKS as $hook){$this->assert_packlink_empty($hook);}
+    }
+    /** Native Stripe is inert here only while subscriptions are unavailable. */
+    private function assert_cart_shipping_address_dependency(): void {
+        $hook='woocommerce_cart_needs_shipping_address';if(!array_key_exists($hook,$GLOBALS['wp_filter'])){return;}$registry=$GLOBALS['wp_filter'][$hook];
+        if(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'){$this->reject();}
+        $rows=$registry->callbacks;
+        foreach($rows as $priority=>$entries){foreach($entries as $entry){$callback=$entry['function']??null;
+            if($priority!==11||($entry['accepted_args']??null)!==1||!is_array($callback)||count($callback)!==2||!is_object($callback[0])
+                ||get_class($callback[0])!=='WC_Stripe_Express_Checkout_Element'||$callback[1]!=='filter_cart_needs_shipping_address'
+                ||!$this->qualified_callback($hook,$callback,11,1)){$this->reject();}
+            $helper=$callback[0]->express_checkout_helper??null;
+            if(!is_object($helper)||get_class($helper)!=='WC_Stripe_Express_Checkout_Helper'){$this->reject();}
+            $this->qualify_packlink_source('WC_Stripe_Express_Checkout_Helper');
+            if(class_exists('WC_Subscriptions_Product')){$this->reject();}
+            // Autoload may mutate registries or source files; no approval crosses it.
+            $this->cohort(false);$this->qualify_packlink_source('WC_Stripe_Express_Checkout_Helper');
+            if(($GLOBALS['wp_filter'][$hook]??null)!==$registry||$registry->callbacks!==$rows||$callback[0]->express_checkout_helper!==$helper){$this->reject();}
+        }}
     }
     private function assert_cart_query_empty_dependencies(): void {
         foreach(self::CART_QUERY_EMPTY_HOOKS as $hook){$registry=$GLOBALS['wp_filter'][$hook]??null;if(array_key_exists($hook,$GLOBALS['wp_filter'])&&(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'||$registry->callbacks!==[])){$this->reject();}}
@@ -855,8 +916,69 @@ final class Cart_Session_Lifecycle {
     private function required_packlink_scope(): Cart_Session_Packlink_Scope {
         $this->cohort(false);if(!$this->packlink_binding||!$this->packlink_scope){$this->reject();}return $this->packlink_scope;
     }
-    public function packlink_shipping_classes($classes){$this->require_tail('woocommerce_shipping_methods','packlink_shipping_classes');return $this->required_packlink_scope()->shipping_classes($classes);}
-    public function packlink_loaded_methods($package): void {$this->require_tail('woocommerce_load_shipping_methods','packlink_loaded_methods');if(!is_array($package)){$this->reject();}$this->required_packlink_scope()->loaded_methods($package);}
+    /** Configuration is resolved once, before the MU driver acquires its transaction. */
+    public function preflight_shipping_configuration(): void {
+        $this->cohort(false);
+        if(!$this->installed||$this->terminal||!$this->shipping_count||$this->handler->has_owned_scope()||\WC()->session!==$this->handler
+            ||(\WC()->cart??null)!==null||(\WC()->customer??null)!==null||$this->packlink_scope!==null){$this->reject();}
+        foreach(Cart_Session_Method_Count::SOURCES as $source){$this->qualify_packlink_source($source);}
+        $temporary=!$this->packlink_binding_attempted;
+        if($temporary){foreach(['woocommerce_shipping_methods'=>'packlink_shipping_classes','woocommerce_load_shipping_methods'=>'packlink_loaded_methods'] as $hook=>$method){add_filter($hook,[$this,$method],PHP_INT_MAX,1);}}
+        try{$this->shipping_count->run();$this->cohort(false);}
+        finally{
+            if($this->packlink_scope?->mode()==='configuration'){$this->end_packlink_scope($this->packlink_scope);}
+            if($temporary){foreach(['woocommerce_shipping_methods'=>'packlink_shipping_classes','woocommerce_load_shipping_methods'=>'packlink_loaded_methods'] as $hook=>$method){remove_filter($hook,[$this,$method],PHP_INT_MAX);}}
+        }
+    }
+    public function assert_shipping_configuration(): void {
+        $this->cohort(false);if(!$this->shipping_count){$this->reject();}$this->shipping_count->assert_configuration();
+    }
+    /** Reached empty configuration hooks cannot dispatch foreign code with owner-only all. */
+    public function assert_shipping_configuration_empty_dependency(string $hook): void {
+        if(!$this->shipping_count?->active()){$this->reject();}
+        $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
+        if($all instanceof \WP_Hook&&get_class($all)==='WP_Hook'&&$all->callbacks===[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){
+            $this->empty_hook_state();
+            if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure();}
+        }else{$this->cohort(false);}
+        $this->assert_packlink_empty($hook);
+    }
+    public function assert_shipping_count_dependencies(?array $hooks=null): void {
+        $this->cohort(false);foreach($hooks??Cart_Session_Method_Count::HOOKS as $hook){
+            if($this->shipping_count?->active()&&in_array($hook,Cart_Session_Method_Count::READ_CALLBACK_HOOKS,true)){$this->assert_shipping_configuration_callbacks([$hook]);}
+            else{$this->assert_packlink_empty($hook);}
+        }
+    }
+    /** Native option helpers use the existing explicit reviewed callback admission. */
+    public function assert_shipping_count_write_dependencies(): void {
+        $this->cohort(false);$this->assert_shipping_configuration_callbacks(Cart_Session_Method_Count::write_hooks());
+    }
+    private function assert_shipping_configuration_callbacks(array $hooks): void {
+        foreach($hooks as $hook){
+            $registry=$GLOBALS['wp_filter'][$hook]??null;if($registry===null){continue;}
+            if(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'){$this->reject();}
+            foreach($registry->callbacks as $priority=>$rows){foreach($rows as $row){$callback=$row['function']??null;$arity=$row['accepted_args']??null;
+                if(!is_int($priority)||!is_int($arity)||(!$this->owned_callback($hook,$callback,$priority,$arity)&&!$this->qualified_callback($hook,$callback,$priority,$arity))){$this->reject();}
+            }}
+        }
+    }
+    public function packlink_shipping_classes($classes){
+        $this->require_tail('woocommerce_shipping_methods','packlink_shipping_classes');
+        if($this->shipping_count?->active()){
+            $classes=$this->shipping_count->shipping_classes($classes);
+            if(!$this->packlink_binding_attempted){return $classes;}
+            if($this->packlink_scope===null){
+                $this->qualify_packlink_source(Cart_Session_Packlink_Scope::class);
+                $this->packlink_scope=new Cart_Session_Packlink_Scope($this,$this->handler,$this->packlink_binding,'configuration',null,null);
+            }
+        }
+        return $this->required_packlink_scope()->shipping_classes($classes);
+    }
+    public function packlink_loaded_methods($package): void {
+        $this->require_tail('woocommerce_load_shipping_methods','packlink_loaded_methods');if(!is_array($package)){$this->reject();}
+        if($this->shipping_count?->active()){$this->shipping_count->loaded_methods($package);if(!$this->packlink_binding_attempted){return;}}
+        $this->required_packlink_scope()->loaded_methods($package);
+    }
     public function packlink_after_rates($package,$method): void {$this->require_tail('woocommerce_after_get_rates_for_package','packlink_after_rates');if(!is_array($package)){$this->reject();}$this->required_packlink_scope()->after_rates($package,$method);}
     public function packlink_zone_store($store){$this->require_tail('woocommerce_shipping-zone_data_store','packlink_zone_store');$this->required_packlink_scope()->assert_native_loader();if($store!=='WC_Shipping_Zone_Data_Store'){$this->reject();}$this->qualify_packlink_source($store);return $store;}
     public function packlink_rates_enter($rates,$package){try{$this->cohort(false);if(!is_array($rates)||!is_array($package)){$this->reject();}$this->required_packlink_scope()->rates_noop_enter($rates,$package);return $rates;}catch(\Throwable $error){$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}}
@@ -1327,6 +1449,20 @@ final class Cart_Session_Lifecycle {
 	}
 
 	/** Exact known writers only; preserve every unrelated object and callback. */
+	private function retire_frozen_writer( string $hook, \WP_Hook $registry, int $priority, $id, array $entry ): void {
+		if ( ! isset( $this->frozen[$hook], $this->dispatch_baseline[0][$hook] )
+			|| $this->frozen[$hook][0] !== $registry || $this->dispatch_baseline[0][$hook][1] !== $registry
+			|| ( $this->dispatch_baseline[0][$hook][2][$priority][$id] ?? null ) !== $entry ) { return; }
+		$expected = [ $priority, $id, $entry['accepted_args'], $entry['function'] ];
+		$index = array_search( $expected, $this->frozen[$hook][1], true );
+		if ( false === $index ) { return; }
+		// Subtract only the exact admitted row we removed; never adopt live drift.
+		unset( $this->frozen[$hook][1][$index], $this->dispatch_baseline[0][$hook][2][$priority][$id] );
+		$this->frozen[$hook][1] = array_values( $this->frozen[$hook][1] );
+		if ( [] === $this->dispatch_baseline[0][$hook][2][$priority] ) { unset( $this->dispatch_baseline[0][$hook][2][$priority] ); }
+	}
+
+	/** Exact known writers only; preserve every unrelated object and callback. */
 	public function close_writers(): void {
 		$writers = [ [ $this->handler, 'save_data', 'shutdown' ] ];
 		if ( null !== $this->customer ) { $writers[] = [ $this->customer, 'save', 'shutdown' ]; }
@@ -1349,8 +1485,10 @@ final class Cart_Session_Lifecycle {
 			$registry = $GLOBALS['wp_filter'][ $hook ] ?? null;
 			if ( ! $registry instanceof \WP_Hook ) { continue; }
 			foreach ( $registry->callbacks as $priority => $callbacks ) {
-				foreach ( $callbacks as $entry ) {
-					if ( ( $entry['function'] ?? null ) === [ $object, $method ] ) { remove_action( $hook, [ $object, $method ], (int) $priority ); }
+				foreach ( $callbacks as $id => $entry ) {
+					if ( ( $entry['function'] ?? null ) === [ $object, $method ] && remove_action( $hook, [ $object, $method ], (int) $priority ) ) {
+						$this->retire_frozen_writer( $hook, $registry, (int) $priority, $id, $entry );
+					}
 				}
 			}
 		}

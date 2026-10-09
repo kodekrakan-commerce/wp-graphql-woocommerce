@@ -2,7 +2,7 @@
 /**
  * Focused composed regression: ACTUAL handler + operation + lifecycle + HTTP;
  * genuine plugin.php/WP_Hook, InstrumentSchema/WPMutationType and Executor.
- * Pinned controlled WC/Router/SQL/cache/auth adapter, no site/DB/payment proof.
+ * Pinned controlled WC/Router/SQL/cache/auth/count adapter, no site/DB/payment proof.
  * Configure WL_WORDPRESS_SOURCE, WL_WOOCOMMERCE_SOURCE, WL_WPGRAPHQL_SOURCE,
  * WL_MU_PLUGINS_SOURCE. Native subprocesses permit real emit/exit/shutdown.
  * --cli-only skips the localhost server; it does not claim HTTP header proof.
@@ -13,10 +13,10 @@ const INTEGRATION_STORAGE_PINS=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4'
 ];
-const INTEGRATION_FIXTURE_SHA = '7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02';
+const INTEGRATION_FIXTURE_SHA = 'c50b6ca40e74ec1d5611f21aee4f34779c7e2065783ee33adb200a880f13b1eb';
 const INTEGRATION_ADAPTER_SHA = 'e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c';
-const INTEGRATION_LIFECYCLE_SHA = 'b6eddb299bc43218272dfaa85ac7d954e93f5c6b782d88c01fd70944d3c1137b';
-const INTEGRATION_HANDLER_SHA = '294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe';
+const INTEGRATION_LIFECYCLE_SHA = 'e57a901b9a0f7de3d61d2c0d25fd9febbe6eb839bf97366ed5bb14266902385c';
+const INTEGRATION_HANDLER_SHA = '382e3e07a9d32bfe95187e4b8fe3baf1ab04756e36f8dffffda60c6945406a75';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 putenv('WL_INTEGRATION_STORAGE_PINS='.json_encode(INTEGRATION_STORAGE_PINS));
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
@@ -35,7 +35,7 @@ $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Execu
 if ( ! hash_equals( INTEGRATION_RESULT_SHA, hash_file( 'sha256', $source_files['ExecutionResult'] ) ) ) { fwrite( STDERR, "Reviewed native ExecutionResult source differs.\n" ); exit( 2 ); }
 $source_before = array_map( fn( $file ) => hash_file( 'sha256', $file ), $source_files );
 putenv( 'WL_INTEGRATION_FIXTURE_SHA=' . INTEGRATION_FIXTURE_SHA ); putenv( 'WL_INTEGRATION_ADAPTER_SHA=' . INTEGRATION_ADAPTER_SHA ); putenv( 'WL_INTEGRATION_HANDLER_SHA=' . INTEGRATION_HANDLER_SHA );
-putenv('WL_INTEGRATION_OPERATION_SHA=db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10');
+putenv('WL_INTEGRATION_OPERATION_SHA=4920ed4aa9af9e61f1dc1ac4d0225467b527e75d33930e5fa47af979e7d0eddc');
 putenv( 'WL_INTEGRATION_RESULT_SHA=' . INTEGRATION_RESULT_SHA );
 putenv( 'WL_INTEGRATION_LIFECYCLE_SHA=' . INTEGRATION_LIFECYCLE_SHA );
 if ( ! hash_equals( INTEGRATION_LIFECYCLE_SHA, hash_file( 'sha256', $source_files['lifecycle'] ) ) ) { fwrite( STDERR, "Fixed lifecycle source differs.\n" ); exit( 2 ); }
@@ -58,7 +58,7 @@ function integration_child( $case ) {
 	} finally { unlink( $ledger ); }
 }
 function integration_no_flush( $state ) {
-	integration_expect( true === $state['creation_order'] && true === $state['terminal'] && 0 === $state['writes'] && true === $state['row_preserved'] );
+	integration_expect( true === $state['creation_order'] && true === $state['terminal'] && 0 === $state['writes'] && true === $state['row_preserved'] && true === $state['markers_preserved'] );
 	foreach ( [ 'customer.save', 'cart.set_session', 'cart.persistent', 'cart.cookies', 'cart.calculate', 'db-write', 'timestamp-write', 'cache-write', 'cookie-emitted' ] as $event ) { integration_expect( ! in_array( $event, $state['events'], true ) ); }
 }
 function integration_assert_rejection( $response, $state, $code = 'WL_CART_SESSION_TRANSITION_INVALID' ) {
@@ -71,6 +71,9 @@ foreach ( ['guest','token'] as $credential ) {
         integration_expect(true===$response['ready'] && null===$response['code']);
         integration_expect(1===count(array_filter($state['calls'],fn($c)=>$c==='qualify')) && 1===count(array_filter($state['calls'],fn($c)=>$c==='begin')));
         integration_expect(array_search('qualify',$state['calls'],true)<array_search('begin',$state['calls'],true) && true===$state['terminal']);
+        integration_expect(false!==array_search('scope-begin',$state['events'],true)
+            &&array_search('controlled.shipping-preflight',$state['events'],true)<array_search('scope-begin',$state['events'],true)
+            && 1===count(array_filter($state['events'],fn($event)=>$event==='controlled.shipping-preflight')));
     });
     foreach ( ['missing','throw'] as $capability ) {
         integration_case( 'actual lifecycle '.$capability.' capability cannot begin for '.$credential, function () use ($capability,$credential) {
@@ -80,16 +83,22 @@ foreach ( ['guest','token'] as $credential ) {
         });
     }
 }
-integration_case( 'ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release', function () {
+integration_case( 'unadmitted synthetic cart callback cannot produce data, token or flush', function () {
 	[ $response, $state ] = integration_child( 'ordinary-success' );
-	integration_expect( true === $response['data']['addToCart']['success'] && is_string( $response['data']['addToCart']['customer']['sessionToken'] ) && true === $state['creation_order'] && true === $state['terminal'] && false === $state['rejection'] );
-	integration_expect( 1 === $state['writes'] && 1 === count( array_filter( $state['calls'], fn( $call ) => 'release' === $call ) ) && ! in_array( 'abort', $state['calls'], true ) );
-	$events = array_values( array_filter( $state['events'], fn( $event ) => in_array( $event, [ 'callback.addToCart', 'customer.save', 'cart.set_session', 'cart.persistent', 'cart.cookies', 'db-write', 'scope-seal', 'scope-release' ], true ) ) );
-	integration_expect( [ 'callback.addToCart', 'customer.save', 'cart.set_session', 'cart.persistent', 'cart.cookies', 'db-write', 'scope-seal', 'scope-release' ] === $events );
+	integration_assert_rejection($response,$state,'WL_CART_SESSION_UNAVAILABLE');
+	integration_expect(!in_array('callback.addToCart',$state['events'],true)&&false===$state['partial_data_before_terminal']&&false===$state['partial_token_before_terminal']);
 } );
-integration_case( 'existing valid token survives frozen registry then native cart-cookie hook and checked flush', function () {
+integration_case( 'controlled response success exercises actual prepared token, flush, recording SQL, seal and release', function () {
+	[ $response, $state ] = integration_child( 'controlled-response-success' );
+	integration_expect( true === $response['data']['controlledResponse']['success'] && is_string( $response['data']['controlledResponse']['customer']['sessionToken'] ) && true === $state['creation_order'] && true === $state['terminal'] && false === $state['rejection'] );
+	integration_expect( 1 === $state['writes'] && 1 === count( array_filter( $state['calls'], fn( $call ) => 'release' === $call ) ) && ! in_array( 'abort', $state['calls'], true ) );
+	$events = array_values( array_filter( $state['events'], fn( $event ) => in_array( $event, [ 'callback.controlledResponse', 'customer.save', 'cart.set_session', 'cart.persistent', 'cart.cookies', 'db-write', 'scope-seal', 'scope-release' ], true ) ) );
+	integration_expect( [ 'callback.controlledResponse', 'customer.save', 'cart.set_session', 'cart.persistent', 'cart.cookies', 'db-write', 'scope-seal', 'scope-release' ] === $events );
+	integration_expect(!in_array('callback.addToCart',$state['events'],true));
+} );
+integration_case( 'controlled response retains valid token through native cookie hook and checked flush', function () {
 	[ $response, $state ] = integration_child( 'existing-token-cart-cookie' );
-	integration_expect( true === ( $response['data']['addToCart']['success'] ?? null ) && is_string( $response['data']['addToCart']['customer']['sessionToken'] ?? null ) );
+	integration_expect( true === ( $response['data']['controlledResponse']['success'] ?? null ) && is_string( $response['data']['controlledResponse']['customer']['sessionToken'] ?? null ) );
 	integration_expect( true === $state['cookie_registry_stable'] && true === $state['cookie_issuance_preserved'] && true === $state['cookie_token_policy'] );
 	integration_expect( 0 === $state['translations'] && false === $state['rejection'] && true === $state['terminal'] && 1 === $state['writes'] );
 	integration_expect( ! in_array( 'abort', $state['calls'], true ) && 1 === count( array_filter( $state['calls'], fn( $call ) => 'release' === $call ) ) );
@@ -101,11 +110,24 @@ foreach ( [ 'mixed-login-first', 'mixed-cart-first' ] as $case ) {
 		foreach ( [ 'callback.login', 'callback.addToCart' ] as $event ) { integration_expect( ! in_array( $event, $state['events'], true ) ); }
 	} );
 }
-integration_case( 'trusted later final-input hold drops actual earlier sibling data and token without flush', function () {
+integration_case( 'mixed cart and checkout roots reject before token, input callback or effects', function () {
 	[ $response, $state ] = integration_child( 'later-filtered-input' ); integration_assert_rejection( $response, $state );
-	integration_expect( true === $state['rejection'] && true === $state['partial_data_before_terminal'] && true === $state['partial_token_before_terminal'] );
-	integration_expect( in_array( 'callback.addToCart', $state['events'], true ) && in_array( 'trusted.checkout.input', $state['events'], true ) && ! in_array( 'callback.checkout', $state['events'], true ) && 1 === count( array_filter( $state['calls'], fn( $call ) => 'abort' === $call ) ) );
+	integration_expect( true === $state['rejection'] && false === $state['partial_data_before_terminal'] && false === $state['partial_token_before_terminal'] );
+	foreach ( [ 'callback.addToCart', 'callback.checkout', 'trusted.checkout.input', 'token-built' ] as $event ) { integration_expect( ! in_array( $event, $state['events'], true ) ); }
+	integration_expect( 1 === count( array_filter( $state['calls'], fn( $call ) => 'abort' === $call ) ) );
 } );
+integration_case( 'controlled read-only response fault withholds actual earlier data and prepared token', function () {
+	[ $response, $state ] = integration_child( 'controlled-response-rejection' ); integration_assert_rejection( $response, $state );
+	integration_expect( true === $state['rejection'] && true === $state['partial_data_before_terminal'] && true === $state['partial_token_before_terminal'] );
+	integration_response_token_before_fault( $state );
+	integration_expect( 1 === count( array_filter( $state['calls'], fn( $call ) => 'abort' === $call ) ) );
+} );
+function integration_response_token_before_fault( $state ) {
+	$token = array_search( 'response.controlled_token', $state['events'], true );
+	$fault = array_search( 'response.controlled_fault', $state['events'], true );
+	integration_expect( false !== $token && false !== $fault && $token < $fault );
+	foreach ( [ 'callback.addToCart', 'callback.checkout', 'trusted.checkout.input' ] as $event ) { integration_expect( ! in_array( $event, $state['events'], true ) ); }
+}
 foreach ( [ 'native-rejection', 'native-rejection-throw', 'native-rejection-health', 'native-rejection-cohort',
 	'native-rejection-empty', 'native-rejection-malformed', 'native-rejection-raw-errors', 'native-rejection-error-object',
 	'native-rejection-subclass', 'native-rejection-json-object', 'native-rejection-source' ] as $case ) {
@@ -113,6 +135,7 @@ foreach ( [ 'native-rejection', 'native-rejection-throw', 'native-rejection-heal
 		[ $response, $state ] = integration_child( $case );
 		integration_assert_rejection( $response, $state, 'native-rejection' === $case ? 'WL_CART_SESSION_TRANSITION_INVALID' : 'WL_CART_SESSION_UNAVAILABLE' );
 		integration_expect( true === $state['partial_data_before_terminal'] && true === $state['partial_token_before_terminal'] && 0 === $state['discarded_serialize_calls'] );
+		integration_response_token_before_fault( $state );
 		$not_formatted = in_array( $case, [ 'native-rejection-subclass', 'native-rejection-json-object', 'native-rejection-source' ], true );
 		integration_expect( ( $not_formatted ? 0 : 1 ) === $state['format_calls'] && ! $not_formatted === $state['format_owned'] );
 		if ( ! in_array( $case, [ 'native-rejection-subclass', 'native-rejection-json-object' ], true ) ) {
@@ -177,8 +200,8 @@ else {
 			$body = file_get_contents( 'http://' . $address . '/?case=existing-token-cart-cookie', false, stream_context_create( [ 'http' => [ 'ignore_errors' => true, 'timeout' => 5 ] ] ) );
 			$headers = $http_response_header ?? []; $map = []; integration_expect( str_contains( $headers[0] ?? '', ' 200 ' ) );
 			foreach ( array_slice( $headers, 1 ) as $header ) { $parts = explode( ':', $header, 2 ); if ( 2 === count( $parts ) ) { $map[strtolower( $parts[0] )][] = trim( $parts[1] ); } }
-			$response = json_decode( $body, true ); $token = $response['data']['addToCart']['customer']['sessionToken'] ?? null;
-			integration_expect( true === ( $response['data']['addToCart']['success'] ?? null ) && is_string( $token ) && [ $token ] === ( $map['woocommerce-session'] ?? [] ) );
+			$response = json_decode( $body, true ); $token = $response['data']['controlledResponse']['customer']['sessionToken'] ?? null;
+			integration_expect( true === ( $response['data']['controlledResponse']['success'] ?? null ) && is_string( $token ) && [ $token ] === ( $map['woocommerce-session'] ?? [] ) );
 			integration_expect( [ 'synthetic-auth' ] === ( $map['authorization'] ?? [] ) && ! isset( $response['errors'] ) );
 		} );
 	} catch ( Throwable $ignored ) { integration_case( 'native localhost fixture startup', fn() => integration_expect( false ) ); }
