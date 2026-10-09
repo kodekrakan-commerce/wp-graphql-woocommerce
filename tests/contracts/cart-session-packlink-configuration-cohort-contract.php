@@ -9,6 +9,7 @@ namespace WPGraphQL\WooCommerce\Utils {
   public function is_cart_operation_callback($hook,$callback,$priority,$arguments):bool{return false;}
   public function has_cart_coupon_invocation():bool{return false;}
   public function has_cart_quote_invocation():bool{return false;}
+  public function has_owned_scope():bool{return false;}
  }
  final class Cart_Session_Error extends \RuntimeException {public const UNAVAILABLE='WL_CART_SESSION_UNAVAILABLE';}
 }
@@ -22,16 +23,22 @@ namespace {
  use WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count as Count;
  use WPGraphQL\WooCommerce\Utils\Cart_Session_Packlink_Scope as Scope;
  function configuration_known($value){++$GLOBALS['configuration_calls'];return $value;}
+ function configuration_foreign($value){++$GLOBALS['configuration_calls'];return $value;}
+ class Configuration_Receiver {public function known($value){++$GLOBALS['configuration_calls'];return $value;}}
+ function WC(){return $GLOBALS['configuration_woo'];}
+ // Controlled native entry name provides the actual Method Count run/dispatch frame;
+ // no native count/cache implementation is claimed by this pre-effect negative control.
+ function wc_get_shipping_method_count($include_legacy=false){apply_filters($GLOBALS['configuration_reached_hook'],[]);return 0;}
  function configuration_field($object,$field,$value):void{(new ReflectionProperty($object,$field))->setValue($object,$value);}
  function configuration_call($object,$method,...$args){return (new ReflectionMethod($object,$method))->invoke($object,...$args);}
  function configuration_expect($value):void{if(!$value){throw new RuntimeException('Configuration cohort assertion');}}
- function configuration_cohort_fixture(array $explicit=[]):array {
+ function configuration_cohort_fixture(array $explicit=[],string $registered_hook='get_terms'):array {
   $GLOBALS['wp_filter']=[];$GLOBALS['wp_current_filter']=[];$GLOBALS['configuration_calls']=0;
   $handler=new \WPGraphQL\WooCommerce\Utils\QL_Session_Handler();$life=(new ReflectionClass(Lifecycle::class))->newInstanceWithoutConstructor();
   configuration_field($life,'handler',$handler);configuration_field($life,'packlink_binding_attempted',true);
   $sources=[];foreach([Lifecycle::class,get_class($handler),'WP_Hook'] as $class){$sources[$class]=hash_file('sha256',(new ReflectionClass($class))->getFileName());}
   configuration_field($life,'sources',$sources);
-  $record=['hook'=>'get_terms','priority'=>10,'accepted_args'=>1,'kind'=>'function','function'=>'configuration_known','sha256'=>hash_file('sha256',__FILE__),'stable_registry'=>true,'nonstreaming'=>true];
+  $record=['hook'=>$registered_hook,'priority'=>10,'accepted_args'=>1,'kind'=>'function','function'=>'configuration_known','sha256'=>hash_file('sha256',__FILE__),'stable_registry'=>true,'nonstreaming'=>true];
   if($explicit){$record['requires_empty_hooks']=$explicit;}
   configuration_field($life,'manifest',[$record]);configuration_call($life,'collect_empty_hooks');
   add_filter('all',[$life,'guard_sanitizer_dispatch'],PHP_INT_MIN,1);
@@ -67,6 +74,50 @@ namespace {
   configuration_call($life,'cohort',false);$scope=(new ReflectionClass(Scope::class))->newInstanceWithoutConstructor();configuration_field($scope,'mode','ordinary');configuration_field($life,'packlink_scope',$scope);
   configuration_denied(static fn()=>apply_filters('get_terms',[]),$handler);
  };
+ $registration=['woocommerce_shipping_packages','woocommerce_product_get_weight','woocommerce_product_get_width','woocommerce_product_get_height','woocommerce_product_get_length','upload_dir','wp_get_object_terms','extra_plugin_headers'];
+ $cases['registration-only list is exact and does not enter count read authority']=static function()use($registration){
+  configuration_expect((new ReflectionClass(Lifecycle::class))->getConstant('PACKLINK_REGISTRATION_ONLY_HOOKS')===$registration&&array_intersect($registration,Count::READ_CALLBACK_HOOKS)===[]);
+ };
+ foreach($registration as $hook){
+  $cases[$hook.' reviewed registration is admitted and permanently observed']=static function()use($hook){
+   [$life,$handler]=configuration_cohort_fixture([],$hook);add_filter($hook,'configuration_known',10,1);
+   configuration_call($life,'cohort',false);$empty=(new ReflectionProperty($life,'empty_hooks'))->getValue($life);
+   configuration_expect(!in_array($hook,$empty,true)&&in_array($hook,configuration_call($life,'cohort_hooks'),true)&&!$handler->failed&&$GLOBALS['configuration_calls']===0);
+  };
+  $cases[$hook.' explicit manifest emptiness still refuses registration']=static function()use($hook){
+   [$life,$handler]=configuration_cohort_fixture([$hook],$hook);add_filter($hook,'configuration_known',10,1);
+   configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+  };
+  $cases[$hook.' configuration reach refuses before reviewed callback']=static function()use($hook){
+   [$life,$handler]=configuration_cohort_fixture([],$hook);add_filter($hook,'configuration_known',10,1);configuration_call($life,'cohort',false);
+   $GLOBALS['configuration_woo']=(object)['session'=>$handler,'cart'=>null,'customer'=>null];$GLOBALS['configuration_reached_hook']=$hook;
+   $count=new Count($life,$handler);configuration_field($life,'shipping_count',$count);
+   configuration_denied(static fn()=>$count->run(),$handler);configuration_expect(!$count->active());
+  };
+  $cases[$hook.' protected pricing reach refuses before reviewed callback']=static function()use($hook){
+   [$life,$handler]=configuration_cohort_fixture([],$hook);add_filter($hook,'configuration_known',10,1);configuration_call($life,'cohort',false);
+   $scope=(new ReflectionClass(Scope::class))->newInstanceWithoutConstructor();configuration_field($scope,'mode','ordinary');configuration_field($life,'packlink_scope',$scope);
+   configuration_denied(static fn()=>apply_filters($hook,[]),$handler);
+  };
+ }
+ foreach(['foreign','source','arity'] as $bad){$cases['registration-only '.$bad.' descriptor fails before effects']=static function()use($bad){
+  [$life,$handler]=configuration_cohort_fixture([],'extra_plugin_headers');
+  if($bad==='source'){$manifest=(new ReflectionProperty($life,'manifest'))->getValue($life);$manifest[0]['sha256']=str_repeat('0',64);configuration_field($life,'manifest',$manifest);}
+  add_filter('extra_plugin_headers',$bad==='foreign'?'configuration_foreign':'configuration_known',10,$bad==='arity'?2:1);
+  configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+ };}
+ $cases['registration-only same-class receiver replacement loses admission']=static function(){
+  [$life,$handler]=configuration_cohort_fixture([],'extra_plugin_headers');$receiver=new Configuration_Receiver();
+  $record=['hook'=>'extra_plugin_headers','priority'=>10,'accepted_args'=>1,'kind'=>'method','class'=>Configuration_Receiver::class,'method'=>'known','instance'=>true,'sha256'=>hash_file('sha256',__FILE__),'stable_registry'=>true,'nonstreaming'=>true];
+  configuration_field($life,'manifest',[$record]);add_filter('extra_plugin_headers',[$receiver,'known'],10,1);configuration_call($life,'cohort',false);
+  remove_filter('extra_plugin_headers',[$receiver,'known'],10);add_filter('extra_plugin_headers',[new Configuration_Receiver(),'known'],10,1);
+  configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+ };
+ $cases['registration-only hook object replacement is retained in frozen checks']=static function(){
+  [$life,$handler]=configuration_cohort_fixture([],'extra_plugin_headers');add_filter('extra_plugin_headers','configuration_known',10,1);configuration_call($life,'cohort',true);
+  $GLOBALS['wp_filter']['extra_plugin_headers']=clone $GLOBALS['wp_filter']['extra_plugin_headers'];
+  configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+ };
  $failed=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $error){$failed[]=$name;fwrite(STDERR,$name.': '.$error->getMessage()."\n");}}
- echo json_encode(['suite'=>'packlink-configuration-cohort','cases'=>count($cases),'failed'=>$failed,'limits'=>'Actual Lifecycle finite empty/cohort lists, reviewed descriptor check and WP before-callback dispatch. Reflection-seeded handler/Scope mode and local source hashes are controlled. No active Pack bootstrap, count/preflight origin, constructor, native SQL/HTTP or pricing acceptance.'])."\n";exit($failed?1:0);
+ echo json_encode(['suite'=>'packlink-configuration-cohort','cases'=>count($cases),'failed'=>$failed,'limits'=>'Actual Lifecycle finite empty/cohort lists, reviewed descriptor/receiver checks, frozen registry checks, Method Count run/dispatch and WP before-callback dispatch. Handler/Scope mode, named count entry and local source hashes are controlled. No active Pack bootstrap, native count/cache implementation, constructor, native SQL/HTTP or pricing acceptance.'])."\n";exit($failed?1:0);
 }

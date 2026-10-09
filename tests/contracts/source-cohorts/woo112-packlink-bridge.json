@@ -920,7 +920,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "9072168faf5fb631d0bbc9f092b613811b86b3edc02c2571c81e8279cc33b7f6"
+      "sha256": "4f4dbf7c6bf4dc0b028cfb88c041151926014f06a280c139bfbd446e8386a55d"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
@@ -1542,5 +1542,136 @@
       "path": "wp-includes/functions.php",
       "sha256": "cac8a17e293df99f0683a88debd3ba5e5cce274183a4e9fd3c9f18375747f41c"
     }
-  }
+  },
+  "registration_only_callback_scope": "Exact native registrations may exist in the permanent Packlink cohort. All eight hooks remain forbidden before foreign callback execution during configuration and protected pricing; these descriptors grant no execution authority.",
+  "registration_only_callback_descriptors": [
+    {
+      "hook": "woocommerce_shipping_packages",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "9881c85670eb1eb8cdf67b56d4b3638618ea4ad322dd04945466bc7de39abee8",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Automattic\\WooCommerce\\Blocks\\Shipping\\ShippingController",
+      "method": "filter_shipping_packages",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_shipping_packages",
+      "priority": 11,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "9881c85670eb1eb8cdf67b56d4b3638618ea4ad322dd04945466bc7de39abee8",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Automattic\\WooCommerce\\Blocks\\Shipping\\ShippingController",
+      "method": "remove_shipping_if_no_address",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_product_get_weight",
+      "priority": -1000,
+      "accepted_args": 8,
+      "kind": "method",
+      "sha256": "85e8167a1da55357cf77dc9521ee953be91c872caa85543c0484478945fe98eb",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "WC_Deprecated_Filter_Hooks",
+      "method": "maybe_handle_deprecated_hook",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_product_get_width",
+      "priority": -1000,
+      "accepted_args": 8,
+      "kind": "method",
+      "sha256": "85e8167a1da55357cf77dc9521ee953be91c872caa85543c0484478945fe98eb",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "WC_Deprecated_Filter_Hooks",
+      "method": "maybe_handle_deprecated_hook",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_product_get_height",
+      "priority": -1000,
+      "accepted_args": 8,
+      "kind": "method",
+      "sha256": "85e8167a1da55357cf77dc9521ee953be91c872caa85543c0484478945fe98eb",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "WC_Deprecated_Filter_Hooks",
+      "method": "maybe_handle_deprecated_hook",
+      "instance": true
+    },
+    {
+      "hook": "woocommerce_product_get_length",
+      "priority": -1000,
+      "accepted_args": 8,
+      "kind": "method",
+      "sha256": "85e8167a1da55357cf77dc9521ee953be91c872caa85543c0484478945fe98eb",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "WC_Deprecated_Filter_Hooks",
+      "method": "maybe_handle_deprecated_hook",
+      "instance": true
+    },
+    {
+      "hook": "upload_dir",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "9429ae47760787c84156b9c29514294e49b0d4ec98856b43bb0a704435f82c1e",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "WC_Admin_Upload_Downloadable_Product",
+      "method": "upload_dir",
+      "instance": true
+    },
+    {
+      "hook": "wp_get_object_terms",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "function",
+      "sha256": "160a927cafe77d4288375beb614b0309615d2037a1a019e506ccb09aabec983e",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "function": "_post_format_wp_get_object_terms"
+    },
+    {
+      "hook": "extra_plugin_headers",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "function",
+      "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "function": "wc_enable_wc_plugin_headers"
+    },
+    {
+      "hook": "extra_plugin_headers",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "0fdf9f2a3f170b7a2efebaa3c4bd31902ac23a1a9cc14f3461535e17b972b7fd",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "Yoast\\WP\\SEO\\Initializers\\Plugin_Headers",
+      "method": "add_requires_yoast_seo_header",
+      "instance": true
+    },
+    {
+      "hook": "extra_plugin_headers",
+      "priority": 10,
+      "accepted_args": 1,
+      "kind": "method",
+      "sha256": "77b05b25b4f878d8bc9b1d4762cad5d104468b45fb287921b68460b2fe20ce82",
+      "stable_registry": true,
+      "nonstreaming": true,
+      "class": "WPGraphQL\\Admin\\Updates\\Updates",
+      "method": "enable_plugin_headers",
+      "instance": true
+    }
+  ]
 }
