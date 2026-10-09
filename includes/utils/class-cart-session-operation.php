@@ -63,6 +63,7 @@ final class Cart_Session_Operation {
 	private $checkout_seen_keys = [];
 	private $checkout_eligible_key;
     private bool $ordinary_checkout_operation=false;
+    private bool $ordinary_checkout_only=false;
 
 	public function __construct( $handler ) {
 		$this->handler = $handler;
@@ -107,11 +108,10 @@ final class Cart_Session_Operation {
 				$this->handler->detach_for_auth();
 			} else {
                 $selected=$this->selects_customer_token($info);
-                if(!$this->ordinary_checkout_operation||!$this->handler->defer_pending_checkout_preparation($this,$selected)) {
-					$this->handler->prepare_session_token();
-					if($selected){$this->handler->prepare_customer_session_token();}
-					$this->handler->complete_session_preparation();
-                }
+                if($this->ordinary_checkout_operation){$this->handler->defer_pending_checkout_preparation($this,$selected,$this->ordinary_checkout_only);}
+                $this->handler->prepare_session_token();
+                if($selected){$this->handler->prepare_customer_session_token();}
+                $this->handler->complete_session_preparation();
 			}
 		}
 		if ( $this->operation !== $info->operation || $this->schema !== $info->schema ) {
@@ -384,7 +384,7 @@ final class Cart_Session_Operation {
 		if ( $type === $info->schema->getMutationType() && 0 === (int) get_current_user_id() && 1 === count( $checkout_roots )
 			&& 'checkout' === current( $checkout_roots )[0]->name->value ) { $this->checkout_eligible_key = key( $checkout_roots ); }
 		foreach ($checkout_roots as $key=>$nodes) {
-            if($type===$info->schema->getMutationType()&&$nodes[0]->name->value==='checkout'){$this->ordinary_checkout_operation=true;}
+            if($type===$info->schema->getMutationType()&&$nodes[0]->name->value==='checkout'){$this->ordinary_checkout_operation=true;$this->ordinary_checkout_only=count($checkout_roots)===1;}
 			if ($nodes[0]->name->value === 'prepareGuestCartClaim') {
 				if ($type !== $info->schema->getMutationType() || count($checkout_roots) !== 1 || count($nodes) !== 1 || (int)get_current_user_id() !== 0) { $this->reject(); }
 				$this->claim_key=$key;

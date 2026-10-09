@@ -11,6 +11,7 @@ namespace WPGraphQL\WooCommerce\Utils {
   function blocks_ordinary_calculation(){return $this->ordinary_pending;}
   function get_ordinary_checkout(){return $this->ordinary_checkout;}
   function has_ordinary_checkout_cart_retirement(){return false;}
+  function ordinary_recovery_can_omit_writers(){return true;}
   function get_buy_now(){return $this->buy_now ?: null;}
   function fail_buy_now():never{$this->fail_checkout_order();}
   function protects_checkout_order(){return true;}

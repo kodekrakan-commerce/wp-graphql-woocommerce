@@ -22,7 +22,7 @@ final class OperationRecordingHandler {
 	/** Recording lifecycle boundary only; actual factory comparison must still run. */
 	public function assert_checkout_origin_boundary() { $this->calls[] = 'checkout-boundary'; }
 	public function reject_cart_operation() { $this->calls[] = 'reject'; if ( 'WL_CART_SESSION_UNAVAILABLE' === $this->failure ) { throw new Cart_Session_Error( $this->failure ); } $this->rejected = true; }
-	public function defer_pending_checkout_preparation($operation,$selected): bool { return false; } // No durable pending row in this recording boundary.
+	public function defer_pending_checkout_preparation($operation,$selected,$checkout_only): bool { return false; } // No durable pending row in this recording boundary.
 	public function prepare_session_token() { $this->calls[] = 'session'; }
 	public function prepare_customer_session_token() { $this->calls[] = 'customer'; }
 	public function complete_session_preparation() { $this->calls[] = 'complete'; }

@@ -104,6 +104,7 @@ class QL_Session_Handler extends WC_Session_Handler {
     private $ordinary_read_only_recovery=false;
     private bool $ordinary_preparation_deferred=false;
     private bool $ordinary_selected_customer_token=false;
+    private bool $ordinary_checkout_only=true;
     private $admitted_token=false;
     private $admitted_token_times;
 	private $login_claim_credential_expiry;
@@ -776,7 +777,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		if ( $this->token_prepared || $this->native_cookie_mode ) {
 			return;
 		}
-        if($this->ordinary_read_only_recovery){$this->prepared_token=$this->admitted_token;}else{$this->prepared_token = $this->sign_token();}
+        if($this->ordinary_read_only_recovery||$this->ordinary_preparation_deferred){$this->prepared_token=$this->admitted_token;}else{$this->prepared_token = $this->sign_token();}
 		$this->token_prepared = true;
 		if ( false === $this->prepared_token && ! $this->_has_token ) {
 			$this->quarantine( Cart_Session_Error::UNAVAILABLE );
@@ -789,7 +790,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		if ( ! $this->token_prepared && ! $this->native_cookie_mode ) {
 			throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
 		}
-        if($this->ordinary_read_only_recovery){$this->pending_expiration_update=null;return;}
+        if($this->ordinary_read_only_recovery||$this->ordinary_preparation_deferred){$this->pending_expiration_update=null;return;}
 		if ( null !== $this->pending_expiration_update ) {
 			$this->update_session_timestamp( $this->_customer_id, $this->pending_expiration_update );
 			$this->pending_expiration_update = null;
@@ -903,7 +904,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		$this->prepare_session_token();
 		try {
 			$token = apply_filters( 'graphql_customer_session_token', $this->prepared_token );
-            if($this->ordinary_read_only_recovery&&$token!==null&&$token!==false&&$token!==$this->admitted_token){$this->fail_checkout_order();}
+            if(($this->ordinary_read_only_recovery||$this->ordinary_preparation_deferred)&&$token!==null&&$token!==false&&$token!==$this->admitted_token){$this->fail_checkout_order();}
 			if ( null !== $token && false !== $token ) {
 				if ( ! is_string( $token ) || '' === $token ) {
 					throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
@@ -1241,26 +1242,27 @@ class QL_Session_Handler extends WC_Session_Handler {
 		$this->ordinary_checkout=new Cart_Session_Ordinary_Checkout($this,$this->owned_storage,$this->owned_lifecycle);
 		$this->ordinary_checkout->admit($data); return $this->ordinary_checkout;
 	}
-    /** Actual operation coordinator defers only pending checkout preparation. */
-    public function defer_pending_checkout_preparation(Cart_Session_Operation $operation,bool $selected_customer_token): bool {
+    /** Actual coordinator retains original capabilities and defers pending checkout renewal. */
+    public function defer_pending_checkout_preparation(Cart_Session_Operation $operation,bool $selected_customer_token,bool $checkout_only): bool {
         $this->assert_session_ready();$this->assert_owned_scope();
         if($this->owned_operation!==$operation||$this->auth_detached){$this->fail_checkout_order();}
         if($this->ordinary_pending===false){return false;}
         if($this->ordinary_preparation_deferred||$this->token_prepared||$this->customer_token_prepared){$this->fail_checkout_order();}
-        $this->ordinary_preparation_deferred=true;$this->ordinary_selected_customer_token=$selected_customer_token;return true;
+        $this->ordinary_preparation_deferred=true;$this->ordinary_selected_customer_token=$selected_customer_token;$this->ordinary_checkout_only=$checkout_only;return true;
     }
+    public function ordinary_recovery_can_omit_writers(): bool {return $this->ordinary_checkout_only;}
     /** Reuse only the original verified capability; no renewed TTL or dirty-session write. */
     public function retain_read_only_ordinary_recovery(Cart_Session_Ordinary_Checkout $scope): void {
         $this->assert_session_ready();$this->assert_owned_scope();
-        if($this->ordinary_checkout!==$scope||!$scope->read_only_recovery()||!is_string($this->admitted_token)||!is_array($this->admitted_token_times)||!$this->ordinary_pending_snapshot){$this->fail_checkout_order();}
+        if($this->ordinary_checkout!==$scope||!$scope->verified_recovery()||!is_string($this->admitted_token)||!is_array($this->admitted_token_times)||!$this->ordinary_pending_snapshot){$this->fail_checkout_order();}
         if($this->customer_token_prepared&&$this->prepared_customer_token!==false&&$this->prepared_customer_token!==$this->admitted_token){$this->fail_checkout_order();}
         $this->ordinary_read_only_recovery=true;$this->pending_expiration_update=null;
         $this->_session_issued=$this->admitted_token_times[0];$this->_session_expiration=$this->ordinary_pending_snapshot['snapshot']['expiry'];$this->_session_expiring=$this->admitted_token_times[1]-3600;
-        $this->prepared_token=false;$this->prepared_customer_token=false;$this->token_prepared=false;$this->customer_token_prepared=false;
         if($this->ordinary_preparation_deferred){
-            $this->prepare_session_token();
-            if($this->ordinary_selected_customer_token){$this->prepare_customer_session_token();}
-            $this->complete_session_preparation();$this->ordinary_preparation_deferred=false;
+            if(!$this->token_prepared||$this->prepared_token!==$this->admitted_token||($this->ordinary_selected_customer_token&&!$this->customer_token_prepared)){$this->fail_checkout_order();}
+            $this->ordinary_preparation_deferred=false;
+        }else{
+            $this->prepared_token=false;$this->prepared_customer_token=false;$this->token_prepared=false;$this->customer_token_prepared=false;
         }
     }
     /** A pending canonical attempt cannot enter native pricing, including pre-origin hydration. */

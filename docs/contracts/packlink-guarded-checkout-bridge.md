@@ -103,3 +103,18 @@ Only two product files change relative to `042ae31890ffdee234415c68883bd7001e902
 | --- | --- |
 | `includes/utils/class-cart-session-operation.php` | `08d68e7266b53444d3cd92bc79f1ce0887d81cde6ed4f5fc9d6271c94ba36f51` |
 | `includes/utils/class-ql-session-handler.php` | `f7d5fd1a31b592a7befc4fc39b51713f7019383165167377ea131ea3bf87c8ac` |
+
+
+## Mixed operation capability preservation
+
+Pending operations containing checkout prepare the ORIGINAL admitted token/customer capsules before any payload descendants, while deferring renewal/persistence. Verified recovery retains those same capsules; it does not reset them or rerun the customer-token filter. This preserves an earlier supported empty-input `updateCustomer` sibling and its selected token. Whole-response writer omission applies only when checkout is the sole effective mutation root. Other mixed operations retain their existing separately authorized sibling effects and response flushing; the read-only guarantee is scoped to checkout recovery and coordinator token/TTL work, not the entire mixed operation. No field reordering or general transaction staging was introduced.
+
+Recovery also compares the current native cart/session pure selections and coupons with the checked original persisted identity, without pricing/product getters. Cart/coupon changes by an earlier sibling refuse historical recovery. Five added composed mixed controls prove one original customer capsule/filter invocation, both selected descendant tokens, unchanged expiry/rows and no recovery after current native cart/session/coupon changes. Ordinary identity64 passes; twenty prior component suites and the actual session-operation runner remain required. Runtime acceptance remains root-owned.
+
+Only three product files change relative to `a9e9dfdf0c242386d73e46c67a72cf6e5b16e367`:
+
+| File | SHA256 |
+| --- | --- |
+| `includes/utils/class-cart-session-operation.php` | `b4b1c1ac0cbb89dad1e159c3e4e7272e6df2a27a288d4fe8461d6b23b7793896` |
+| `includes/utils/class-ql-session-handler.php` | `0ae6de1a2c4eafedf2ca29e9bc1eb626e83cfa1cbb4e04cb36376197598662c8` |
+| `includes/utils/class-cart-session-ordinary-checkout.php` | `04a6042130a5a620c23c984caa48da79ab3dfca294c0ad5f3fc93de3bbb6014a` |

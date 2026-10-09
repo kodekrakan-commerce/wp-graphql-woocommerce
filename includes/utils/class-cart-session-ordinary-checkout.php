@@ -26,7 +26,8 @@ final class Cart_Session_Ordinary_Checkout {
   try {$this->checkout_data=Cart_Session_Checkout_Input::copy($data);$this->input_sha256=Cart_Session_Checkout_Identity::input($this->checkout_data);}catch(\Throwable $error){$this->fail($error);}
  }
  public function blocks_calculation(): bool {return $this->record!==null;}
- public function read_only_recovery(): bool {return $this->recovery&&!$this->handler->has_ordinary_checkout_cart_retirement();}
+ public function verified_recovery(): bool {return $this->recovery&&!$this->handler->has_ordinary_checkout_cart_retirement();}
+ public function read_only_recovery(): bool {return $this->verified_recovery()&&$this->handler->ordinary_recovery_can_omit_writers();}
  /** Independent native cart projection before reservation or WC_Checkout creation. */
  public function prepare(array $data): void {
   $this->boundary();if($this->phase!=='preparing'||$this->proof!==null||$data!==$this->checkout_data||!$this->input_sha256){$this->fail();}
@@ -49,8 +50,8 @@ final class Cart_Session_Ordinary_Checkout {
   $this->boundary();if($this->phase!=='preparing'||$this->checkout_data===null||$this->proof!==null){$this->fail();}
   $state=$this->handler->ordinary_recovery_state();if($state===false){return null;}$r=$state['record'];
   if($r['schema']!==2||$r['order_id']<=0||$state['session']['snapshot']['expiry']<=time()||$r['input_sha256']!==$this->input_sha256){$this->fail();}
-  try {$identity=Cart_Session_Checkout_Identity::session($state['session']['data']);}catch(\Throwable $error){$this->fail($error);}
-  if($r['cart_identity_sha256']!==$identity||$r['fingerprint']!==Cart_Session_Checkout_Identity::fingerprint($r['proof'],$this->input_sha256,$identity)){$this->fail();}
+  try {$identity=Cart_Session_Checkout_Identity::session($state['session']['data']);$memory=Cart_Session_Checkout_Identity::cart($this->cart->get_cart(),$this->cart->get_applied_coupons());$session=Cart_Session_Checkout_Identity::cart($this->handler->get('cart',[]),$this->handler->get('applied_coupons',[]));}catch(\Throwable $error){$this->fail($error);}
+  if($memory!==$identity||$session!==$identity||$r['cart_identity_sha256']!==$identity||$r['fingerprint']!==Cart_Session_Checkout_Identity::fingerprint($r['proof'],$this->input_sha256,$identity)){$this->fail();}
   $this->record=$r;$this->proof=$r['proof'];$this->fingerprint=$r['fingerprint'];$this->cart_identity_sha256=$identity;
   $fresh=$this->fresh_readback();$this->assert_deferred($fresh);
   $data=$state['session']['data'];$awaiting=$data['order_awaiting_payment']??null;if(is_string($awaiting)&&ctype_digit($awaiting)&&$awaiting===(string)(int)$awaiting){$awaiting=(int)$awaiting;}
@@ -146,7 +147,7 @@ final class Cart_Session_Ordinary_Checkout {
   $this->boundary();if(!$this->success||$this->phase!=='returned'){$this->fail();}$fresh=$this->fresh_readback();
   if($this->outcome==='pending'){$this->assert_deferred($fresh);}elseif(!$fresh->is_paid()||$fresh->needs_payment()){$this->fail();}
   $receipts=$this->receipts($data['wl_checkout_summary_orders']??null);if(($receipts[$this->record['order_id']]??null)!==hash('sha256',$fresh->get_order_key('edit'))){$this->fail();}
-  if($this->read_only_recovery()){if(($this->handler->ordinary_recovery_state()['record']??null)!==$this->record){$this->fail();}return;}
+  if($this->verified_recovery()){if(($this->handler->ordinary_recovery_state()['record']??null)!==$this->record){$this->fail();}return;}
   if(!$this->cart->is_empty()){return;} // Non-retired deferral remains pending; never authorizes another order.
   $this->record=$this->storage->advance_ordinary_checkout($this->record,$this->record['order_id'],true,$data,$expiry);$this->phase='complete';
  }
