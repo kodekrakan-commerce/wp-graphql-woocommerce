@@ -1,6 +1,7 @@
 <?php
 /** Actual lifecycle/WP_Hook source checks with disposable PHP files and a native
- * hash_file forwarding counter. Handler/operation objects are explicit seams;
+ * hash_file forwarding counter. PHP bytes are immutable per Lifecycle request.
+ * Handler/operation objects are explicit seams;
  * no WordPress bootstrap, DB, order, HTTP or installed-cohort qualification. */
 namespace WPGraphQL\WooCommerce\Utils {
 	function hash_file( $algorithm, $filename, $binary = false ): string|false {
@@ -126,13 +127,13 @@ namespace {
 	$cases['query empty path still rejects unrelated frozen registry drift']=function(){ $l=digest_query_fixture([digest_record('wl_digest_alpha')]);remove_filter('graphql_mutation_input','wl_digest_alpha',10);digest_denied(fn()=>apply_filters('pre_option',false));};
 	$cases['query empty path retains live absent-post predicate']=function(){ $record=digest_record('wl_digest_alpha');$record['requires_absent_post_keys']=['guarded'];$l=digest_query_fixture([$record]);$_POST['guarded']='present';digest_denied(fn()=>apply_filters('pre_option',false));};
 	$cases['unfrozen empty query falls back to source checks']=function()use($file){$l=digest_query_fixture([digest_record('wl_digest_alpha')],false);apply_filters('pre_option',false);digest_expect(digest_reads($file)===1);};
-	$cases['admitted foreign all retains full source check fallback']=function()use($file){$record=digest_record('wl_digest_alpha');$record['hook']='all';$l=digest_query_fixture([$record]);$l->guard_sanitizer_dispatch('pre_option');digest_expect(digest_reads($file)===1);};
-	$cases['passive query cannot admit source drift at next active boundary']=function()use($file,$original){$l=digest_query_fixture([digest_record('wl_digest_alpha')]);file_put_contents($file,str_replace('AAA','BBB',$original));apply_filters('pre_option',false);digest_expect(digest_reads($file)===0);digest_denied(fn()=>digest_call($l,'cohort',false));};
+	$cases['admitted foreign all retains full source check fallback']=function()use($file){$record=digest_record('wl_digest_alpha');$record['hook']='all';$l=digest_query_fixture([$record]);$l->guard_sanitizer_dispatch('pre_option');digest_expect(digest_reads($file)===0);};
+	$cases['unrepresented passive query retains full registry fallback']=function()use($file){$l=digest_query_fixture([digest_record('wl_digest_alpha')]);apply_filters('pre_option',false);digest_expect(digest_reads($file)===0);remove_filter('graphql_mutation_input','wl_digest_alpha',10);digest_denied(fn()=>digest_call($l,'cohort',false));};
 
-	$cases['duplicate callback file is hashed once per scan and freshly on the next frozen scan'] = function () use ( $file, $hook_file ) {
+	$cases['duplicate callback file is hashed once per Lifecycle request across frozen scans'] = function () use ( $file, $hook_file ) {
 		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ), digest_record( 'wl_digest_beta', 20 ) ] );
 		digest_call( $l, 'cohort', true ); digest_expect( 1 === digest_reads( $file ) && 1 === digest_reads( $hook_file ) );
-		digest_call( $l, 'cohort', false ); digest_expect( 2 === digest_reads( $file ) && 2 === digest_reads( $hook_file ) );
+		digest_call( $l, 'cohort', false ); digest_expect( 1 === digest_reads( $file ) && 1 === digest_reads( $hook_file ) );
 	};
 	$cases['every record still compares its own conflicting expected digest'] = function () use ( $file ) {
 		$a = digest_record( 'wl_digest_alpha' ); $b = digest_record( 'wl_digest_beta', 20 ); $b['sha256'] = hash( 'sha256', 'different bytes' );
@@ -147,7 +148,7 @@ namespace {
 		$a = digest_record( 'wl_digest_alpha' ); $b = digest_record( 'wl_digest_beta', 20 ); $b['sha256'] = 'invalid';
 		$l = digest_fixture( [ $a, $b ] ); digest_denied( fn() => digest_call( $l, 'cohort', false ) );
 	};
-	$cases['owned handler and operation source checks share raw digests only inside the scan'] = function () {
+	$cases['owned handler and operation share raw request digests while every pin is compared'] = function () {
 		$l = digest_fixture(); $handler = ( new ReflectionProperty( $l, 'handler' ) )->getValue( $l );
 		$handler->operation = new \WPGraphQL\WooCommerce\Utils\Cart_Session_Operation();
 		$sources = ( new ReflectionProperty( $l, 'sources' ) )->getValue( $l );
@@ -158,49 +159,50 @@ namespace {
 		add_filter( 'graphql_pre_mutate_and_get_payload', [ $handler->operation, 'capture_checkout_origin' ], PHP_INT_MAX, 6 );
 		add_filter( 'graphql_mutation_response', [ $handler->operation, 'mutation_response' ], 0, 6 );
 		digest_call( $l, 'cohort', false ); digest_expect( 1 === digest_reads( __FILE__ ) );
-		digest_call( $l, 'cohort', false ); digest_expect( 2 === digest_reads( __FILE__ ) );
+		digest_call( $l, 'cohort', false ); digest_expect( 1 === digest_reads( __FILE__ ) );
 	};
-	$cases['standalone source checks remain fresh even after a successful scan'] = function () use ( $file ) {
+	$cases['standalone source checks reuse raw digest after successful scan'] = function () use ( $file ) {
 		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ) ] );
 		$sources = ( new ReflectionProperty( $l, 'sources' ) )->getValue( $l ); $sources['function:wl_digest_alpha'] = hash_file( 'sha256', $file ); digest_set( $l, 'sources', $sources );
 		digest_call( $l, 'cohort', false ); digest_call( $l, 'qualified_source', 'function:wl_digest_alpha' ); digest_call( $l, 'qualified_source', 'function:wl_digest_alpha' );
-		digest_expect( 3 === digest_reads( $file ) );
+		digest_expect( 1 === digest_reads( $file ) );
 	};
-	$cases['standalone callback qualification remains fresh'] = function () use ( $file ) {
+	$cases['standalone callback qualification reuses raw request digest'] = function () use ( $file ) {
 		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ) ] );
 		for ( $i = 0; $i < 2; ++$i ) { digest_expect( digest_call( $l, 'qualified_callback', 'graphql_mutation_input', 'wl_digest_alpha', 10, 1 ) ); }
-		digest_expect( 2 === digest_reads( $file ) );
+		digest_expect( 1 === digest_reads( $file ) );
 	};
-	$cases['same-size source drift with preserved mtime rejects between frozen scans'] = function () use ( $file, $original ) {
-		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ), digest_record( 'wl_digest_beta', 20 ) ] ); digest_call( $l, 'cohort', true );
-		$mtime = filemtime( $file ); file_put_contents( $file, str_replace( 'AAA', 'BBB', $original ) ); touch( $file, $mtime ); clearstatcache( true, $file );
-		digest_expect( strlen( $original ) === filesize( $file ) && $mtime === filemtime( $file ) );
-		digest_denied( fn() => digest_call( $l, 'cohort', false ) ); digest_expect( 2 === digest_reads( $file ) );
+	$cases['same-size drift is refused by a fresh request and not promised between ordinary callbacks'] = function () use ($file, $original) {
+        $records=[digest_record('wl_digest_alpha'),digest_record('wl_digest_beta',20)];$l=digest_fixture($records);digest_call($l,'cohort',true);
+        $mtime=filemtime($file);file_put_contents($file,str_replace('AAA','BBB',$original));touch($file,$mtime);clearstatcache(true,$file);
+        digest_expect(strlen($original)===filesize($file)&&$mtime===filemtime($file));digest_call($l,'cohort',false);digest_expect(digest_reads($file)===1);
+        $fresh=digest_fixture($records);digest_denied(fn()=>digest_call($fresh,'cohort',false));digest_expect(digest_reads($file)===1);
 	};
-	$cases['removed source is not retained by a previous successful scan'] = function () use ( $file ) {
-		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ) ] ); digest_call( $l, 'cohort', false ); unlink( $file );
-		digest_denied( fn() => digest_call( $l, 'cohort', false ) ); digest_expect( 2 === digest_reads( $file ) );
+	$cases['fresh request refuses removed source'] = function () use ($file) {
+        $records=[digest_record('wl_digest_alpha')];$l=digest_fixture($records);digest_call($l,'cohort',false);unlink($file);clearstatcache(true,$file);
+        $fresh=digest_fixture($records);digest_denied(fn()=>digest_call($fresh,'cohort',false));digest_expect(digest_reads($file)===1);
 	};
-	$cases['unreadable source is not retained by a previous successful scan'] = function () use ( $file, &$skipped ) {
-		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ) ] ); digest_call( $l, 'cohort', false ); chmod( $file, 0000 ); clearstatcache( true, $file );
-		if ( is_readable( $file ) ) { $skipped[] = 'unreadable source: host UID can read mode0000'; return; }
-		digest_denied( fn() => digest_call( $l, 'cohort', false ) ); digest_expect( 2 === digest_reads( $file ) );
+	$cases['fresh request refuses unreadable source'] = function () use ($file,&$skipped) {
+        $records=[digest_record('wl_digest_alpha')];$l=digest_fixture($records);digest_call($l,'cohort',false);chmod($file,0000);clearstatcache(true,$file);
+        if(is_readable($file)){$skipped[]='unreadable source: host UID can read mode0000';return;}
+        $fresh=digest_fixture($records);digest_denied(fn()=>digest_call($fresh,'cohort',false));digest_expect(digest_reads($file)===1);
 	};
-	$cases['replaced source at the same path is checked again'] = function () use ( $file, $original ) {
-		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ) ] ); digest_call( $l, 'cohort', false ); unlink( $file );
-		file_put_contents( $file, str_replace( 'AAA', 'CCC', $original ) ); chmod( $file, 0600 );
-		digest_denied( fn() => digest_call( $l, 'cohort', false ) ); digest_expect( 2 === digest_reads( $file ) );
+	$cases['fresh request refuses replaced source at same path'] = function () use ($file,$original) {
+        $records=[digest_record('wl_digest_alpha')];$l=digest_fixture($records);digest_call($l,'cohort',false);unlink($file);
+        file_put_contents($file,str_replace('AAA','CCC',$original));chmod($file,0600);clearstatcache(true,$file);
+        $fresh=digest_fixture($records);digest_denied(fn()=>digest_call($fresh,'cohort',false));digest_expect(digest_reads($file)===1);
 	};
-	$cases['failure disposes scan digests before another observation'] = function () use ( $file, $original ) {
-		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ), digest_record( 'wl_digest_beta', 20 ) ] );
-		file_put_contents( $file, str_replace( 'AAA', 'BBB', $original ) ); digest_denied( fn() => digest_call( $l, 'cohort', false ) );
-		file_put_contents( $file, $original ); digest_call( $l, 'cohort', false ); digest_expect( 2 === digest_reads( $file ) );
+	$cases['wrong successful raw digest remains unauthorised until a fresh request'] = function () use ($file,$original) {
+        $records=[digest_record('wl_digest_alpha'),digest_record('wl_digest_beta',20)];$l=digest_fixture($records);
+        file_put_contents($file,str_replace('AAA','BBB',$original));digest_denied(fn()=>digest_call($l,'cohort',false));
+        file_put_contents($file,$original);digest_denied(fn()=>digest_call($l,'cohort',false));digest_expect(digest_reads($file)===1);
+        $fresh=digest_fixture($records);digest_call($fresh,'cohort',false);digest_expect(digest_reads($file)===1);
 	};
 	$cases['POST absence is rechecked after a successful frozen pass even for null form input'] = function () use ( $file ) {
 		$a = digest_record( 'wl_digest_alpha' ); $a['requires_absent_post_keys'] = [ 'express_checkout_type' ];
 		$l = digest_fixture( [ $a ] ); digest_call( $l, 'cohort', true ); $_POST['express_checkout_type'] = null;
 		digest_denied( fn() => digest_call( $l, 'cohort', false ) ); digest_expect( 1 === digest_reads( $file ) );
-		$_POST = []; digest_call( $l, 'cohort', false ); digest_expect( 2 === digest_reads( $file ) );
+		$_POST = []; digest_call( $l, 'cohort', false ); digest_expect( 1 === digest_reads( $file ) );
 	};
 	$cases['distinct hard-link paths never share a digest identity'] = function () use ( $file, $dir ) {
 		$alias = $dir . '/alias.php'; digest_expect( link( $file, $alias ) ); $l = digest_fixture(); $digests = [];
@@ -222,16 +224,37 @@ namespace {
 		$cases['autoload clears before and after resolution including foreign ' . ( $throws ? 'throw' : 'return' )] = function () use ( $file, $throws ) {
 			$l = digest_fixture(); $class = $throws ? 'WlDigestLoaderThrow' : 'WlDigestLoaderReturn'; $path = digest_class_file( $class ); $digests = [ $file => 'previous digest' ];
 			$m = new ReflectionMethod( $l, 'source_digest' );
+            $m->invoke($l,$file);digest_expect((new ReflectionProperty($l,'source_digests'))->getValue($l)!==[]);
 			digest_loader( $class, function () use ( &$digests, $m, $l, $file, $path, $throws ) {
 				digest_expect( [] === $digests, 'Earlier digests crossed into autoloader' );
+                digest_expect((new ReflectionProperty($l,'source_digests'))->getValue($l)===[], 'Request memo crossed into autoloader');
 				$m->invokeArgs( $l, [ $file, &$digests ] ); digest_expect( isset( $digests[ $file ] ) );
 				if ( $throws ) { throw new LogicException( 'Controlled autoloader failure' ); } require $path;
 			} );
 			try { ( new ReflectionMethod( $l, 'source_reflection' ) )->invokeArgs( $l, [ $class, &$digests, 'callback' ] ); digest_expect( ! $throws ); }
 			catch ( LogicException $error ) { digest_expect( $throws ); }
 			digest_expect( [] === $digests, 'Autoloader digests crossed into resumed scan' );
+            digest_expect((new ReflectionProperty($l,'source_digests'))->getValue($l)===[], 'Request memo survived autoloader');
 		};
 	}
+    $cases['new autoloaded class still requires its correct expected source pin'] = function () {
+        $l=digest_fixture();$class='WlDigestWrongClassPin';$path=digest_class_file($class);$calls=0;
+        $sources=(new ReflectionProperty($l,'sources'))->getValue($l);$sources[$class]=str_repeat('0',64);digest_set($l,'sources',$sources);
+        digest_loader($class,static function()use($path,&$calls){++$calls;require $path;});
+        digest_denied(fn()=>digest_call($l,'qualified_source',$class));digest_expect($calls===1&&digest_reads($path)===1);
+    };
+    // Invoke the actual private include boundary with controlled literal helper
+    // files; native include selection/source admission remains the caller's job.
+    foreach([false,true] as $freeze){$cases['literal include invalidates raw request memo '.(int)$freeze]=function()use($file,$freeze){
+        $l=digest_fixture([digest_record('wl_digest_alpha')]);digest_call($l,'cohort',$freeze);digest_expect(digest_reads($file)===1);
+        $path=digest_class_file($freeze?'WlDigestFrozenInclude':'WlDigestUnfrozenInclude');digest_call($l,'include_source',$path);
+        digest_expect(digest_call($l,'qualified_callback','graphql_mutation_input','wl_digest_alpha',10,1));digest_expect(digest_reads($file)===2);
+    };}
+    $cases['literal include rechecks complete frozen registry before returning'] = function () {
+        $l=digest_fixture([digest_record('wl_digest_alpha')]);digest_call($l,'cohort',true);$path=digest_class_file('WlDigestIncludeRegistry');
+        file_put_contents($path,file_get_contents($path)."\nadd_filter('graphql_mutation_input',static fn(\$value)=>\$value,20,1);\n");
+        digest_denied(fn()=>digest_call($l,'include_source',$path));
+    };
 	$cases['a real callback autoload invalidates a prior file digest before the next callback'] = function () use ( $file, $original ) {
 		$class = 'WlDigestSourceDrift'; $path = digest_class_file( $class );
 		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ), digest_autoload_record( $class, $path ), digest_record( 'wl_digest_beta', 30 ) ] );
@@ -278,8 +301,8 @@ namespace {
 	} finally {
 		restore_error_handler(); foreach ( glob( $dir . '/*' ) as $path ) { chmod( $path, 0600 ); unlink( $path ); } rmdir( $dir );
 	}
-	echo json_encode( [ 'suite' => 'pass-local-source-digests', 'cases' => count( $cases ), 'passed' => count( $cases ) - count( $failures ) - count( $skipped ),
+	echo json_encode( [ 'suite' => 'request-local-source-digests', 'cases' => count( $cases ), 'passed' => count( $cases ) - count( $failures ) - count( $skipped ),
 		'failed' => $failures, 'skipped' => $skipped, 'php' => PHP_VERSION,
-		'limits' => 'Actual lifecycle/WP_Hook/native SHA256; disposable callback/autoloader files and controlled handler/operation. No WordPress bootstrap, DB/order/HTTP or native latency attribution.' ], JSON_THROW_ON_ERROR ), "\n";
+		'limits' => 'Actual lifecycle/WP_Hook/native SHA256; disposable callback/autoloader files and controlled handler/operation. Source digests are raw successful local-file hashes per Lifecycle request, every expected pin remains compared, and actual autoload/include invalidates them. Deployed PHP is assumed immutable between ordinary callbacks; file edits/removal/replacement are checked in fresh requests. No WordPress bootstrap, DB/order/HTTP or native latency attribution.' ], JSON_THROW_ON_ERROR ), "\n";
 	exit( $failures ? 1 : 0 );
 }

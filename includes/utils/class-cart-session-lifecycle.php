@@ -240,29 +240,34 @@ final class Cart_Session_Lifecycle {
 		throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
 	}
 
-	/** Raw digests belong only to one synchronous cohort scan, never an admission result. */
+    /** Deployed PHP is immutable during this request; only raw bytes are memoized. */
+    private array $source_digests=[];
+	/** Every caller still compares its own expected pin; this is not admission state. */
 	private function source_digest( string $file, ?array &$digests = null ): string|false {
 		$local = str_starts_with( $file, '/' ) && ! str_contains( $file, "\0" );
-		if ( null !== $digests && $local && isset( $digests[ $file ] ) ) { return $digests[ $file ]; }
+        $key=$local?realpath($file):false;
+        if($key!==false&&isset($this->source_digests[$key])){return $this->source_digests[$key];}
 		$digest = hash_file( 'sha256', $file );
-		if ( null !== $digests && $local && is_string( $digest ) && is_file( $file ) ) { $digests[ $file ] = $digest; }
+        if($key!==false&&is_string($digest)&&is_file($file)){$this->source_digests[$key]=$digest;}
+		if ( null !== $digests && $local && is_string( $digest ) ) { $digests[ $file ] = $digest; }
 		return $digest;
 	}
 
 	/** Reflection can execute an autoloader. No earlier/later digest crosses that boundary. */
 	private function source_reflection( string $class, ?array &$digests = null, ?string $method = null ): \ReflectionClass|\ReflectionMethod {
 		$autoload = ! class_exists( $class, false ) && ! interface_exists( $class, false ) && ! trait_exists( $class, false );
-		if ( $autoload && null !== $digests ) { $digests = []; }
+		if ($autoload) {$this->source_digests=[];if(null!==$digests){$digests=[];}}
 		try {
 			return null === $method ? new \ReflectionClass( $class ) : new \ReflectionMethod( $class, $method );
 		} finally {
-			if ( $autoload && null !== $digests ) { $digests = []; }
+			if ($autoload) {$this->source_digests=[];if(null!==$digests){$digests=[];}if($this->frozen!==null){$this->cohort(false);}}
 		}
 	}
 
 	private function qualified_source( string $class, ?array &$digests = null ): void {
 		try {
 			$expected = is_array( $this->sources ) ? ( $this->sources[ $class ] ?? null ) : null;
+            if(!is_string($expected)||!preg_match('/\A[a-f0-9]{64}\z/D',$expected)){$this->reject();}
 			$file = str_starts_with( $class, 'function:' )
 				? ( new \ReflectionFunction( substr( $class, 9 ) ) )->getFileName() : $this->source_reflection( $class, $digests )->getFileName();
 			if ( ! is_string( $expected ) || ! preg_match( '/\A[a-f0-9]{64}\z/D', $expected )
@@ -273,6 +278,11 @@ final class Cart_Session_Lifecycle {
 			$this->reject();
 		}
 	}
+    /** Literal includes are executable boundaries too, even without autoload. */
+    private function include_source(string $file): void {
+        $this->source_digests=[];
+        try{require_once $file;}finally{$this->source_digests=[];if($this->frozen!==null){$this->cohort(false);}}
+    }
 
 	/** Install the native output boundary before any owned storage construction. */
 	public function install(): void {
@@ -623,7 +633,8 @@ final class Cart_Session_Lifecycle {
         }
         return [$registry,$empty,$this->manifest,$this->sources,$this->receivers,$this->empty_hooks];
     }
-    private function assert_dispatch_structure(): void {
+    private function assert_dispatch_structure(?string $hook=null): void {
+        if($hook!==null){$this->assert_local_dispatch_structure($hook);return;}
         if($this->dispatch_baseline===null||$this->dispatch_bindings!==$this->dispatch_binding_baseline||$this->dispatch_baseline!==$this->dispatch_structure()){$this->reject();}
         foreach($this->dispatch_bindings as $bindings){foreach($bindings as $binding){
             if($binding['own']){continue;}$descriptor=$binding['descriptor'];$record=$descriptor['record'];
@@ -633,6 +644,34 @@ final class Cart_Session_Lifecycle {
                 foreach($record['requires_absent_post_keys'] as $key){if(array_key_exists($key,$_POST)){$this->reject();}}
             }
         }}
+    }
+    /** Observe only reached registries/dependencies; full action boundaries remain complete. */
+    private function assert_local_dispatch_structure(string $hook): void {
+        $baseline=$this->dispatch_baseline;
+        if($baseline===null||$this->dispatch_bindings!==$this->dispatch_binding_baseline
+            ||$this->manifest!==$baseline[2]||$this->sources!==$baseline[3]||$this->empty_hooks!==$baseline[5]){$this->reject();}
+        if(!array_key_exists($hook,$baseline[0])){$this->assert_dispatch_structure();return;}
+        $hooks=array_values(array_unique([$hook,'all']));
+        foreach($hooks as $current){
+            if(!array_key_exists($current,$baseline[0])){$this->reject();}
+            $present=array_key_exists($current,$GLOBALS['wp_filter']);$registry=$GLOBALS['wp_filter'][$current]??null;
+            if($present&&(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook')){$this->reject();}
+            if($baseline[0][$current]!==[$present,$registry,$registry?$registry->callbacks:[]]){$this->reject();}
+            if(in_array($current,$this->empty_hooks,true)&&($baseline[1][$current]??null)!==[$present,$registry,[]]){$this->reject();}
+            foreach($this->dispatch_bindings[$current]??[] as $binding){
+                if($binding['own']){continue;}$descriptor=$binding['descriptor'];$record=$descriptor['record'];
+                if(($this->receivers[$descriptor['index']]??null)!==$descriptor['binding']){$this->reject();}
+                if(array_key_exists('requires_absent_post_keys',$record)){
+                    if(!is_array($_POST??null)){$this->reject();}
+                    foreach($record['requires_absent_post_keys'] as $key){if(array_key_exists($key,$_POST)){$this->reject();}}
+                }
+                foreach($record['requires_empty_hooks']??[] as $dependency){
+                    $exists=array_key_exists($dependency,$GLOBALS['wp_filter']);$empty=$GLOBALS['wp_filter'][$dependency]??null;
+                    if(($exists&&(!$empty instanceof \WP_Hook||get_class($empty)!=='WP_Hook'||$empty->callbacks!==[]))
+                        ||($baseline[1][$dependency]??null)!==[$exists,$empty,[]]){$this->reject();}
+                }
+            }
+        }
     }
     /** Only native targets already enumerated by the owning scope are eligible. */
     private function dispatch_targets(string $hook,$selection): array {
@@ -649,14 +688,14 @@ final class Cart_Session_Lifecycle {
         $name=is_string($selection)?ltrim($selection,'\\'):null;
         return in_array($name,$classes,true)?[$name]:[];
     }
-    /** Each MIN/MAX observation has its own map. Nothing survives a callback/return. */
+    /** Registry/predicate observations are live at MIN/MAX; raw PHP bytes are request-local. */
     private function dispatch_observation(string $hook,$selection=null): void {
         if($this->packlink_failed){$this->reject();}
         if(!$this->local_dispatch_hook($hook)||$this->frozen===null||$this->dispatch_baseline===null||$this->dispatch_bindings===null){$this->cohort(false);return;}
-        $this->assert_dispatch_structure();
+        $this->assert_dispatch_structure($hook);
         if(!array_key_exists($hook,$this->dispatch_bindings)){$this->cohort(false);return;}
         // Preserve only the original dormant selector predicates. Their MIN/MAX
-        // still compare every frozen registry/predicate; they never resolve code.
+        // still compare the reached registries/predicates; they never resolve code.
         if($this->dormant_login_claim_selector($hook)||($hook==='woocommerce_data_stores'&&$this->dormant_protected_data_store_selector())){return;}
         $bindings=$this->dispatch_bindings[$hook]??[];
         $selector=$hook==='woocommerce_data_stores'||$hook==='woocommerce_product_class'||$hook==='woocommerce_order_class'||$hook==='woocommerce_get_order_item_classname'||str_ends_with($hook,'_data_store');
@@ -681,13 +720,13 @@ final class Cart_Session_Lifecycle {
             }
         }
         // Target autoload may reenter/change source/registries. Reobserve before hashing.
-        if($targets!==[]){$this->assert_dispatch_structure();}$digests=[];
+        if($targets!==[]){$this->assert_dispatch_structure($hook);}$digests=[];
         foreach($required as $source){$this->qualified_source($source,$digests);}
         foreach($foreign as $binding){$descriptor=$binding['descriptor'];$file=$descriptor['reflection']->getFileName();$expected=$descriptor['record']['sha256'];
             if(!$file||!$this->dispatch_hash_matches($expected,$file,$digests)){$this->reject();}
         }
         foreach($reflections as $name=>$reflection){if(!$this->dispatch_hash_matches($this->sources[$name],$reflection->getFileName(),$digests)){$this->reject();}}
-        $this->assert_dispatch_structure();
+        $this->assert_dispatch_structure($hook);
     }
     private function dispatch_hash_matches($expected,$file,array &$digests): bool {
         try{$actual=$this->source_digest($file,$digests);return is_string($expected)&&preg_match('/\A[a-f0-9]{64}\z/D',$expected)&&is_string($actual)&&hash_equals($expected,$actual);}catch(\Throwable $error){return false;}
@@ -757,7 +796,7 @@ final class Cart_Session_Lifecycle {
             $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
             // Empty query dependencies cannot dispatch foreign code when all is owner-only.
             if($this->frozen!==null&&$this->dispatch_baseline!==null&&$all instanceof \WP_Hook&&get_class($all)==='WP_Hook'
-                &&$all->callbacks===[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){$this->assert_dispatch_structure();}
+                &&$all->callbacks===[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){$this->assert_dispatch_structure($hook);}
             else{$this->cohort(false);}
             $this->assert_cart_query_empty_dependencies();return;
         }
@@ -769,12 +808,12 @@ final class Cart_Session_Lifecycle {
             catch(\Throwable $error){$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}return;
         }
         if(in_array($hook,$this->empty_hooks,true)){
-            if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure();}else{$this->cohort(false);}return;
+            if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure($hook);}else{$this->cohort(false);}return;
         }
         if(str_starts_with($hook,'sanitize_post_meta_')){
             $registry=$GLOBALS['wp_filter'][$hook]??null;
             if($this->frozen!==null&&$this->dispatch_baseline!==null&&(!$registry||($registry instanceof \WP_Hook&&get_class($registry)==='WP_Hook'&&$registry->callbacks===[]))){
-                $this->assert_dispatch_structure();return;
+                $this->assert_dispatch_structure($hook);return;
             }
             $this->cohort(false);
             if(!in_array($hook,$this->cohort_hooks(),true)&&$registry!==null){$this->reject();}
@@ -869,7 +908,10 @@ final class Cart_Session_Lifecycle {
             $helper=$callback[0]->express_checkout_helper??null;
             if(!is_object($helper)||get_class($helper)!=='WC_Stripe_Express_Checkout_Helper'){$this->reject();}
             $this->qualify_packlink_source('WC_Stripe_Express_Checkout_Helper');
-            if(class_exists('WC_Subscriptions_Product')){$this->reject();}
+            $autoload=!class_exists('WC_Subscriptions_Product',false);
+            if($autoload){$this->source_digests=[];}
+            try{if(class_exists('WC_Subscriptions_Product')){$this->reject();}}
+            finally{if($autoload){$this->source_digests=[];}}
             // Autoload may mutate registries or source files; no approval crosses it.
             $this->cohort(false);$this->qualify_packlink_source('WC_Stripe_Express_Checkout_Helper');
             if(($GLOBALS['wp_filter'][$hook]??null)!==$registry||$registry->callbacks!==$rows||$callback[0]->express_checkout_helper!==$helper){$this->reject();}
@@ -897,8 +939,8 @@ final class Cart_Session_Lifecycle {
         $this->qualify_packlink_source('Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Scope');
         foreach(['binding','producer','scope'] as $part){
             $class=__NAMESPACE__.'\\Cart_Session_Packlink_'.ucfirst($part);$file=__DIR__.'/class-cart-session-packlink-'.$part.'.php';$pin=$this->sources[$class]??null;
-            if(!is_string($pin)||!preg_match('/\A[a-f0-9]{64}\z/D',$pin)||!is_file($file)||!hash_equals($pin,hash_file('sha256',$file))){$this->reject();}
-            require_once $file;$this->qualify_packlink_source($class);
+            if(!is_string($pin)||!preg_match('/\A[a-f0-9]{64}\z/D',$pin)||!is_file($file)||!hash_equals($pin,$this->source_digest($file))){$this->reject();}
+            if(!class_exists($class,false)){$this->include_source($file);}$this->qualify_packlink_source($class);
         }
         $this->packlink_binding=new Cart_Session_Packlink_Binding($this,$this->handler);
         $this->packlink_binding->install(function(){
@@ -944,8 +986,8 @@ final class Cart_Session_Lifecycle {
         if(!$this->shipping_count?->active()){$this->reject();}
         $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
         if($all instanceof \WP_Hook&&get_class($all)==='WP_Hook'&&$all->callbacks===[PHP_INT_MIN=>[$id=>['function'=>$callback,'accepted_args'=>1]]]){
-            $this->empty_hook_state();
-            if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure();}
+            if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure($hook);}
+            else{$this->empty_hook_state();}
         }else{$this->cohort(false);}
         $this->assert_packlink_empty($hook);
     }
@@ -1026,19 +1068,19 @@ final class Cart_Session_Lifecycle {
                 default=>$this->reject(),
             };
             $this->qualified_source($owner);$ownerFile=(new \ReflectionClass($owner))->getFileName();$file=dirname($ownerFile,$depth).$relative;
-            if(!$ownerFile||!is_file($file)||!hash_equals($expected,hash_file('sha256',$file))){$this->reject();}return;
+            if(!$ownerFile||!is_file($file)||!hash_equals($expected,$this->source_digest($file))){$this->reject();}return;
         }
         if($source==='WC_Legacy_Shipping_Zone'&&!class_exists($source,false)){
             $this->qualified_source('WC_Shipping');$file=dirname((new \ReflectionClass('WC_Shipping'))->getFileName()).'/legacy/class-wc-legacy-shipping-zone.php';
-            if(!is_file($file)||!hash_equals($expected,hash_file('sha256',$file))){$this->reject();}require_once $file;
+            if(!is_file($file)||!hash_equals($expected,$this->source_digest($file))){$this->reject();}$this->include_source($file);
         }
         if($source==='WC_Eval_Math'&&!class_exists($source,false)){
             $this->qualified_source('WC_Shipping');$file=dirname((new \ReflectionClass('WC_Shipping'))->getFileName()).'/libraries/class-wc-eval-math.php';
-            if(!is_file($file)||!hash_equals($expected,hash_file('sha256',$file))){$this->reject();}require_once $file;
+            if(!is_file($file)||!hash_equals($expected,$this->source_digest($file))){$this->reject();}$this->include_source($file);
         }
         if($source==='function:get_plugin_data'&&!function_exists('get_plugin_data')){
             $this->qualified_source('WP_Hook');$file=dirname((new \ReflectionClass('WP_Hook'))->getFileName()).'/../wp-admin/includes/plugin.php';
-            if(!is_file($file)||!hash_equals($expected,hash_file('sha256',$file))){$this->reject();}require_once $file;
+            if(!is_file($file)||!hash_equals($expected,$this->source_digest($file))){$this->reject();}$this->include_source($file);
         }
         $this->qualified_source($source);
     }

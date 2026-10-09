@@ -1,7 +1,8 @@
 <?php
 /**
  * Actual Lifecycle and native WP_Hook field observations. Handler/Operation are
- * recording seams, not GraphQL execution or cart admission. Source drift touches
+ * recording seams, not GraphQL execution or cart admission. PHP bytes are trusted
+ * immutable per request; fresh-request drift touches
  * disposable byte-identical copies only; no installed files, HTTP, SQL or orders.
  */
 namespace WPGraphQL\WooCommerce\Utils {
@@ -135,7 +136,8 @@ PHP
         ]);
     }
     /** Manual registration mirrors install -> Operation construction -> pre-freeze arm order. */
-    function field_fixture(?string $foreign_hook = null, bool $predicate = false, bool $unrelated = false): array {
+    function field_fixture(?string $foreign_hook = null, bool $predicate = false, bool $unrelated = false, ?string $cold_change = null): array {
+        field_reset_reads();
         $GLOBALS['wp_filter'] = []; $GLOBALS['wp_actions'] = []; $GLOBALS['wp_filters'] = []; $GLOBALS['wp_current_filter'] = [];
         $_POST = []; $GLOBALS['field_during_foreign'] = null;
         $handler = new QL_Session_Handler();
@@ -162,6 +164,7 @@ PHP
             $manifest[] = $record;
         }
         if ($unrelated) {
+            add_filter('graphql_mutation_input', [$lifecycle, 'guard_cohort_entry'], PHP_INT_MIN, 1);
             add_filter('graphql_mutation_input', 'field_unrelated_callback', 10, 1);
             $record = ['hook' => 'graphql_mutation_input', 'kind' => 'function', 'function' => 'field_unrelated_callback',
                 'priority' => 10, 'accepted_args' => 1, 'sha256' => hash_file('sha256', (new ReflectionFunction('field_unrelated_callback'))->getFileName()),
@@ -170,6 +173,8 @@ PHP
             $manifest[] = $record;
         }
         field_set($lifecycle, 'manifest', $manifest);
+        if ($cold_change !== null) { field_change($cold_change); }
+        foreach (['WP_Hook', Cart_Session_Lifecycle::class, QL_Session_Handler::class, Cart_Session_Operation::class] as $class) { field_call($lifecycle, 'qualified_source', $class); }
         $before_arm = [];
         foreach (FIELD_HOOKS as $hook) { $rows = $GLOBALS['wp_filter'][$hook]->callbacks[PHP_INT_MAX]; $before_arm[$hook] = end($rows)['function']; }
         field_call($lifecycle, 'arm_terminals');
@@ -189,41 +194,39 @@ PHP
 
     $cases = [];
     foreach (FIELD_HOOKS as $hook) {
-        $cases[$hook . ' own-only MIN/MAX freshly pin every owner and preserve value identity'] = static function() use ($hook) {
+        $cases[$hook . ' own-only MIN/MAX reuse raw owner digests and preserve value identity'] = static function() use ($hook) {
             field_fixture();
             foreach ([new stdClass(), false, null, 0, 'value'] as $value) {
                 field_reset_reads();
                 field_expect(field_dispatch($hook, $value) === $value, 'Filter replaced value/sentinel');
-                foreach (field_pin_paths() as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 2, 'Required source not fresh at both boundaries: ' . basename($path)); }
+                foreach (field_pin_paths() as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 0, 'Request source unexpectedly reread: ' . basename($path)); }
                 foreach ($GLOBALS['field_owner_events'] as [$seen_hook, $seen_value, $reads]) {
                     field_expect($seen_hook === $hook && $seen_value === $value, 'Wrong owned callback argument');
-                    foreach (field_pin_paths() as $path) { field_expect(($reads[$path] ?? 0) === 1, 'Owner did not run between fresh MIN/MAX observations'); }
+                    foreach (field_pin_paths() as $path) { field_expect(($reads[$path] ?? 0) === 0, 'Owner unexpectedly reread qualified PHP'); }
                 }
                 field_expect(count($GLOBALS['field_owner_events']) === ($hook === 'graphql_resolve_field' ? 0 : 1), 'Owned callback skipped or replayed');
             }
         };
-        $cases[$hook . ' foreign callback source is fresh at MIN/MAX'] = static function() use ($hook, $field_foreign) {
+        $cases[$hook . ' foreign callback source digest is reused at MIN/MAX'] = static function() use ($hook, $field_foreign) {
             field_fixture($hook); $value = new stdClass();
             field_expect(field_dispatch($hook, $value) === $value && $GLOBALS['field_foreign_calls'] === 1);
-            field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2);
+            field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 0);
         };
         foreach (field_pin_paths() as $path) {
-            $cases[$hook . ' rejects changed ' . basename($path) . ' before field callbacks'] = static function() use ($hook, $path) {
-                field_fixture($hook); field_change($path);
-                field_denied(static fn() => field_dispatch($hook, new stdClass()));
+            $cases[$hook . ' fresh request rejects changed ' . basename($path) . ' before field callbacks'] = static function() use ($hook, $path) {
+                field_denied(static fn() => field_fixture($hook, false, false, $path));
                 field_expect($GLOBALS['field_owner_events'] === [] && $GLOBALS['field_foreign_calls'] === 0);
             };
         }
-        $cases[$hook . ' rejects reached foreign source drift before callback'] = static function() use ($hook, $field_foreign) {
-            field_fixture($hook); field_change($field_foreign);
-            field_denied(static fn() => field_dispatch($hook, null));
+        $cases[$hook . ' fresh request rejects wrong foreign source pin before callback'] = static function() use ($hook, $field_foreign) {
+            field_denied(static fn() => field_fixture($hook, false, false, $field_foreign));
             field_expect($GLOBALS['field_owner_events'] === [] && $GLOBALS['field_foreign_calls'] === 0);
         };
-        $cases[$hook . ' MAX rereads Operation after an admitted callback'] = static function() use ($hook, $field_operation) {
+        $cases[$hook . ' trusts already loaded PHP across an ordinary callback'] = static function() use ($hook, $field_operation) {
             field_fixture($hook);
             $GLOBALS['field_during_foreign'] = static fn() => field_change($field_operation);
-            field_denied(static fn() => field_dispatch($hook, null));
-            field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_operation] ?? 0) === 2);
+            field_expect(field_dispatch($hook, null) === null);
+            field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_operation] ?? 0) === 0);
         };
         foreach (['registry', 'unknown', 'receiver', 'arity', 'all-registry', 'failure'] as $drift) {
             $cases[$hook . ' rejects ' . $drift . ' before field callbacks'] = static function() use ($hook, $drift) {
@@ -238,8 +241,8 @@ PHP
                 field_expect($GLOBALS['field_owner_events'] === [] && $GLOBALS['field_foreign_calls'] === 0);
             };
         }
-        $cases[$hook . ' retains live predicates on unrelated frozen callbacks'] = static function() use ($hook) {
-            field_fixture(null, true, true); $_POST['field_forbidden_post'] = 'yes';
+        $cases[$hook . ' retains live predicates on the reached callback'] = static function() use ($hook) {
+            field_fixture($hook, true); $_POST['field_forbidden_post'] = 'yes';
             field_denied(static fn() => field_dispatch($hook, null));
             field_expect($GLOBALS['field_owner_events'] === [] && $GLOBALS['field_unrelated_calls'] === 0);
         };
@@ -254,34 +257,53 @@ PHP
             field_expect(end($rows) === ['function' => [$lifecycle, 'guard_dispatch_tail'], 'accepted_args' => 1], 'Field tail not last');
         }
     };
-    $cases['unrelated source waits for complete boundary instead of being hashed on each field'] = static function() use ($field_unrelated) {
-        [$lifecycle] = field_fixture(null, false, true); field_change($field_unrelated);
+    $cases['off-hook registry drift waits for complete action boundary'] = static function() use ($field_unrelated) {
+        [$lifecycle] = field_fixture(null, false, true); add_filter('graphql_mutation_input', 'field_unrelated_callback', 10, 2);
         foreach (FIELD_HOOKS as $hook) { $value = new stdClass(); field_expect(field_dispatch($hook, $value) === $value); }
         field_expect(($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0 && $GLOBALS['field_unrelated_calls'] === 0);
         field_denied(static fn() => field_call($lifecycle, 'cohort', false));
-        field_expect(($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 1);
+        field_expect(($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0);
     };
-    $cases['foreign all uses complete field-MIN/MAX scans including unrelated callback sources'] = static function() use ($field_foreign, $field_unrelated) {
+    $cases['foreign all retains complete field-MIN/MAX registry checks without raw rereads'] = static function() use ($field_foreign, $field_unrelated) {
         field_fixture('all', false, true); $value = new stdClass();
         field_expect(field_dispatch('graphql_pre_resolve_field', $value) === $value);
-        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2
-            && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 2);
+        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 0
+            && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0);
     };
-    $cases['foreign all source drift rejects at field MIN before the field coordinator'] = static function() use ($field_foreign) {
-        field_fixture('all'); field_change($field_foreign);
+    $cases['foreign all reached live predicate rejects at field MIN before coordinator'] = static function() {
+        field_fixture('all', true); $_POST['field_forbidden_post'] = 'yes';
         field_denied(static fn() => field_dispatch('graphql_pre_resolve_field', new stdClass()));
-        // Native all runs before the specific field MIN guard. This preserves the
-        // existing detection boundary; it does not claim before-all protection.
-        field_expect($GLOBALS['field_foreign_calls'] === 1 && $GLOBALS['field_owner_events'] === []
-            && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 1);
+        // Native all precedes the specific field MIN guard.
+        field_expect($GLOBALS['field_foreign_calls'] === 1 && $GLOBALS['field_owner_events'] === []);
     };
-    $cases['unfrozen field entry retains complete cohort source checking'] = static function() use ($field_unrelated) {
+    $cases['unfrozen field entry retains complete cohort registry checking'] = static function() use ($field_unrelated) {
         [$lifecycle] = field_fixture(null, false, true);
         field_set($lifecycle, 'frozen', null); field_set($lifecycle, 'dispatch_baseline', null);
         field_set($lifecycle, 'dispatch_bindings', null); field_set($lifecycle, 'dispatch_binding_baseline', null);
-        field_change($field_unrelated);
+        add_filter('graphql_mutation_input', 'field_unrelated_callback', 10, 2);
         field_denied(static fn() => field_dispatch('graphql_before_resolve_field', null));
-        field_expect($GLOBALS['field_owner_events'] === [] && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 1);
+        field_expect($GLOBALS['field_owner_events'] === [] && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0);
+    };
+    $cases['cached raw file digest cannot authorize a conflicting class pin'] = static function() use ($field_foreign) {
+        [$lifecycle] = field_fixture('graphql_pre_resolve_field');
+        $sources = field_get($lifecycle, 'sources'); $sources[Field_Dispatch_Foreign::class] = str_repeat('0', 64);
+        field_set($lifecycle, 'sources', $sources);
+        field_denied(static fn() => field_call($lifecycle, 'qualified_source', Field_Dispatch_Foreign::class));
+        field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 0);
+    };
+    $cases['field boundaries reject changed immutable source and manifest declarations'] = static function() {
+        foreach (['sources', 'manifest'] as $property) {
+            [$lifecycle] = field_fixture('graphql_pre_resolve_field');
+            $value = field_get($lifecycle, $property); $value['foreign-declaration'] = 'changed'; field_set($lifecycle, $property, $value);
+            field_denied(static fn() => field_dispatch('graphql_pre_resolve_field', null)); field_expect($GLOBALS['field_owner_events'] === []);
+        }
+    };
+    $cases['off-hook live predicate rejects when reached or at full action boundary'] = static function() {
+        [$lifecycle] = field_fixture(null, true, true); $_POST['field_forbidden_post'] = 'yes';
+        field_expect(field_dispatch('graphql_pre_resolve_field', null) === null && $GLOBALS['field_unrelated_calls'] === 0);
+        field_denied(static fn() => field_call($lifecycle, 'cohort', false));
+        field_denied(static fn() => apply_filters('graphql_mutation_input', null));
+        field_expect($GLOBALS['field_unrelated_calls'] === 0);
     };
 
     $getter = 'woocommerce_product_variation_get_attributes';
@@ -291,35 +313,34 @@ PHP
         field_expect(apply_filters($getter, $value, new stdClass()) === $value);
         field_expect(($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0);
     };
-    $cases['variation attributes freshly check reached foreign callback at MIN and MAX'] = static function() use ($getter, $field_foreign) {
+    $cases['variation attributes check reached foreign registration at MIN and MAX without source rereads'] = static function() use ($getter, $field_foreign) {
         field_fixture($getter); $value = ['pa_size' => 'large'];
         field_expect(apply_filters($getter, $value, new stdClass()) === $value && $GLOBALS['field_foreign_calls'] === 1);
-        field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2);
-        foreach (array_slice(field_pin_paths(), 0, 3) as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 2); }
+        field_expect(($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 0);
+        foreach (array_slice(field_pin_paths(), 0, 3) as $path) { field_expect(($GLOBALS['field_dispatch_reads'][$path] ?? 0) === 0); }
     };
-    $cases['variation attributes reject reached source drift before callback'] = static function() use ($getter, $field_foreign) {
-        field_fixture($getter); field_change($field_foreign);
-        field_denied(static fn() => apply_filters($getter, [], new stdClass()));
+    $cases['variation attributes fresh request rejects wrong callback source pin'] = static function() use ($getter, $field_foreign) {
+        field_denied(static fn() => field_fixture($getter, false, false, $field_foreign));
         field_expect($GLOBALS['field_foreign_calls'] === 0);
     };
-    $cases['variation attributes MAX rereads foreign source after callback'] = static function() use ($getter, $field_foreign) {
+    $cases['variation attributes trust already loaded PHP across callback'] = static function() use ($getter, $field_foreign) {
         field_fixture($getter); $GLOBALS['field_during_foreign'] = static fn() => field_change($field_foreign);
-        field_denied(static fn() => apply_filters($getter, [], new stdClass()));
-        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2);
+        field_expect(apply_filters($getter, [], new stdClass()) === []);
+        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 0);
     };
     $cases['variation attributes preserve complete checks with foreign all'] = static function() use ($getter, $field_foreign, $field_unrelated) {
         field_fixture('all', false, true); $value = ['pa_size' => 'large'];
         field_expect(apply_filters($getter, $value, new stdClass()) === $value);
-        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 2
-            && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 2);
+        field_expect($GLOBALS['field_foreign_calls'] === 1 && ($GLOBALS['field_dispatch_reads'][$field_foreign] ?? 0) === 0
+            && ($GLOBALS['field_dispatch_reads'][$field_unrelated] ?? 0) === 0);
     };
     $cases['variation attributes reject changed frozen registry before callback'] = static function() use ($getter) {
         field_fixture($getter); $GLOBALS['wp_filter'][$getter] = clone $GLOBALS['wp_filter'][$getter];
         field_denied(static fn() => apply_filters($getter, [], new stdClass()));
         field_expect($GLOBALS['field_foreign_calls'] === 0);
     };
-    $cases['variation attributes retain predicates on unrelated frozen callbacks'] = static function() use ($getter) {
-        field_fixture(null, true, true); $_POST['field_forbidden_post'] = 'yes';
+    $cases['variation attributes retain predicates on reached callbacks'] = static function() use ($getter) {
+        field_fixture($getter, true); $_POST['field_forbidden_post'] = 'yes';
         field_denied(static fn() => apply_filters($getter, [], new stdClass()));
     };
 
@@ -332,6 +353,6 @@ PHP
     foreach (array_keys($field_originals) as $path) { unlink($path); }
     rmdir($field_dir);
     echo json_encode(['suite' => 'cart-session-field-dispatch', 'cases' => count($cases), 'failed' => $failures, 'php' => PHP_VERSION,
-        'limits' => 'Actual byte-identical Lifecycle and native WP_Hook copies; explicit manual registration/freeze and recording Handler/Operation callbacks. No full GraphQL resolver, cart/customer admission, HTTP, SQL, provider, or installed runtime acceptance. Foreign all drift is detected at the existing specific-field MIN boundary, after native all callbacks.'], JSON_THROW_ON_ERROR) . "\n";
+        'limits' => 'Actual byte-identical Lifecycle and native WP_Hook copies; explicit manual registration/freeze and recording Handler/Operation callbacks. Raw PHP digests are per-Lifecycle request state; deployed files are assumed immutable during ordinary callbacks. Off-hook registry/predicate drift is checked when reached or at complete action boundaries. No full GraphQL resolver, cart/customer admission, HTTP, SQL, provider, or installed runtime acceptance. Foreign all drift is detected at the existing specific-field MIN boundary, after native all callbacks.'], JSON_THROW_ON_ERROR) . "\n";
     exit($failures ? 1 : 0);
 }
