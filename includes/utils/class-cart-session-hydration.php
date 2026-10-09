@@ -60,7 +60,7 @@ final class Cart_Session_Hydration {
   foreach(['coupon_discount_totals','coupon_discount_tax_totals'] as $field){[$present,$value]=$out['legacy:'.$field];unset($out['legacy:'.$field]);if($present){$this->cart->{'set_'.$field}($value);}else{unset($this->cart->$field);}}self::restore($this->cart,$out);
  }
  public function hydrate(string $mode): void {
-  $this->boundary();$this->handler->assert_cart_hydration_invocation($mode);if($this->state==='hydrated'){return;}if($this->state!=='deferred'||!in_array($mode,['cart_quote','checkout','claim','buy_now'],true)){$this->refuse();}
+  $this->boundary();$this->handler->assert_cart_hydration_invocation($mode);if($this->state==='hydrated'){return;}if($this->state!=='deferred'||!in_array($mode,['cart_quote','checkout','claim','buy_now','cart_mutation'],true)){$this->refuse();}
   $this->handler->assert_cart_hydration_invocation($mode);
   if(!\WC_Cart_Session::are_updates_enabled_for_cart($this->cart)||isset($_GET['order_again'])||\get_user_meta(\get_current_user_id(),'_woocommerce_load_saved_cart_after_login',false)!==[]){$this->refuse();}
   if($this->handler->blocks_ordinary_calculation()&&($this->handler->get('cart_totals')===null||$this->handler->get('cart')===null)){$this->refuse();}

@@ -75,6 +75,7 @@ function owned_inert( $handler ): void {
 }
 if ( defined( 'WL_NATIVE_SAVE_BOOTSTRAP_ONLY' ) && true === WL_NATIVE_SAVE_BOOTSTRAP_ONLY ) { return; }
 $cases = [];
+$cases['actual operation callback shapes require retained receiver priority and arity']=function(){[$h]=owned_start();$op=(new ReflectionProperty($h,'owned_operation'))->getValue($h);foreach([['graphql_pre_resolve_field','pre_resolve',PHP_INT_MAX,9],['woocommerce_coupon_code','cart_coupon_formatter_enter',PHP_INT_MIN,1],['woocommerce_coupon_code','cart_coupon_formatter_exit',PHP_INT_MAX,1],['woocommerce_applied_coupon','cart_coupon_action_enter',PHP_INT_MIN,1],['woocommerce_removed_coupon','cart_coupon_action_exit',PHP_INT_MAX,1]] as [$hook,$method,$priority,$arity]){owned_expect($h->is_cart_operation_callback($hook,[$op,$method],$priority,$arity));owned_expect(!$h->is_cart_operation_callback($hook,[clone $op,$method],$priority,$arity)&&!$h->is_cart_operation_callback($hook,[$op,$method],0,$arity)&&!$h->is_cart_operation_callback($hook,[$op,$method],$priority,$arity+1));}$h->discard_owned_scope();};
 foreach ( ['valid', 'absent'] as $credential ) {
     $cases['storage handoff before begin for '.$credential.' guest credential'] = function () use ($credential) {
         [$h,$db]=owned_fixture(0,$credential); $h->init(); $h->assert_session_ready();

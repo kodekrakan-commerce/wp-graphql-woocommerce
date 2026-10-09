@@ -822,7 +822,7 @@ class Cart_Type {
 					$packages[]       = $package;
 				}
 
-				$result = $packages; $success = true; return $result;
+				$result = $packages; if($token!==null){$handler->record_cart_quote_result($token,$result);} $success = true; return $result;
 
 			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
 		};
@@ -848,7 +848,7 @@ class Cart_Type {
 					}
 				}
 
-				$result = $chosen_shipping_methods; $success = true; return $result;
+				$result = $chosen_shipping_methods; if($token!==null){$handler->record_cart_quote_result($token,$result);} $success = true; return $result;
 
 			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
 		};
@@ -868,10 +868,10 @@ class Cart_Type {
 					: 0;
 
 				if ( isset( $args['format'] ) && 'raw' === $args['format'] ) {
-					$result = $price; $success = true; return $result;
+					$result = $price; if($token!==null){$handler->record_cart_quote_result($token,$result);} $success = true; return $result;
 				}
 
-				$result = wc_graphql_price( $price ); $success = true; return $result;
+				$result = wc_graphql_price( $price ); if($token!==null){$handler->record_cart_quote_result($token,$result);} $success = true; return $result;
 
 			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
 		};

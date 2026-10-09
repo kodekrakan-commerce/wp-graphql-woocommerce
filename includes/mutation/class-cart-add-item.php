@@ -98,7 +98,11 @@ class Cart_Add_Item {
 	 * @return callable
 	 */
 	public static function mutate_and_get_payload() {
-		return static function ( $input, AppContext $context, ResolveInfo $info ) {
+		$entry = static function ( $input, AppContext $context, ResolveInfo $info ) use ( &$entry ) {
+			$session = \WC()->session; $handler = $session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token = null; $scope_success = false;
+			try {
+				if ($handler) { $token = $handler->begin_cart_mutation($entry, $input, $context, $info); }
 			Cart_Mutation::check_session_token();
 
 			// Prepare args for "add_to_cart" from input data.
@@ -114,7 +118,7 @@ class Cart_Add_Item {
 
 			// If cart item key valid return payload.
 			if ( false !== $cart_item_key ) {
-				return [ 'key' => $cart_item_key ];
+				$result = [ 'key' => $cart_item_key ]; if ($handler) { $handler->complete_cart_mutation($token, $result); } $scope_success = true; return $result;
 			}
 
 			// Process errors.
@@ -126,6 +130,8 @@ class Cart_Add_Item {
 			} else {
 				throw new UserError( __( 'Failed to add cart item. Please check input.', 'graphql-for-ecommerce' ) );
 			}
+			} finally { if ($token !== null) { $handler->end_cart_mutation($token, $scope_success); } }
 		};
+		return $entry;
 	}
 }

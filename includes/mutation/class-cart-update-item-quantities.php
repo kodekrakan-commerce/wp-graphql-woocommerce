@@ -97,7 +97,11 @@ class Cart_Update_Item_Quantities {
 	 * @return callable
 	 */
 	public static function mutate_and_get_payload() {
-		return static function ( $input, AppContext $context, ResolveInfo $info ) {
+		$entry = static function ( $input, AppContext $context, ResolveInfo $info ) use ( &$entry ) {
+			$session = \WC()->session; $handler = $session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token = null; $scope_success = false;
+			try {
+				if ($handler) { $token = $handler->begin_cart_mutation($entry, $input, $context, $info); }
 			Cart_Mutation::check_session_token();
 
 			// Confirm "items" exists.
@@ -169,10 +173,12 @@ class Cart_Update_Item_Quantities {
 
 			do_action( 'woographql_update_session', true );
 
-			return [
+			$result = [
 				'removed' => $removed_items,
 				'updated' => array_keys( $updated ),
-			];
+			]; if ($handler) { $handler->complete_cart_mutation($token, $result); } $scope_success = true; return $result;
+			} finally { if ($token !== null) { $handler->end_cart_mutation($token, $scope_success); } }
 		};
+		return $entry;
 	}
 }

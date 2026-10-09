@@ -30,13 +30,15 @@ final class Cart_Session_Transition_Error extends UserError implements ProvidesE
 final class Cart_Session_Operation {
 	private $handler;
     private bool $cart_query=false;
-    private bool $cart_mutation_held=false;
+    private ?array $cart_coupon_occurrence=null;private int $cart_coupon_completed=0;
+    private bool $cart_mutation_held=false;private bool $cart_mutation_preparation_pending=false;
     private ?string $account_preflight_digest=null;
     private $account_receiver=null;private $account_resolver=null;
     private array $cart_query_roots=[];
     private ?array $cart_quote_capture=null;
     private ?object $cart_quote_token=null;
     private array $cart_quote_seen=[];
+    private ?string $cart_mutation_name=null;private $cart_mutation_key;private ?array $cart_mutation_capture=null;private string $cart_mutation_state='absent';private ?object $cart_mutation_token=null;private ?array $cart_mutation_result=null;private ?array $cart_mutation_final_result=null;private bool $cart_mutation_payload_seen=false;private bool $cart_mutation_response_seen=false;private ?array $cart_mutation_cart_pending=null;private array $cart_mutation_carts=[];private ?object $cart_mutation_executor=null;private ?array $cart_quote_result=null;private ?array $cart_quote_pending_result=null;private ?array $cart_customer_pending=null;private array $cart_customer_seen=[];
 	private $operation;
 	private $schema;
 	private $purpose;
@@ -76,6 +78,12 @@ final class Cart_Session_Operation {
 	public function __construct( $handler ) {
 		$this->handler = $handler;
 		add_action( 'graphql_before_resolve_field', [ $this, 'before_field' ], PHP_INT_MIN, 8 );
+        add_filter('graphql_mutation_payload',[$this,'capture_cart_mutation_payload'],PHP_INT_MAX,5);
+        add_action('graphql_after_resolve_field',[$this,'after_cart_field'],PHP_INT_MAX,9);
+        add_filter('customer_restricted_cap',[$this,'capture_cart_customer_constructor'],PHP_INT_MAX,1);
+        add_filter('woocommerce_coupon_code',[$this,'cart_coupon_formatter_enter'],PHP_INT_MIN,1);
+        add_filter('woocommerce_coupon_code',[$this,'cart_coupon_formatter_exit'],PHP_INT_MAX,1);
+        foreach(['woocommerce_applied_coupon','woocommerce_removed_coupon'] as $hook){add_action($hook,[$this,'cart_coupon_action_enter'],PHP_INT_MIN,1);add_action($hook,[$this,'cart_coupon_action_exit'],PHP_INT_MAX,1);}
 		add_action( 'graphql_execute_batch_queries', [ $this, 'reject_batch' ], PHP_INT_MIN, 1 );
 		add_action( 'graphql_mutation_response', [ $this, 'mutation_response' ], 0, 6 );
 		add_filter( 'graphql_pre_mutate_and_get_payload', [ $this, 'before_mutation' ], PHP_INT_MIN, 6 );
@@ -113,14 +121,16 @@ final class Cart_Session_Operation {
 			$this->handler->assert_session_ready();
             if($this->cart_mutation_held){$this->reject();}
 			$this->starting_identity = (int) get_current_user_id();
+                if($this->cart_mutation_name!==null&&$info->fieldName===$this->cart_mutation_name){$this->capture_cart_mutation_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
 			if ( null !== $this->purpose ) {
 				$this->handler->detach_for_auth();
 			} else {
+                if($this->cart_mutation_name!==null&&$this->cart_mutation_capture===null){$this->cart_mutation_preparation_pending=true;}else{
                 $selected=$this->selects_customer_token($info);
                 if($this->ordinary_checkout_operation){$this->handler->defer_pending_checkout_preparation($this,$selected,$this->ordinary_checkout_only);}
                 $this->handler->prepare_session_token();
                 if($selected){$this->handler->prepare_customer_session_token();}
-                $this->handler->complete_session_preparation();
+                $this->handler->complete_session_preparation();}
 			}
 		}
 		if ( $this->operation !== $info->operation || $this->schema !== $info->schema ) {
@@ -136,7 +146,11 @@ final class Cart_Session_Operation {
 		} else {
 			$this->handler->assert_session_ready();
 		}
-        if($this->cart_query){$this->capture_cart_query($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
+        if($this->cart_mutation_name!==null&&$this->cart_mutation_capture===null&&$info->path===[$this->cart_mutation_key]&&$info->fieldName===$this->cart_mutation_name){$this->capture_cart_mutation_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);if($this->cart_mutation_preparation_pending){$this->handler->prepare_session_token();if($this->selects_customer_token($info)){$this->handler->prepare_customer_session_token();}$this->handler->complete_session_preparation();$this->cart_mutation_preparation_pending=false;}}
+        if($this->cart_mutation_name!==null&&count($info->path)===2&&$info->path[0]===$this->cart_mutation_key&&$info->fieldName==='customer'){$this->capture_cart_customer_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
+        if($this->cart_mutation_name!==null&&count($info->path)===2&&$info->path[0]===$this->cart_mutation_key&&$info->fieldName==='cart'){$this->capture_mutation_cart_field($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
+        if($this->cart_mutation_name!==null&&$info->parentType===$this->schema->getType('Cart')&&in_array($info->fieldName,['total','availableShippingMethods','chosenShippingMethods'],true)&&$this->cart_query_factory($info)===null){$this->reject();}
+        if($this->cart_query||$this->cart_mutation_name!==null){$this->capture_cart_query($source,$args,$context,$info,$resolver,$type_name,$field_key,$field);}
         if($info->fieldName==='checkout'&&count($info->path)===1&&$this->checkout_eligible_key===$info->path[0]&&$resolver instanceof \Closure){
             $native=new \ReflectionFunction($resolver);$factory=new \ReflectionMethod(\WPGraphQL\Type\WPMutationType::class,'get_resolver');$receiver=$native->getClosureThis();
             if($receiver instanceof \WPGraphQL\Type\WPMutationType&&get_class($receiver)===\WPGraphQL\Type\WPMutationType::class&&$native->getFileName()===$factory->getFileName()&&$native->getStartLine()===$factory->getStartLine()+1&&$native->getClosureScopeClass()?->getName()===\WPGraphQL\Type\WPMutationType::class){$this->account_receiver=$receiver;$this->account_resolver=$resolver;}
@@ -262,6 +276,7 @@ final class Cart_Session_Operation {
 
 	/** Compare-only terminal observation, never return a permit or invoke a callback. */
 	public function capture_checkout_origin( $pre, $name, $callback, $input, $context, $info ) {
+        if($this->cart_mutation_name!==null&&$name===$this->cart_mutation_name){return $this->capture_cart_mutation_origin($pre,$name,$callback,$input,$context,$info);}
 		if ($this->handler->is_graphql_session() && is_string($name) && 'login' === lcfirst($name)) {
 			$this->before_mutation($pre,$name,$callback,$input,$context,$info);
 			if (!$this->provider_login && !array_key_exists('guestCartClaim',$input) && !array_key_exists('accountRevision',$input)) { return $pre; }
@@ -441,6 +456,216 @@ final class Cart_Session_Operation {
         return [$data,$r['context'],$r['info']];
     }
 
+    /** The six owned factories; MU address and broad mutation modes stay closed. */
+    public const CART_MUTATIONS=[
+        'addToCart'=>['WPGraphQL\\WooCommerce\\Mutation\\Cart_Add_Item',3,true],
+        'updateItemQuantities'=>['WPGraphQL\\WooCommerce\\Mutation\\Cart_Update_Item_Quantities',3,true],
+        'applyCoupon'=>['WPGraphQL\\WooCommerce\\Mutation\\Cart_Apply_Coupon',1,true],
+        'removeCoupons'=>['WPGraphQL\\WooCommerce\\Mutation\\Cart_Remove_Coupons',1,false],
+        'emptyCart'=>['WPGraphQL\\WooCommerce\\Mutation\\Cart_Empty',3,null],
+        'updateShippingMethod'=>['WPGraphQL\\WooCommerce\\Mutation\\Cart_Update_Shipping_Method',1,true],
+    ];
+    private function cart_instrument($resolver,$type,$key,$field): void {
+        if(!$field->resolveFn instanceof \Closure){$this->reject();}$r=new \ReflectionFunction($field->resolveFn);
+        if($r->getFileName()!==(new \ReflectionClass('WPGraphQL\\Utils\\InstrumentSchema'))->getFileName()||$r->getStartLine()!==104||$r->getClosureThis()!==null||$r->getClosureScopeClass()?->getName()!=='WPGraphQL\\Utils\\InstrumentSchema'||$r->getNumberOfParameters()!==4||$r->getStaticVariables()!==['field_resolver'=>$resolver,'type_name'=>$type,'field_key'=>$key,'field'=>$field]){$this->reject();}
+    }
+
+    /** Compare the real native parent execution; array equality alone is not lineage. */
+    private function cart_parent_execution($source,array $args,$context,ResolveInfo $info,$field): object {
+        $class='GraphQL\\Executor\\ReferenceExecutor';$found=null;
+        foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,64) as $frame){
+            if(($frame['class']??null)!==$class||($frame['function']??null)!=='resolveFieldValueOrError'){continue;}
+            $native=$frame['args']??[];$object=$frame['object']??null;
+            if(!is_object($object)||get_class($object)!==$class||count($native)!==7||$native[0]!==$field||$native[1]!==$info->fieldNodes[0]||$native[2]!==$field->resolveFn||$native[4]!==$source||$native[5]!==$info||$native[6]!==$context){$this->reject();}
+            $found=$object;break;
+        }
+        if($found===null||($this->cart_mutation_executor!==null&&$found!==$this->cart_mutation_executor)){$this->reject();}
+        return $found;
+    }
+    private function cart_field_dispatch(string $hook,array $arguments,int $line): void {
+        $file=(new \ReflectionClass('WPGraphQL\\Utils\\InstrumentSchema'))->getFileName();$trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,64);$found=false;
+        foreach($trace as $i=>$frame){if(($frame['function']??null)!=='do_action'||($frame['args'][0]??null)!==$hook){continue;}
+            $native=$trace[$i+1]??[];
+            if(($frame['file']??null)!==$file||($frame['line']??null)!==$line||($frame['args']??null)!==array_merge([$hook],$arguments)||($native['class']??null)!=='WPGraphQL\\Utils\\InstrumentSchema'||!str_contains($native['function']??'','{closure')||($native['file']??null)!==(new \ReflectionClass('GraphQL\\Executor\\ReferenceExecutor'))->getFileName()||($native['line']??null)!==749){$this->reject();}
+            $found=true;break;
+        }if(!$found){$this->reject();}
+    }
+    private function cart_payload_dispatch(string $hook,array $arguments,int $line,string $function): void {
+        $c=$this->cart_mutation_boundary();$trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,64);$found=false;
+        foreach($trace as $i=>$frame){if(($frame['function']??null)!==$function||($frame['args'][0]??null)!==$hook){continue;}$native=$trace[$i+1]??[];
+            if(($frame['file']??null)!==(new \ReflectionClass(\WPGraphQL\Type\WPMutationType::class))->getFileName()||($frame['line']??null)!==$line||($frame['args']??null)!==array_merge([$hook],$arguments)||($native['object']??null)!==$c['receiver']||($native['class']??null)!==\WPGraphQL\Type\WPMutationType::class||!str_contains($native['function']??'','{closure')||($native['args']??null)!==[null,$c['args'],$c['context'],$c['info']]){$this->reject();}$found=true;break;
+        }if(!$found){$this->reject();}
+    }
+    private function cart_factory($callback): void {
+        $map=self::CART_MUTATIONS[$this->cart_mutation_name]??null;if(!$map||!$callback instanceof \Closure){$this->reject();}$r=new \ReflectionFunction($callback);$f=new \ReflectionMethod($map[0],'mutate_and_get_payload');
+        if(!$r->isStatic()||$r->getClosureThis()!==null||$r->getClosureScopeClass()?->getName()!==$map[0]||$r->getFileName()!==$f->getFileName()||$r->getStartLine()!==$f->getStartLine()+1||$r->getEndLine()!==$f->getEndLine()-2||$r->getNumberOfParameters()!==$map[1]||$r->getStaticVariables()!==['entry'=>$callback]){$this->reject();}
+    }
+    private function capture_cart_mutation_field($source,array $args,$context,ResolveInfo $info,$resolver,$type,$key,$field): void {
+        $this->handler->qualify_cart_mutation_sources();if(in_array($this->cart_mutation_name,['applyCoupon','removeCoupons'],true)){$this->handler->qualify_cart_coupon_sources();}
+        if($this->cart_mutation_capture!==null||$source!==null||$info->fieldName!==$this->cart_mutation_name||$info->path!==[$this->cart_mutation_key]||$info->parentType!==$this->schema->getMutationType()||$field!==$info->parentType->getField($info->fieldName)||$type!==$info->parentType->name||$key!==$info->fieldName||!$resolver instanceof \Closure||$args!==Values::getArgumentValues($field,$info->fieldNodes[0],$info->variableValues)){$this->reject();}
+        $this->cart_field_dispatch('graphql_before_resolve_field',[$source,$args,$context,$info,$resolver,$type,$key,$field],121);$this->cart_mutation_executor=$this->cart_parent_execution($source,$args,$context,$info,$field);
+        $this->cart_instrument($resolver,$type,$key,$field);$r=new \ReflectionFunction($resolver);$f=new \ReflectionMethod(\WPGraphQL\Type\WPMutationType::class,'get_resolver');$receiver=$r->getClosureThis();
+        if(!$receiver instanceof \WPGraphQL\Type\WPMutationType||get_class($receiver)!==\WPGraphQL\Type\WPMutationType::class||$r->getFileName()!==$f->getFileName()||$r->getStartLine()!==$f->getStartLine()+1||$r->getClosureScopeClass()?->getName()!==\WPGraphQL\Type\WPMutationType::class||$r->getStaticVariables()!==[]){$this->reject();}
+        $config=(new \ReflectionProperty($receiver,'config'))->getValue($receiver);$callback=$config['mutateAndGetPayload']??null;$this->cart_factory($callback);$this->assert_native_receiver($receiver,$callback,$this->cart_mutation_name);
+        $this->cart_mutation_capture=['source'=>$source,'args'=>$this->checkout_value($args),'context'=>$context,'info'=>$info,'resolver'=>$resolver,'field'=>$field,'definition'=>$field->resolveFn,'receiver'=>$receiver,'callback'=>$callback,'input'=>null];$this->cart_mutation_state='observed';
+    }
+    private function cart_mutation_boundary(): array {
+        $this->checkout_boundary();$this->handler->qualify_cart_mutation_sources();$c=$this->cart_mutation_capture;
+        if($this->failed||!$c||$this->operation!==$c['info']->operation||$this->schema!==$c['info']->schema||$this->starting_identity!==(int)get_current_user_id()||$c['info']->path!==[$this->cart_mutation_key]||$c['info']->fieldName!==$this->cart_mutation_name||$c['info']->parentType!==$this->schema->getMutationType()||$c['field']->resolveFn!==$c['definition']||$c['field']!==$c['info']->parentType->getField($this->cart_mutation_name)||$c['args']!==Values::getArgumentValues($c['field'],$c['info']->fieldNodes[0],$c['info']->variableValues)){$this->reject();}
+        $this->cart_factory($c['callback']);$this->assert_native_receiver($c['receiver'],$c['callback'],$this->cart_mutation_name);$this->cart_instrument($c['resolver'],$c['info']->parentType->name,$this->cart_mutation_name,$c['field']);return $c;
+    }
+    private function capture_cart_mutation_origin($pre,$name,$callback,$input,$context,$info) {
+        $c=$this->cart_mutation_boundary();if($this->cart_mutation_state!=='observed'||$pre!==null||$name!==$this->cart_mutation_name||$callback!==$c['callback']||$context!==$c['context']||$info!==$c['info']||!is_array($input)){$this->reject();}
+        $this->cart_payload_dispatch('graphql_pre_mutate_and_get_payload',[$pre,$name,$callback,$input,$context,$info],238,'apply_filters');$this->cart_mutation_capture['input']=$this->checkout_value($input);$this->cart_mutation_state='captured';return $pre;
+    }
+    private function cart_mutation_frame(): void {
+        $c=$this->cart_mutation_boundary();$map=self::CART_MUTATIONS[$this->cart_mutation_name];$trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,64);$index=null;
+        foreach($trace as $i=>$frame){if(($frame['class']??null)===$map[0]&&str_contains($frame['function']??'','{closure')){$index=$i;break;}}
+        if($index===null){$this->reject();}$entry=$trace[$index];$native=$trace[$index+1]??[];
+        if(($entry['args']??null)!==[$c['input'],$c['context'],$c['info']]||($entry['file']??null)!==(new \ReflectionClass(\WPGraphQL\Type\WPMutationType::class))->getFileName()||($entry['line']??null)!==243||($native['object']??null)!==$c['receiver']||($native['class']??null)!==\WPGraphQL\Type\WPMutationType::class||!str_contains($native['function']??'','{closure')||count($native['args']??[])!==4||($native['args'][0]??null)!==null||($native['args'][1]??null)!==$c['args']||($native['args'][2]??null)!==$c['context']||($native['args'][3]??null)!==$c['info']){$this->reject();}
+    }
+    public function enter_cart_mutation($entry,array $input,$context,$info): object {
+        $c=$this->cart_mutation_boundary();if($this->cart_mutation_state!=='captured'||$entry!==$c['callback']||$input!==$c['input']||$context!==$c['context']||$info!==$c['info']||$this->cart_quote_token!==null){$this->reject();}
+        $this->cart_mutation_frame();$this->cart_mutation_token=new \stdClass();$this->cart_mutation_state='entered';return $this->cart_mutation_token;
+    }
+    public function assert_cart_mutation(object $token): void {
+        if($this->cart_mutation_token!==$token||!in_array($this->cart_mutation_state,['entered','succeeded'],true)){$this->reject();}$this->cart_mutation_frame();
+    }
+    /** A body is not permission for arbitrary nested cart calls. */
+    /** Observe the actual formatter result; raw GraphQL input is never rewritten or replayed. */
+    private function cart_coupon_direct_frame(string $hook, int $line, string $dispatcher, string $method): array {
+        $this->assert_cart_mutation($this->cart_mutation_token);$this->handler->qualify_cart_coupon_sources();
+        $trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,80);$cart=\WC()->cart;$cartFile=(new \ReflectionClass('WC_Cart'))->getFileName();$bodyClass=self::CART_MUTATIONS[$this->cart_mutation_name][0];$bodyFile=(new \ReflectionClass($bodyClass))->getFileName();
+        foreach($trace as $i=>$frame){if(($frame['function']??null)!==$dispatcher||($frame['args'][0]??null)!==$hook){continue;}
+            if($dispatcher==='apply_filters'){
+                $formatter=$trace[$i+1]??[];if(($formatter['function']??null)!=='wc_format_coupon_code'||($frame['file']??null)!==(new \ReflectionFunction('wc_format_coupon_code'))->getFileName()||($frame['line']??null)!==374){$this->reject();}
+                $parent=$trace[$i+3]??[];$native=$trace[$i+2]??[];if(($native['class']??null)!=='WC_Cart'||!in_array($native['function']??null,['apply_coupon','remove_coupon'],true)){return [];}
+                if(($formatter['file']??null)!==$cartFile||($formatter['line']??null)!==$line){$this->reject();}
+            }else{$parent=$trace[$i+2]??[];$native=$trace[$i+1]??[];if(($frame['file']??null)!==$cartFile||($frame['line']??null)!==$line){$this->reject();}}
+            if(($native['class']??null)!=='WC_Cart'||($native['object']??null)!==$cart||($native['function']??null)!==$method||($native['file']??null)!==$bodyFile||($native['line']??null)!==($method==='apply_coupon'?85:90)||($parent['class']??null)!==$bodyClass||!str_contains($parent['function']??'','{closure')||count($native['args']??[])!==1){$this->reject();}
+            return ['cart'=>$cart,'value'=>$frame['args'][1]??null,'native'=>$native['args'][0], 'method'=>$method];
+        }$this->reject();
+    }
+    public function cart_coupon_active(): bool {return $this->cart_mutation_token!==null&&in_array($this->cart_mutation_name,['applyCoupon','removeCoupons'],true);}
+    private function cart_coupon_method(): array {return $this->cart_mutation_name==='applyCoupon'?['apply_coupon',2078,'woocommerce_applied_coupon',2157]:['remove_coupon',2245,'woocommerce_removed_coupon',2257];}
+    public function cart_coupon_formatter_enter($value){
+        if(!$this->cart_coupon_active()){return $value;}[$method,$line]=$this->cart_coupon_method();$frame=$this->cart_coupon_direct_frame('woocommerce_coupon_code',$line,'apply_filters',$method);if($frame===[]){return $value;}
+        $input=$this->cart_mutation_capture['input'];$raw=$this->cart_mutation_name==='applyCoupon'?($this->cart_coupon_completed===0?($input['code']??null):null):($input['codes'][$this->cart_coupon_completed]??null);
+        if($this->cart_coupon_occurrence!==null||!is_string($raw)||$value!==$raw||$frame['value']!==$raw||$frame['native']!==$raw){$this->reject();}
+        $this->cart_coupon_occurrence=['token'=>$this->cart_mutation_token,'cart'=>$frame['cart'],'raw'=>$raw,'method'=>$method,'output'=>null,'phase'=>'formatting'];return $value;
+    }
+    public function cart_coupon_formatter_exit($value){
+        if(!$this->cart_coupon_active()){return $value;}[$method,$line]=$this->cart_coupon_method();$frame=$this->cart_coupon_direct_frame('woocommerce_coupon_code',$line,'apply_filters',$method);if($frame===[]){return $value;}
+        $p=$this->cart_coupon_occurrence;if(!$p||$p['phase']!=='formatting'||$p['token']!==$this->cart_mutation_token||$p['cart']!==$frame['cart']||$p['raw']!==$frame['value']||$p['raw']!==$frame['native']||!is_string($value)){$this->reject();}
+        $this->cart_coupon_occurrence['output']=$value;$this->cart_coupon_occurrence['phase']='formatted';return $value;
+    }
+    private function assert_cart_coupon_action($code,bool $enter=false,bool $nested=false): void {
+        [$method,,$hook,$line]=$this->cart_coupon_method();if(!$nested&&current_filter()!==$hook){$this->reject();}$frame=$this->cart_coupon_direct_frame($hook,$line,'do_action',$method);$p=$this->cart_coupon_occurrence;
+        if(!$p||$p['phase']!==($enter?'formatted':'action')||$p['token']!==$this->cart_mutation_token||$p['cart']!==$frame['cart']||$p['method']!==$method||$p['output']!==$code||$p['output']!==$frame['value']||$p['output']!==$frame['native']){$this->reject();}
+    }
+    public function cart_coupon_action_enter($code): void {if(!$this->cart_coupon_active()){return;}$this->assert_cart_coupon_action($code,true);$this->cart_coupon_occurrence['phase']='action';}
+    public function cart_coupon_action_exit($code): void {if(!$this->cart_coupon_active()){return;}$this->assert_cart_coupon_action($code);$this->cart_coupon_occurrence=null;++$this->cart_coupon_completed;}
+    public function assert_cart_mutation_calculation(object $token): void {
+        $this->assert_cart_mutation($token);$c=$this->cart_mutation_capture;$map=self::CART_MUTATIONS[$this->cart_mutation_name];$trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,80);$cart=\WC()->cart;$cartFile=(new \ReflectionClass('WC_Cart'))->getFileName();$bodyFile=(new \ReflectionClass($map[0]))->getFileName();$helper='WPGraphQL\\WooCommerce\\Data\\Mutation\\Cart_Mutation';$helperFile=(new \ReflectionClass($helper))->getFileName();$calculation=null;
+        foreach($trace as $i=>$f){if(($f['class']??null)==='WC_Cart'&&($f['function']??null)==='calculate_totals'&&($f['object']??null)===$cart){$calculation=$i;break;}}
+        if($calculation===null){
+            if($this->cart_mutation_name!=='updateShippingMethod'){$this->reject();}$validation=null;$prepare=null;
+            foreach($trace as $f){if(($f['class']??null)===$helper&&($f['function']??null)==='validate_shipping_method'){$validation=$f;}if(($f['class']??null)===$helper&&($f['function']??null)==='prepare_shipping_methods'){$prepare=$f;}}
+            if(!$validation||!$prepare||($validation['file']??null)!==$helperFile||($validation['line']??null)!==284||($prepare['file']??null)!==$bodyFile||($prepare['args']??null)!==[$c['input']['shippingMethods']]||!array_key_exists($validation['args'][1]??null,$c['input']['shippingMethods'])||$c['input']['shippingMethods'][$validation['args'][1]]!==($validation['args'][0]??null)){$this->reject();}return;
+        }
+        $f=$trace[$calculation];$caller=$trace[$calculation+1]??[];
+        if(($f['file']??null)===$bodyFile&&($f['line']??null)===(['updateShippingMethod'=>84,'removeCoupons'=>97][$this->cart_mutation_name]??null)&&($caller['class']??null)===$map[0]&&str_contains($caller['function']??'','{closure')){if($this->cart_mutation_name==='removeCoupons'&&($this->cart_coupon_occurrence!==null||$this->cart_coupon_completed!==count($c['input']['codes']))){$this->reject();}return;}
+        if(($f['file']??null)===(new \ReflectionClass('WC_Cart_Session'))->getFileName()&&($f['line']??null)===306&&($caller['class']??null)==='WC_Cart_Session'&&($caller['function']??null)==='get_cart_from_session'&&($caller['object']??null)===(new \ReflectionProperty('WC_Cart','session'))->getValue($cart)&&($caller['file']??null)===(new \ReflectionClass(Cart_Session_Hydration::class))->getFileName()){return;}
+        if($this->cart_mutation_name==='updateItemQuantities'&&($f['file']??null)===$cartFile&&($f['line']??null)===1564&&($caller['class']??null)==='WC_Cart'&&($caller['object']??null)===$cart&&($caller['function']??null)==='set_quantity'&&($caller['file']??null)===$bodyFile){foreach($c['input']['items'] as $item){if(($caller['args']??null)===[$item['key'],$item['quantity'],true]){return;}}$this->reject();}
+        $hooks=['addToCart'=>['woocommerce_add_to_cart',1483,'add_to_cart'],'applyCoupon'=>['woocommerce_applied_coupon',2157,'apply_coupon'],'removeCoupons'=>['woocommerce_removed_coupon',2257,'remove_coupon'],'updateItemQuantities'=>['woocommerce_cart_item_removed',1512,'remove_cart_item']];$expected=$hooks[$this->cart_mutation_name]??null;
+        if(!$expected||($f['file']??null)!==(new \ReflectionClass('WP_Hook'))->getFileName()||($caller['class']??null)!=='WP_Hook'||($caller['function']??null)!=='apply_filters'){$this->reject();}
+        foreach($trace as $i=>$call){if(($call['function']??null)!=='do_action'||($call['args'][0]??null)!==$expected[0]){continue;}$native=$trace[$i+1]??[];
+            if(($call['file']??null)!==$cartFile||($call['line']??null)!==$expected[1]||($native['class']??null)!=='WC_Cart'||($native['object']??null)!==$cart||($native['function']??null)!==$expected[2]||($native['file']??null)!==$bodyFile){$this->reject();}
+            if(in_array($this->cart_mutation_name,['applyCoupon','removeCoupons'],true)){$this->assert_cart_coupon_action($call['args'][1]??null,false,true);}
+            if($this->cart_mutation_name==='updateItemQuantities'){$valid=false;foreach($c['input']['items'] as $item){if($item['quantity']===0&&($native['args']??null)===[$item['key']]){$valid=true;}}if(!$valid){$this->reject();}}
+            return;
+        }$this->reject();
+    }
+    public function finish_cart_mutation(object $token,array $result): void {
+        $this->assert_cart_mutation($token);if($this->cart_mutation_state!=='entered'){$this->reject();}
+        $keys=array_keys($result);$cart=\WC()->cart;if(in_array($this->cart_mutation_name,['applyCoupon','removeCoupons'],true)&&($this->cart_coupon_occurrence!==null||$this->cart_coupon_completed!==($this->cart_mutation_name==='applyCoupon'?1:count($this->cart_mutation_capture['input']['codes'])))){$this->reject();}
+        if($this->cart_mutation_name==='addToCart'){if($keys!==['key']||!is_string($result['key'])||$result['key']===''){$this->reject();}}
+        elseif($this->cart_mutation_name==='applyCoupon'){if($keys!==['code']||!is_string($result['code'])||$result['code']!==$this->cart_mutation_capture['input']['code']){$this->reject();}}
+        elseif($this->cart_mutation_name==='removeCoupons'){if($keys!==['cart']||$result['cart']!==$cart){$this->reject();}}
+        elseif($this->cart_mutation_name==='emptyCart'){if($keys!==['cart']||!is_object($result['cart'])||get_class($result['cart'])!=='WC_Cart'||$result['cart']===$cart){$this->reject();}}
+        elseif($this->cart_mutation_name==='updateShippingMethod'){if($result!==[]){$this->reject();}}
+        elseif($keys!==['removed','updated']||!is_array($result['removed'])||!is_array($result['updated'])){$this->reject();}
+        $this->cart_mutation_result=$result;$this->cart_mutation_state='succeeded';
+    }
+    public function leave_cart_mutation(object $token,bool $success): void {
+        if($this->cart_mutation_token!==$token||($success&&$this->cart_mutation_state!=='succeeded')){$this->reject();}$this->cart_mutation_token=null;$this->cart_coupon_occurrence=null;$this->cart_mutation_state=$success?'closed':'failed';if(!$success){$this->failed=true;}
+    }
+    public function capture_cart_mutation_payload($payload,$name,$input,$context,$info) {
+        if($this->cart_mutation_name===null||$name!==$this->cart_mutation_name){return $payload;}$c=$this->cart_mutation_boundary();
+        $this->cart_payload_dispatch('graphql_mutation_payload',[$payload,$name,$input,$context,$info],257,'apply_filters');
+        if($this->cart_mutation_state!=='closed'||$this->cart_mutation_payload_seen||$payload!==$this->cart_mutation_result||$input!==$c['input']||$context!==$c['context']||$info!==$c['info']){$this->reject();}$this->cart_mutation_payload_seen=true;return $payload;
+    }
+    private function cart_mutation_response($payload,$input,$unfiltered,$context,$info,$name): void {
+        $c=$this->cart_mutation_boundary();$this->cart_payload_dispatch('graphql_mutation_response',[$payload,$input,$unfiltered,$context,$info,$name],273,'do_action');if($this->cart_mutation_state!=='closed'||!$this->cart_mutation_payload_seen||$this->cart_mutation_response_seen||$payload!==$this->cart_mutation_result||$input!==$c['input']||$unfiltered!==($c['args']['input']??null)||$context!==$c['context']||$info!==$c['info']||$name!==$this->cart_mutation_name){$this->reject();}$this->cart_mutation_response_seen=true;
+    }
+    private function capture_mutation_cart_field($source,array $args,$context,ResolveInfo $info,$resolver,$type,$key,$field): void {
+        $c=$this->cart_mutation_boundary();if($this->cart_mutation_state!=='reconciled'||$source!==$this->cart_mutation_final_result||$context!==$c['context']||$args!==[]||$info->parentType!==Type::getNamedType($c['field']->getType())||$info->fieldName!=='cart'||count($info->path)!==2||$info->path[0]!==$this->cart_mutation_key||$field!==$info->parentType->getField('cart')||$key!=='cart'||$type!==$info->parentType->name||!$resolver instanceof \Closure||isset($this->cart_mutation_carts[implode('.', $info->path)])){$this->reject();}
+        if($this->cart_mutation_cart_pending!==null){$this->reject();}$this->cart_field_dispatch('graphql_before_resolve_field',[$source,$args,$context,$info,$resolver,$type,$key,$field],121);$this->cart_parent_execution($source,$args,$context,$info,$field);
+        $this->handler->assert_cart_mutation_lineage();$this->cart_instrument($resolver,$type,$key,$field);$r=new \ReflectionFunction($resolver);$fallback=self::CART_MUTATIONS[$this->cart_mutation_name][2];
+        if($this->cart_mutation_name==='emptyCart'){$f=new \ReflectionMethod('WPGraphQL\\WooCommerce\\Mutation\\Cart_Empty','get_output_fields');$native=$f->invoke(null)['cart']['resolve'];$reference=new \ReflectionFunction($native);if(!$r->isStatic()||$r->getClosureThis()!==null||$r->getClosureScopeClass()?->getName()!=='WPGraphQL\\WooCommerce\\Mutation\\Cart_Empty'||$r->getFileName()!==$reference->getFileName()||$r->getStartLine()!==$reference->getStartLine()||$r->getEndLine()!==$reference->getEndLine()||$r->getStaticVariables()!==[]||$r->getNumberOfParameters()!==0){$this->reject();}}
+        else{$f=new \ReflectionMethod('WPGraphQL\\WooCommerce\\Data\\Mutation\\Cart_Mutation','get_cart_field');$reference=new \ReflectionFunction($f->invoke(null,$fallback)['resolve']);if(!$r->isStatic()||$r->getClosureThis()!==null||$r->getClosureScopeClass()?->getName()!=='WPGraphQL\\WooCommerce\\Data\\Mutation\\Cart_Mutation'||$r->getFileName()!==$f->getFileName()||$r->getStartLine()!==$reference->getStartLine()||$r->getEndLine()!==$reference->getEndLine()||$r->getStaticVariables()!==['fallback'=>$fallback]||$r->getNumberOfParameters()!==1){$this->reject();}}
+        $this->cart_mutation_cart_pending=['source'=>$source,'args'=>$args,'context'=>$context,'info'=>$info,'resolver'=>$resolver,'field'=>$field,'definition'=>$field->resolveFn,'type'=>$type,'key'=>$key,'path'=>$info->path];
+    }
+    private function cart_customer_factory($resolver): void {
+        $this->handler->qualify_cart_customer_sources();if(!$resolver instanceof \Closure){$this->reject();}$r=new \ReflectionFunction($resolver);$f=new \ReflectionFunction('wl_cart_customer_payload_resolver');
+        if($r->isStatic()||$r->getClosureThis()!==null||$r->getClosureScopeClass()!==null||$r->getFileName()!==$f->getFileName()||$r->getStartLine()!==$f->getStartLine()+1||$r->getEndLine()!==$f->getEndLine()-1||$r->getNumberOfParameters()!==4||$r->getStaticVariables()!==[]){$this->reject();}
+    }
+    private function capture_cart_customer_field($source,array $args,$context,ResolveInfo $info,$resolver,$type,$key,$field): void {
+        $c=$this->cart_mutation_boundary();if($this->cart_mutation_name!=='addToCart'||$this->cart_mutation_state!=='reconciled'||$this->cart_customer_pending!==null||$this->cart_mutation_token!==null||$this->cart_quote_token!==null||$source!==$this->cart_mutation_final_result||$args!==[]||$context!==$c['context']||$info->parentType!==Type::getNamedType($c['field']->getType())||$info->fieldName!=='customer'||$field!==$info->parentType->getField('customer')||$type!==$info->parentType->name||$key!=='customer'||isset($this->cart_customer_seen[implode('.', $info->path)])){$this->reject();}
+        $this->handler->assert_cart_mutation_lineage();$this->cart_customer_factory($resolver);$this->cart_instrument($resolver,$type,$key,$field);$this->cart_field_dispatch('graphql_before_resolve_field',[$source,$args,$context,$info,$resolver,$type,$key,$field],121);$this->cart_parent_execution($source,$args,$context,$info,$field);
+        $this->cart_customer_pending=['source'=>$source,'args'=>$args,'context'=>$context,'info'=>$info,'resolver'=>$resolver,'type'=>$type,'key'=>$key,'field'=>$field,'definition'=>$field->resolveFn,'path'=>$info->path,'customer'=>\WC()->customer,'model'=>null];
+    }
+    /** Native constructor entry is a witness; completion still requires its returned model. */
+    public function capture_cart_customer_constructor($capability) {
+        $p=$this->cart_customer_pending;if($p===null){return $capability;}$this->cart_mutation_boundary();$this->cart_customer_factory($p['resolver']);$this->handler->assert_cart_mutation_lineage();$trace=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,64);$constructor=null;
+        foreach($trace as $i=>$f){if(($f['function']??null)!=='apply_filters'||($f['args'][0]??null)!=='customer_restricted_cap'){continue;}$model=$trace[$i+1]??[];$resolver=$trace[$i+2]??[];$instrument=$trace[$i+3]??[];$r=new \ReflectionFunction($p['resolver']);$class=\WPGraphQL\WooCommerce\Model\Customer::class;
+            if($capability!==''||($f['args']??null)!==['customer_restricted_cap','']||($f['file']??null)!==(new \ReflectionClass($class))->getFileName()||($f['line']??null)!==61||($model['class']??null)!==$class||($model['function']??null)!=='__construct'||!is_object($model['object']??null)||get_class($model['object'])!==$class||($model['args']??null)!==['session']||($model['file']??null)!==$r->getFileName()||($model['line']??0)<$r->getStartLine()||($model['line']??0)>$r->getEndLine()||!str_contains($resolver['function']??'','{closure')||isset($resolver['class'])||($resolver['args']??null)!==[$p['source'],$p['args'],$p['context'],$p['info']]||($resolver['file']??null)!==(new \ReflectionClass('WPGraphQL\\Utils\\InstrumentSchema'))->getFileName()||($resolver['line']??null)!==161||($instrument['class']??null)!=='WPGraphQL\\Utils\\InstrumentSchema'||!str_contains($instrument['function']??'','{closure')){$this->reject();}
+            $constructor=$model['object'];break;
+        }
+        if($constructor===null||$p['model']!==null||\WC()->customer!==$p['customer']||(new \ReflectionProperty(\WPGraphQL\WooCommerce\Model\Customer::class,'data'))->getValue($constructor)!==$p['customer']){$this->reject();}
+        $this->cart_parent_execution($p['source'],$p['args'],$p['context'],$p['info'],$p['field']);$this->cart_customer_pending['model']=$constructor;return $capability;
+    }
+    /** Source-owned compare-only return observation, without a pricing scope. */
+    public function record_cart_payload_result($cart): void {
+        $p=$this->cart_mutation_cart_pending;if($this->cart_mutation_name===null||$p===null){return;}$this->cart_mutation_boundary();$this->handler->assert_cart_mutation_lineage();$r=new \ReflectionFunction($p['resolver']);$found=false;
+        foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,48) as $frame){if(!str_contains($frame['function']??'','{closure')||($frame['file']??null)!==(new \ReflectionClass('WPGraphQL\\Utils\\InstrumentSchema'))->getFileName()||($frame['line']??null)!==161){continue;}
+            if(($frame['args']??null)!==[$p['source'],$p['args'],$p['context'],$p['info']]||($frame['class']??null)!==($r->getClosureScopeClass()?->getName()??null)){$this->reject();}$found=true;break;
+        }
+        if(!$found||isset($p['result'])||$cart!==\WC()->cart||get_class($cart)!=='WC_Cart'){$this->reject();}$this->cart_mutation_cart_pending['result']=$cart;
+    }
+    public function after_cart_field($source,$args,$context,$info,$resolver,$type,$key,$field,$result): void {
+        $root=$this->cart_mutation_capture;$pending=$this->cart_mutation_cart_pending;$quote=$this->cart_quote_pending_result;$customer=$this->cart_customer_pending;
+        if($this->cart_mutation_name===null||($info!==($root['info']??null)&&$info!==($pending['info']??null)&&$info!==($quote['capture']['info']??null)&&$info!==($customer['info']??null))){return;}
+        $c=$this->cart_mutation_boundary();$this->cart_field_dispatch('graphql_after_resolve_field',[$source,$args,$context,$info,$resolver,$type,$key,$field,$result],199);$this->cart_parent_execution($source,$args,$context,$info,$field);
+        if($customer&&$info===$customer['info']){
+            $p=$customer;$this->cart_customer_factory($p['resolver']);if($source!==$p['source']||$args!==$p['args']||$context!==$p['context']||$resolver!==$p['resolver']||$type!==$p['type']||$key!==$p['key']||$field!==$p['field']||$field->resolveFn!==$p['definition']||$info->path!==$p['path']||$p['model']===null||$result!==$p['model']||\WC()->customer!==$p['customer']||(new \ReflectionProperty(\WPGraphQL\WooCommerce\Model\Customer::class,'data'))->getValue($result)!==$p['customer']||(new \ReflectionProperty('WPGraphQL\\Model\\Model','restricted_cap'))->getValue($result)!==''||(new \ReflectionProperty('WPGraphQL\\Model\\Model','owner'))->getValue($result)!==$p['customer']->get_id()||(new \ReflectionProperty('WPGraphQL\\Model\\Model','current_user'))->getValue($result)!==wp_get_current_user()){$this->reject();}
+            $this->handler->assert_cart_mutation_lineage();$this->cart_customer_seen[implode('.', $info->path)]=true;$this->cart_customer_pending=null;return;
+        }
+        if($quote&&$info===$quote['capture']['info']){
+            $q=$quote['capture'];if($source!==$q['source']||$args!==$q['args']||$context!==$q['context']||$resolver!==$q['resolver']||$type!==$q['parent']->name||$key!==$q['name']||$field!==$q['field']||$field->resolveFn!==$q['definition']||$info->path!==$q['path']||$result!==$quote['result']||$this->cart_quote_output_memory($result)!==$quote['memory']){$this->reject();}
+            $this->handler->assert_cart_mutation_lineage();$this->cart_quote_pending_result=null;return;
+        }
+        if($info===$c['info']){
+            $expected=$this->cart_mutation_result;if(!empty($c['input']['clientMutationId'])){$expected['clientMutationId']=$c['input']['clientMutationId'];}
+            if($this->cart_mutation_state!=='closed'||!$this->cart_mutation_payload_seen||!$this->cart_mutation_response_seen||$source!==null||$args!==$c['args']||$context!==$c['context']||$resolver!==$c['resolver']||$type!==$c['info']->parentType->name||$key!==$this->cart_mutation_name||$field!==$c['field']||$result!==$expected){$this->reject();}
+            $this->handler->assert_cart_mutation_lineage();$this->cart_mutation_final_result=$result;$this->cart_mutation_state='reconciled';return;
+        }
+        $pending=$this->cart_mutation_cart_pending;if($pending&&$info===$pending['info']){
+            if($source!==$pending['source']||$args!==$pending['args']||$context!==$pending['context']||$resolver!==$pending['resolver']||$type!==$pending['type']||$key!==$pending['key']||$field!==$pending['field']||$field->resolveFn!==$pending['definition']||$info->path!==$pending['path']||($pending['result']??null)!==$result||$result!==\WC()->cart||get_class($result)!=='WC_Cart'){$this->reject();}
+            $this->handler->assert_cart_mutation_lineage();$this->cart_mutation_carts[implode('.', $info->path)]=$pending;$this->cart_mutation_cart_pending=null;
+        }
+    }
+
     private function cart_query_factory(ResolveInfo $info): ?array {
         if($info->parentType===$this->schema->getQueryType()&&$info->fieldName==='cart'&&count($info->path)===1&&isset($this->cart_query_roots[$info->path[0]])){
             return ['WPGraphQL\\WooCommerce\\Type\\WPObject\\Root_Query','cart_quote_resolver'];
@@ -449,10 +674,17 @@ final class Cart_Session_Operation {
             $factory=['total'=>'total_quote_resolver','availableShippingMethods'=>'available_shipping_quote_resolver','chosenShippingMethods'=>'chosen_shipping_quote_resolver'][$info->fieldName]??null;
             return $factory===null?null:['WPGraphQL\\WooCommerce\\Type\\WPObject\\Cart_Type',$factory];
         }
+        if($this->cart_mutation_name!==null&&count($info->path)===3&&$info->path[0]===$this->cart_mutation_key&&$info->parentType===$this->schema->getType('Cart')){
+            $factory=['total'=>'total_quote_resolver','availableShippingMethods'=>'available_shipping_quote_resolver','chosenShippingMethods'=>'chosen_shipping_quote_resolver'][$info->fieldName]??null;
+            if($factory===null){return null;}$this->cart_mutation_boundary();
+            if($this->cart_mutation_state!=='reconciled'||!isset($this->cart_mutation_carts[implode('.',array_slice($info->path,0,2))])){$this->reject();}
+            return ['WPGraphQL\\WooCommerce\\Type\\WPObject\\Cart_Type',$factory];
+        }
         return null;
     }
     private function capture_cart_query($source,array $args,$context,ResolveInfo $info,$resolver,$type_name,$field_key,$field): void {
         $factory=$this->cart_query_factory($info);if($factory===null){return;}
+        if($this->cart_mutation_name!==null){if($context!==$this->cart_mutation_capture['context']||$this->cart_quote_pending_result!==null){$this->reject();}$this->cart_field_dispatch('graphql_before_resolve_field',[$source,$args,$context,$info,$resolver,$type_name,$field_key,$field],121);$this->cart_parent_execution($source,$args,$context,$info,$field);$this->handler->assert_cart_mutation_lineage();}
         if($this->cart_quote_capture!==null||$this->cart_quote_token!==null||isset($this->cart_quote_seen[implode('.', $info->path)])||!$resolver instanceof \Closure
             ||$field!==$info->parentType->getField($info->fieldName)||$type_name!==$info->parentType->name||$field_key!==$info->fieldName){$this->reject();}
         $this->handler->qualify_cart_query_sources();[$class,$method]=$factory;$r=new \ReflectionFunction($resolver);$f=new \ReflectionMethod($class,$method);
@@ -471,7 +703,7 @@ final class Cart_Session_Operation {
     }
     public function enter_cart_quote($source,array $args,$context,ResolveInfo $info): object {
         $this->checkout_boundary();$c=$this->cart_quote_capture;
-        if(!$this->cart_query||!$c||$this->cart_quote_token!==null||$this->starting_identity!==(int)get_current_user_id()
+        if((!$this->cart_query&&$this->cart_mutation_state!=='reconciled')||!$c||$this->cart_mutation_token!==null||$this->cart_quote_token!==null||$this->starting_identity!==(int)get_current_user_id()
             ||$this->operation!==$info->operation||$this->schema!==$info->schema||$c['source']!==$source||$c['args']!==$this->checkout_value($args)||$c['context']!==$context||$c['info']!==$info||$c['field']->resolveFn!==$c['definition']||$c['path']!==$info->path||$c['parent']!==$info->parentType||$c['name']!==$info->fieldName){$this->reject();}
         $this->assert_cart_quote_frame();$this->cart_quote_seen[implode('.', $info->path)]=true;$this->cart_quote_token=new \stdClass();return $this->cart_quote_token;
     }
@@ -481,16 +713,35 @@ final class Cart_Session_Operation {
             if(($frame['class']??null)===QL_Session_Handler::class&&($frame['function']??null)==='begin_cart_quote'){$call=$frame;}
             if(($frame['class']??null)===$c['factory'][0]&&str_contains($frame['function']??'','{closure')&&($frame['args']??null)===[$c['source'],$c['args'],$c['context'],$c['info']]){$closure=$frame;}
         }
+        if($this->cart_mutation_name!==null&&(!$closure||($closure['file']??null)!==(new \ReflectionClass('WPGraphQL\\Utils\\InstrumentSchema'))->getFileName()||($closure['line']??null)!==161)){$this->reject();}
         if(!$closure||(!$this->cart_quote_token&&(!$call||($call['file']??null)!==$r->getFileName()||($call['line']??0)<$r->getStartLine()||($call['line']??0)>$r->getEndLine()))){$this->reject();}
     }
     public function assert_cart_quote(object $token): void {
         $this->checkout_boundary();if($this->cart_quote_token!==$token||!$this->cart_quote_capture||$this->operation!==$this->cart_quote_capture['info']->operation||$this->schema!==$this->cart_quote_capture['info']->schema||$this->starting_identity!==(int)get_current_user_id()){$this->reject();}
         $this->assert_cart_quote_frame();
     }
-    public function leave_cart_quote(object $token): void {
-        if($this->cart_quote_token!==$token){$this->reject();}$this->cart_quote_token=null;$this->cart_quote_capture=null;
+    /** Snapshot finite returned native rate fields as well as their physical receivers. */
+    private function cart_quote_output_memory($value,int $depth=0) {
+        if($depth>16){$this->reject();}if(is_array($value)){$out=[];foreach($value as $key=>$item){$out[$key]=$this->cart_quote_output_memory($item,$depth+1);}return $out;}
+        if(is_object($value)){
+            $class=get_class($value);if($class==='WC_Shipping_Rate'){
+                $this->handler->qualify_cart_rate_source();return [$value,$this->checkout_value((new \ReflectionProperty('WC_Shipping_Rate','data'))->getValue($value)),$this->checkout_value((new \ReflectionProperty('WC_Shipping_Rate','meta_data'))->getValue($value))];
+            }
+            if(in_array($class,['WC_Product_Simple','WC_Product_Variation'],true)){return [$value];}$this->reject();
+        }
+        return $this->checkout_value($value);
     }
-    public function assert_no_cart_quote(): void {if($this->cart_quote_token!==null||$this->cart_quote_capture!==null){$this->reject();}}
+    public function record_cart_quote_result(object $token,$result): void {
+        $this->assert_cart_quote($token);if($this->cart_mutation_name===null){return;}if($this->cart_quote_result!==null){$this->reject();}$c=$this->cart_quote_capture;
+        if($c['name']==='total'){if(!is_int($result)&&!is_float($result)&&!is_string($result)){$this->reject();}}
+        elseif(!is_array($result)){$this->reject();}
+        $this->cart_quote_result=['capture'=>$c,'result'=>$result,'memory'=>$this->cart_quote_output_memory($result)];
+    }
+    public function is_cart_mutation_payload(): bool {return $this->cart_mutation_name!==null&&$this->cart_mutation_state==='reconciled';}
+    public function leave_cart_quote(object $token,bool $success=true): void {
+        if($this->cart_quote_token!==$token){$this->reject();}if($this->cart_mutation_name!==null){if($success&&$this->cart_quote_result===null){$this->reject();}$this->cart_quote_pending_result=$success?$this->cart_quote_result:null;$this->cart_quote_result=null;if(!$success){$this->failed=true;}}$this->cart_quote_token=null;$this->cart_quote_capture=null;
+    }
+    public function assert_no_cart_quote(): void {if($this->cart_mutation_preparation_pending||$this->cart_quote_token!==null||$this->cart_quote_capture!==null||$this->cart_mutation_token!==null||$this->cart_mutation_cart_pending!==null||$this->cart_customer_pending!==null||$this->cart_quote_pending_result!==null||($this->cart_mutation_name!==null&&($this->failed||$this->cart_mutation_state!=='reconciled'))){$this->reject();}}
 
 	private function inspect_operation( ResolveInfo $info ) {
 		$this->operation = $info->operation;
@@ -506,6 +757,7 @@ final class Cart_Session_Operation {
         }
 		$checkout_roots = [];
 		foreach ( $roots as $key => $nodes ) { if ( '__typename' !== $nodes[0]->name->value ) { $checkout_roots[ $key ] = $nodes; } }
+        if($type===$info->schema->getMutationType()){foreach($checkout_roots as $key=>$nodes){if(isset(self::CART_MUTATIONS[$nodes[0]->name->value])){if(count($checkout_roots)!==1){$this->cart_mutation_held=true;}else{$this->cart_mutation_name=$nodes[0]->name->value;$this->cart_mutation_key=$key;}}}}
 		if ( $type === $info->schema->getMutationType() && 0 === (int) get_current_user_id() && 1 === count( $checkout_roots )
 			&& 'checkout' === current( $checkout_roots )[0]->name->value ) { $this->checkout_eligible_key = key( $checkout_roots ); }
 		foreach ($checkout_roots as $key=>$nodes) {
@@ -528,7 +780,7 @@ final class Cart_Session_Operation {
 			$name = $nodes[0]->name->value;
 			if ( $type === $info->schema->getMutationType() ) {
 				$root_args = '__typename' === $name ? [] : Values::getArgumentValues( $type->getField( $name ), $nodes[0], $info->variableValues );
-				if(in_array($name,['addToCart','updateItemQuantities','applyCoupon','removeCoupons','emptyCart','updateShippingMethod','updateGuestAddress','fillCart','updateSession'],true)){$this->cart_mutation_held=true;}
+				if(in_array($name,['updateGuestAddress','fillCart','updateSession'],true)){$this->cart_mutation_held=true;}
 				$this->assert_ordinary_input( $name, $root_args['input'] ?? [] );
 			}
 			if ( $type === $info->schema->getMutationType() && in_array( $name, [ 'login', 'logout', 'refreshToken' ], true ) ) {
@@ -724,6 +976,7 @@ GRAPHQL
 
 	/** Verify the callback's completed account identity before any payload field. */
 	public function mutation_response( $payload, $input, $unfiltered_input, $context, $info, $mutation_name ) {
+        if($this->cart_mutation_name!==null&&$mutation_name===$this->cart_mutation_name){$this->cart_mutation_response($payload,$input,$unfiltered_input,$context,$info,$mutation_name);return;}
 		if ($this->claim_key !== null) { if ($this->claim_state !== 'closed' || $info !== $this->claim_info || $input !== $this->claim_input || $mutation_name !== 'prepareGuestCartClaim') { $this->reject(); } return; }
 		if ( null !== $this->buy_now_name ) {
 			if ( $this->failed || 'closed' !== $this->buy_now_state || $mutation_name !== $this->buy_now_name

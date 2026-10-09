@@ -9,6 +9,8 @@ namespace WPGraphQL\WooCommerce\Utils {
   public function prepare_session_token(){}public function prepare_customer_session_token(){}public function complete_session_preparation(){}
   public function qualify_cart_query_sources(){if(\WC()->cart!==$this->cart){throw new \RuntimeException('Cart replacement');}(new \ReflectionMethod(\WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle::class,'assert_cart_query_empty_dependencies'))->invoke($GLOBALS['quote_dependency_lifecycle']);}
   public function begin_cart_quote($source,array $args,$context,$info){if($this->live!==null){throw new \RuntimeException('Nested');}$this->live=$this->operation->enter_cart_quote($source,$args,$context,$info);++$this->entered;return $this->live;}
+  public function record_cart_quote_result($token,$result){$this->operation->record_cart_quote_result($token,$result);}
+  public function qualify_cart_mutation_sources(){$this->qualify_cart_query_sources();}
   public function end_cart_quote($token,$success){$this->operation->assert_cart_quote($token);$this->operation->leave_cart_quote($token);$this->live=null;++$this->closed;$this->success[]=$success;}
   public function latch_owned_failure(){}public function reject_cart_operation(){}public function has_session_rejection(){return false;}
  }

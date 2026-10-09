@@ -30,6 +30,7 @@ class Cart_Mutation {
 				if ( is_null( $cart ) && $fallback ) {
 					$cart = Factory::resolve_cart();
 				}
+				$session=\WC()->session;if($session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session()){$session->record_cart_payload_result($cart);}
 				return $cart;
 			},
 		];
@@ -321,6 +322,8 @@ class Cart_Mutation {
 			throw new UserError( $token_invalid );
 		}
 
-		\WC()->cart->get_cart_from_session();
+        $session=\WC()->session;
+        if($session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler&&$session->is_graphql_session()){$session->hydrate_cart_mutation();}
+        else{\WC()->cart->get_cart_from_session();}
 	}
 }

@@ -1113,7 +1113,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function complete_owned_scope(): void {
-        $this->owned_operation?->assert_no_cart_quote();if($this->hydration_prelude!==null){$this->fail_checkout_order();}
+        $this->owned_operation?->assert_no_cart_quote();if($this->hydration_prelude!==null||$this->cart_mutation_token!==null){$this->fail_checkout_order();}
 		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( $this->owned_finalized ) {
 			return;
@@ -1157,6 +1157,12 @@ class QL_Session_Handler extends WC_Session_Handler {
 
 	public function is_cart_operation_callback( $hook, $callback, $priority, $arguments ): bool {
 		if ( null === $this->owned_operation || ! is_int( $priority ) || ! is_int( $arguments ) ) { return false; }
+        if($hook==='graphql_pre_resolve_field'&&$priority===PHP_INT_MAX&&$arguments===9&&$callback===[$this->owned_operation,'pre_resolve']){return true;}
+        if($arguments===1){if($hook==='woocommerce_coupon_code'&&(($priority===PHP_INT_MIN&&$callback===[$this->owned_operation,'cart_coupon_formatter_enter'])||($priority===PHP_INT_MAX&&$callback===[$this->owned_operation,'cart_coupon_formatter_exit']))){return true;}if(in_array($hook,['woocommerce_applied_coupon','woocommerce_removed_coupon'],true)&&(($priority===PHP_INT_MIN&&$callback===[$this->owned_operation,'cart_coupon_action_enter'])||($priority===PHP_INT_MAX&&$callback===[$this->owned_operation,'cart_coupon_action_exit']))){return true;}}
+        if($hook==='graphql_before_resolve_field'&&$priority===PHP_INT_MIN&&$arguments===8&&$callback===[$this->owned_operation,'before_field']){return true;}
+        if($hook==='graphql_after_resolve_field'&&$priority===PHP_INT_MAX&&$arguments===9&&$callback===[$this->owned_operation,'after_cart_field']){return true;}
+        if($hook==='customer_restricted_cap'&&$priority===PHP_INT_MAX&&$arguments===1&&$callback===[$this->owned_operation,'capture_cart_customer_constructor']){return true;}
+        if($hook==='graphql_mutation_payload'&&$priority===PHP_INT_MAX&&$arguments===5&&$callback===[$this->owned_operation,'capture_cart_mutation_payload']){return true;}
 		return ( 'graphql_pre_mutate_and_get_payload' === $hook && 6 === $arguments
 			&& ( ( PHP_INT_MIN === $priority && [ $this->owned_operation, 'before_mutation' ] === $callback )
 				|| ( PHP_INT_MAX === $priority && [ $this->owned_operation, 'capture_checkout_origin' ] === $callback ) ) )
@@ -1224,12 +1230,50 @@ class QL_Session_Handler extends WC_Session_Handler {
 		catch ( \Throwable $error ) { $this->fail_buy_now(); }
 	}
 
+    private ?object $cart_mutation_token=null;private ?Cart_Session_Packlink_Scope $cart_mutation_scope=null;private ?array $cart_mutation_identity=null;private ?array $cart_mutation_selection=null;
+    public function has_cart_coupon_invocation(): bool {return $this->cart_mutation_token!==null&&$this->owned_operation!==null&&$this->owned_operation->cart_coupon_active();}
+    public function qualify_cart_coupon_sources(): void {$this->assert_session_ready();$this->assert_owned_scope();$this->owned_lifecycle->qualify_cart_coupon_sources();}
+    public function qualify_cart_mutation_sources(): void {$this->assert_session_ready();$this->assert_owned_scope();if($this->blocks_ordinary_calculation()||!in_array($this->get('chosen_payment_method'),[null,'','stripe'],true)){$this->fail_checkout_order();}$this->owned_lifecycle->qualify_cart_mutation_sources();}
+    public function begin_cart_mutation(\Closure $entry,array $input,$context,$info): object {
+        $this->assert_session_ready();$this->assert_owned_scope();if(!$this->owned_operation||$this->cart_mutation_token!==null||$this->cart_quote_token!==null||$this->hydration_prelude!==null||$this->buy_now||$this->ordinary_checkout||$this->checkout_attempt||$this->blocks_ordinary_calculation()){$this->fail_checkout_order();}
+        $token=$this->owned_operation->enter_cart_mutation($entry,$input,$context,$info);$this->cart_mutation_token=$token;
+        try{$this->cart_mutation_scope=$this->owned_lifecycle->begin_packlink_scope('cart_quote',null,null);return $token;}
+        catch(\Throwable $error){$this->cart_mutation_token=null;$this->owned_operation->leave_cart_mutation($token,false);$this->fail_checkout_order($error);}
+    }
+    public function assert_cart_mutation_invocation(): void {if(!$this->cart_mutation_token||!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->assert_cart_mutation($this->cart_mutation_token);}
+    /** Preserve the native helper's error filter; replace only its owned legacy reload. */
+    public function hydrate_cart_mutation(): void {
+        $this->assert_cart_mutation_invocation();$frame=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,3)[1]??[];$class=\WPGraphQL\WooCommerce\Data\Mutation\Cart_Mutation::class;
+        if(($frame['class']??null)!==$class||($frame['function']??null)!=='check_session_token'){$this->fail_checkout_order();}$this->owned_lifecycle->hydrate_cart('cart_mutation');
+    }
+    private function cart_mutation_memory(): array {
+        $cart=\WC()->cart;$customer=\WC()->customer;$objects=[];foreach($cart->get_cart_contents() as $key=>$line){$product=$line['data']??null;if(!is_object($product)||!in_array(get_class($product),['WC_Product_Simple','WC_Product_Variation','WC_Product_Variable'],true)){$this->fail_checkout_order();}$values=[];foreach(['data','changes','id','data_store'] as $field){$values[$field]=(new \ReflectionProperty($product,$field))->getValue($product);}if(get_class($product)==='WC_Product_Variation'){$values['parent_data']=(new \ReflectionProperty($product,'parent_data'))->getValue($product);}$objects[$key]=[$product,$values];}
+        return [Cart_Session_Checkout_Identity::cart($cart->get_cart_contents(),$cart->get_applied_coupons()),$objects,$customer,$customer->get_billing('edit'),$customer->get_shipping('edit'),[array_key_exists('chosen_payment_method',$this->_data),$this->_data['chosen_payment_method']??null,$this->get('chosen_payment_method')]];
+    }
+    private function cart_mutation_choices(): array {return [array_key_exists('chosen_shipping_methods',$this->_data),$this->_data['chosen_shipping_methods']??null,$this->get('chosen_shipping_methods')];}
+    public function assert_cart_mutation_lineage(bool $derived=false): void {
+        if($this->cart_mutation_identity===null){$this->fail_checkout_order();}$this->assert_session_ready();$this->assert_owned_scope();$this->qualify_cart_mutation_sources();
+        if($this->cart_mutation_memory()!==$this->cart_mutation_identity||(!$derived&&$this->cart_mutation_choices()!==$this->cart_mutation_selection)){$this->fail_checkout_order();}
+        if($derived){$this->cart_mutation_selection=$this->cart_mutation_choices();}
+    }
+    public function complete_cart_mutation(object $token,array $result): void {
+        if($token!==$this->cart_mutation_token){$this->fail_checkout_order();}$this->assert_cart_mutation_invocation();if($this->cart_mutation_scope){$this->cart_mutation_scope->finish_quote();}
+        $this->cart_mutation_identity=$this->cart_mutation_memory();$this->cart_mutation_selection=$this->cart_mutation_choices();$this->owned_operation->finish_cart_mutation($token,$result);
+    }
+    public function end_cart_mutation(object $token,bool $success): void {
+        try{if($token!==$this->cart_mutation_token){$this->fail_checkout_order();}$this->assert_cart_mutation_invocation();if(!$success){$this->cart_mutation_scope?->restore_quote_failure();}}
+        catch(\Throwable $error){$this->cart_mutation_scope?->restore_quote_failure();$this->fail_checkout_order($error);}
+        finally{if($this->cart_mutation_scope){$this->owned_lifecycle->end_packlink_scope($this->cart_mutation_scope);}$this->cart_mutation_scope=null;$this->cart_mutation_token=null;$this->owned_operation->leave_cart_mutation($token,$success);}
+        if(!$success){$this->fail_checkout_order();}
+    }
+
     private ?object $cart_quote_token=null;
     private ?Cart_Session_Packlink_Scope $cart_quote_scope=null;
     private ?string $hydration_prelude=null;
     public function qualify_cart_query_sources(): void {$this->owned_lifecycle->qualify_cart_query_sources();}
     public function begin_cart_quote($source,array $args,$context,$info): object {
         $this->assert_session_ready();$this->assert_owned_scope();if(!$this->owned_operation||$this->cart_quote_token!==null||$this->hydration_prelude!==null||$this->blocks_ordinary_calculation()){$this->fail_checkout_order();}
+        if($this->owned_operation->is_cart_mutation_payload()){$this->assert_cart_mutation_lineage();}
         $payment=$this->get('chosen_payment_method');if(!in_array($payment,[null,'','stripe'],true)){$this->fail_checkout_order();}
         $token=$this->owned_operation->enter_cart_quote($source,$args,$context,$info);$this->cart_quote_token=$token;
         try{
@@ -1237,25 +1281,32 @@ class QL_Session_Handler extends WC_Session_Handler {
             $this->owned_lifecycle->hydrate_cart('cart_quote');return $token;
         }catch(\Throwable $error){
             if($this->cart_quote_scope){$this->cart_quote_scope->restore_quote_failure();$this->owned_lifecycle->end_packlink_scope($this->cart_quote_scope);}$this->cart_quote_scope=null;$this->cart_quote_token=null;
-            $this->owned_operation->leave_cart_quote($token);$this->fail_checkout_order($error);
+            $this->owned_operation->leave_cart_quote($token,false);$this->fail_checkout_order($error);
         }
     }
-    public function has_cart_quote_invocation(): bool {return $this->cart_quote_token!==null;}
+    public function has_cart_quote_invocation(): bool {return $this->cart_quote_token!==null||$this->cart_mutation_token!==null;}
     public function assert_cart_quote_invocation(): void {
+        if($this->cart_mutation_token!==null){$this->assert_cart_mutation_invocation();return;}
         if(!$this->cart_quote_token||!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->assert_cart_quote($this->cart_quote_token);
     }
+    public function record_cart_payload_result($cart): void {$this->owned_operation?->record_cart_payload_result($cart);}
+    public function qualify_cart_customer_sources(): void {$this->owned_lifecycle->qualify_cart_customer_sources();}
+    public function qualify_cart_rate_source(): void {$this->owned_lifecycle->qualify_packlink_source('WC_Shipping_Rate');}
+    public function record_cart_quote_result(object $token,$result): void {if($token!==$this->cart_quote_token){$this->fail_checkout_order();}$this->owned_operation->record_cart_quote_result($token,$result);}
     public function end_cart_quote(object $token,bool $success): void {
         try{
             if($this->cart_quote_token!==$token){$this->fail_checkout_order();}$this->assert_cart_quote_invocation();
             if($this->cart_quote_scope){if($success){$this->cart_quote_scope->finish_quote();}else{$this->cart_quote_scope->restore_quote_failure();}}
+            if($success&&$this->owned_operation->is_cart_mutation_payload()){$this->assert_cart_mutation_lineage(true);}
         }catch(\Throwable $error){
             $this->cart_quote_scope?->restore_quote_failure();$this->fail_checkout_order($error);
         }finally{
-            if($this->cart_quote_scope){$this->owned_lifecycle->end_packlink_scope($this->cart_quote_scope);}$this->cart_quote_scope=null;$this->cart_quote_token=null;$this->owned_operation->leave_cart_quote($token);
+            if($this->cart_quote_scope){$this->owned_lifecycle->end_packlink_scope($this->cart_quote_scope);}$this->cart_quote_scope=null;$this->cart_quote_token=null;$this->owned_operation->leave_cart_quote($token,$success);
         }
         if(!$success){$this->fail_checkout_order();}
     }
     public function assert_cart_calculation_invocation(): void {
+        if($this->cart_mutation_token!==null){$this->owned_operation->assert_cart_mutation_calculation($this->cart_mutation_token);return;}
         if($this->cart_quote_token!==null){$this->assert_cart_quote_invocation();return;}
         if($this->hydration_prelude!==null){$this->assert_hydration_prelude();return;}
         if($this->buy_now?->active()){$this->assert_cart_hydration_invocation('buy_now');return;}
@@ -1279,6 +1330,7 @@ class QL_Session_Handler extends WC_Session_Handler {
         if($scope=$this->owned_lifecycle->packlink_scope()){$scope->assert_account_calculation($data,$context,$info,$adopted);}
     }
     public function assert_cart_hydration_invocation(string $mode): void {
+        if($mode==='cart_mutation'){$this->assert_cart_mutation_invocation();return;}
         if(!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->assert_hydration_invocation($mode);
     }
     public function begin_hydration_prelude(string $mode): void {

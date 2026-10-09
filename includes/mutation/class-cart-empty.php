@@ -48,7 +48,8 @@ class Cart_Empty {
 			'cart'        => [
 				'type'    => 'Cart',
 				'resolve' => static function () {
-					return \WC()->cart;
+					$cart=\WC()->cart;$session=\WC()->session;if($session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session()){$session->record_cart_payload_result($cart);}
+					return $cart;
 				},
 			],
 		];
@@ -60,7 +61,11 @@ class Cart_Empty {
 	 * @return callable
 	 */
 	public static function mutate_and_get_payload() {
-		return static function ( $input, AppContext $context, ResolveInfo $info ) {
+		$entry = static function ( $input, AppContext $context, ResolveInfo $info ) use ( &$entry ) {
+			$session = \WC()->session; $handler = $session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token = null; $scope_success = false;
+			try {
+				if ($handler) { $token = $handler->begin_cart_mutation($entry, $input, $context, $info); }
 			Cart_Mutation::check_session_token();
 
 			// Get/Clone WC_Cart instance.
@@ -96,7 +101,9 @@ class Cart_Empty {
 
 			do_action( 'woographql_update_session', true );
 
-			return [ 'cart' => $cloned_cart ];
+			$result = [ 'cart' => $cloned_cart ]; if ($handler) { $handler->complete_cart_mutation($token, $result); } $scope_success = true; return $result;
+			} finally { if ($token !== null) { $handler->end_cart_mutation($token, $scope_success); } }
 		};
+		return $entry;
 	}
 }

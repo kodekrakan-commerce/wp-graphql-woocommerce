@@ -9,6 +9,7 @@ namespace WPGraphQL\WooCommerce\Utils;
 final class Cart_Session_Lifecycle {
     public const CART_QUERY_SOURCES=[Cart_Session_Hydration::class,Cart_Session_Operation::class,\WPGraphQL\WooCommerce\WooCommerce::class,\WPGraphQL\WooCommerce\Type\WPObject\Root_Query::class,\WPGraphQL\WooCommerce\Type\WPObject\Cart_Type::class,\WPGraphQL\WooCommerce\Data\Factory::class,'GraphQL\\Executor\\Values','GraphQL\\Type\\Definition\\ResolveInfo','function:wc_get_notices','function:wc_graphql_price','function:wp_parse_args','function:wc_get_price_thousand_separator','function:wc_get_price_decimal_separator','function:wc_get_price_decimals','function:get_woocommerce_price_format','function:get_woocommerce_currency','function:get_woocommerce_currency_symbols','function:get_woocommerce_currency_symbol','function:wc_trim_zeros'];
 
+    public const CART_MUTATION_EMPTY_HOOKS=['graphql_woocommerce_session_token_errors','graphql_woocommerce_new_cart_item_data','graphql_woocommerce_before_set_item_quantities','graphql_woocommerce_before_remove_item','graphql_woocommerce_after_remove_item','graphql_woocommerce_before_set_item_quantity','graphql_woocommerce_after_set_item_quantity','graphql_woocommerce_before_empty_cart','graphql_woocommerce_after_empty_cart','woocommerce_shipping_package_details_array'];
     /** Query delegates only; these do not retire callbacks outside quote work. */
     public const CART_QUERY_EMPTY_HOOKS=['graphql_woocommerce_cart_get_total','wc_price_args','raw_woocommerce_price','formatted_woocommerce_price','woocommerce_price_trim_zeros','graphql_woocommerce_price','wc_get_price_thousand_separator','wc_get_price_decimal_separator','wc_get_price_decimals','woocommerce_price_format','woocommerce_currency_symbols','woocommerce_currency_symbol','pre_option','pre_wp_load_alloptions','pre_cache_alloptions','alloptions',
         'pre_option_woocommerce_currency','option_woocommerce_currency','default_option_woocommerce_currency',
@@ -122,13 +123,13 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_data_stores', 'woocommerce_order-item_data_store', 'woocommerce_order-item-product_data_store',
 		'woocommerce_order-item-fee_data_store', 'woocommerce_order-item-shipping_data_store', 'woocommerce_order-item-tax_data_store', 'woocommerce_order-item-coupon_data_store',
 		'woocommerce_get_order_item_classname', 'get_order_item_metadata',
-		'woocommerce_product_class', 'woocommerce_product_data_store', 'woocommerce_product-variation_data_store', 'woocommerce_product-variable_data_store', 'woocommerce_coupon_data_store', 'woocommerce_cart_id', 'woocommerce_cart_item_data_to_validate', 'woocommerce_product_variation_get_attributes', 'woocommerce_coupon_code', 'woocommerce_persistent_cart_enabled',
+		'woocommerce_product_class', 'woocommerce_product_data_store', 'woocommerce_product-variation_data_store', 'woocommerce_product-variable_data_store', 'woocommerce_coupon_data_store', 'woocommerce_cart_id', 'woocommerce_cart_item_data_to_validate', 'woocommerce_product_variation_get_attributes', 'woocommerce_coupon_code', 'woocommerce_applied_coupon', 'woocommerce_removed_coupon', 'woocommerce_persistent_cart_enabled',
 		'get_post_metadata', 'woocommerce_order_class', 'woocommerce_order_data_store', 'woocommerce_order_get_status', 'woocommerce_order_is_paid_statuses',
 		'wp_login', 'authenticate', 'wp_authenticate_user', 'wp_authenticate',
 		'graphql_login_client_init', 'graphql_login_validate_client', 'graphql_login_before_authenticate', 'graphql_login_authenticated_user_data', 'graphql_login_after_authenticate',
 		'graphql_login_pre_get_user_from_data', 'graphql_login_get_user_from_data', 'graphql_login_mapped_user_data', 'graphql_login_create_user_data', 'graphql_login_payload', 'graphql_login_after_successful_login',
 		'graphql_mutation_input', 'graphql_pre_mutate_and_get_payload',
-		'graphql_mutation_payload', 'graphql_mutation_response',
+		'graphql_mutation_payload', 'graphql_mutation_response', 'customer_restricted_cap','graphql_before_resolve_field','graphql_pre_resolve_field','graphql_resolve_field','graphql_after_resolve_field','woographql_update_session',
 		'woocommerce_new_customer_data', 'woocommerce_register_post', 'woocommerce_registration_errors',
 		'woocommerce_created_customer', 'wp_pre_insert_user_data', 'insert_user_meta', 'insert_custom_user_meta',
 		'user_register', 'set_user_role', 'add_user_role', 'added_user_meta', 'updated_user_meta',
@@ -707,6 +708,8 @@ final class Cart_Session_Lifecycle {
 	/** Native all dispatch checks declared empty dependencies without creating their hooks. */
 	public function guard_sanitizer_dispatch( $hook ): void {
         if(!is_string($hook)){return;}
+        if(in_array($hook,self::CART_COUPON_EMPTY_HOOKS,true)&&$this->handler->has_cart_coupon_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
+        if(in_array($hook,self::CART_MUTATION_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if(in_array($hook,self::CART_QUERY_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_query_empty_dependencies();return;}
         // Count cache effects are a separate finite gate; refuse before their first read.
         if($this->cart_hydration!==null&&$hook==='pre_transient_shipping-transient-version'){
@@ -781,6 +784,25 @@ final class Cart_Session_Lifecycle {
     public function qualify_cart_query_sources(): void {
         $this->assert_objects();$this->assert_checkout_origin_boundary();
         foreach(self::CART_QUERY_SOURCES as $source){$this->qualified_source($source);}$this->assert_cart_query_empty_dependencies();
+    }
+    public const CART_MUTATION_SOURCES=[\WPGraphQL\WooCommerce\Mutation\Cart_Add_Item::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Item_Quantities::class,\WPGraphQL\WooCommerce\Mutation\Cart_Apply_Coupon::class,\WPGraphQL\WooCommerce\Mutation\Cart_Remove_Coupons::class,\WPGraphQL\WooCommerce\Mutation\Cart_Empty::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Shipping_Method::class,\WPGraphQL\WooCommerce\Data\Mutation\Cart_Mutation::class,'GraphQL\\Executor\\ReferenceExecutor',Cart_Session_Checkout_Identity::class];
+    public const CART_CUSTOMER_SOURCES=['function:wl_cart_customer_payload_resolver',\WPGraphQL\WooCommerce\Model\Customer::class,\WPGraphQL\WooCommerce\Type\WPObject\Customer_Type::class,'WPGraphQL\\Model\\Model','WP_User','function:wp_get_current_user','function:_wp_get_current_user'];
+    public function qualify_cart_customer_sources(): void {
+        $this->qualify_cart_mutation_sources();foreach(self::CART_CUSTOMER_SOURCES as $source){$this->qualified_source($source);}
+        $registry=$GLOBALS['wp_filter']['customer_restricted_cap']??null;if(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'){$this->reject();}
+        foreach($registry->callbacks as $priority=>$rows){foreach($rows as $row){if($row['function']===[$this,'guard_cohort_entry']&&$priority===PHP_INT_MIN&&$row['accepted_args']===1){continue;}if($this->handler->is_cart_operation_callback('customer_restricted_cap',$row['function'],$priority,$row['accepted_args'])){continue;}$this->reject();}}
+    }
+    public const CART_COUPON_SOURCES=['function:wc_format_coupon_code','function:wc_sanitize_coupon_code','function:wc_strtolower','function:wc_maybe_define_constant','function:wc_is_same_coupon','function:sanitize_post_field','function:wp_kses','function:get_bloginfo','function:current_user_can'];
+    public const CART_COUPON_EMPTY_HOOKS=['pre_post_title','title_save_pre','pre_kses','wp_kses_allowed_html','pre_option_blog_charset','option_blog_charset','default_option_blog_charset'];
+    /** Native normalizers require the existing externally admitted cohort; nested sanitizer branches stay closed. */
+    public function qualify_cart_coupon_sources(): void {
+        $this->cohort(false);foreach(self::CART_COUPON_SOURCES as $source){$this->qualified_source($source);}
+        $registry=$GLOBALS['wp_filter']['woocommerce_coupon_code']??null;if(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'){$this->reject();}$native=[];
+        foreach($registry->callbacks as $priority=>$rows){foreach($rows as $row){if($this->owned_callback('woocommerce_coupon_code',$row['function'],$priority,$row['accepted_args'])){continue;}$native[]=[$priority,$row['function'],$row['accepted_args']];}}
+        if($native!==[[10,'wc_sanitize_coupon_code',1],[10,'wc_strtolower',1]]){$this->reject();}foreach(self::CART_COUPON_EMPTY_HOOKS as $hook){$this->assert_packlink_empty($hook);}
+    }
+    public function qualify_cart_mutation_sources(): void {
+        $this->qualify_cart_query_sources();foreach(self::CART_MUTATION_SOURCES as $source){$this->qualified_source($source);}foreach(self::CART_MUTATION_EMPTY_HOOKS as $hook){$this->assert_packlink_empty($hook);}
     }
     private function assert_cart_query_empty_dependencies(): void {
         foreach(self::CART_QUERY_EMPTY_HOOKS as $hook){$registry=$GLOBALS['wp_filter'][$hook]??null;if(array_key_exists($hook,$GLOBALS['wp_filter'])&&(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'||$registry->callbacks!==[])){$this->reject();}}

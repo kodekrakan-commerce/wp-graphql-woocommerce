@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "base_commit": "df4a663c9399cb6ab4dd35fd6b6a817becc61810",
+  "paired_mu_commit": "1f5b15718c06d5c9a7f9a76ee55cfe6657d9ba16",
+  "paired_packlink_commit": "3646e795dff28f2d22a7c2b3a04b9007bde7f3e4",
+  "php": "8.4.11",
+  "product_files": {
+    "includes/data/mutation/class-cart-mutation.php": {
+      "sha256": "a3150c2ce37da71bf54b211ef45647018346cd12430175013fd19f5b52657c60",
+      "bytes": 10550
+    },
+    "includes/mutation/class-cart-add-item.php": {
+      "sha256": "45fbfb092009f2f1bfa05addb52dd208d1d4f08b34c537bc056ac53e06869fae",
+      "bytes": 3997
+    },
+    "includes/mutation/class-cart-apply-coupon.php": {
+      "sha256": "b8e1d58a813c8665cb0f17718e68ba9531817c4813605bc652670cd215d9cb3b",
+      "bytes": 3059
+    },
+    "includes/mutation/class-cart-empty.php": {
+      "sha256": "db7608e80dbdd619e9cb88101cc89bce993da356485422da837a5ad6608b5970",
+      "bytes": 3439
+    },
+    "includes/mutation/class-cart-remove-coupons.php": {
+      "sha256": "3824b3241b065e0b377fd22c8dd81478aba442b6842369a7176b4e0a0c7a575f",
+      "bytes": 2943
+    },
+    "includes/mutation/class-cart-update-item-quantities.php": {
+      "sha256": "0a1e067fcec5372917d09cb98a74d0f8d34bfcc8e147dcc797e0330a376774a0",
+      "bytes": 5323
+    },
+    "includes/mutation/class-cart-update-shipping-method.php": {
+      "sha256": "b46ed88318e71f154c03879078463680fdee5029ab2430c898fc5f5a042d9979",
+      "bytes": 2538
+    },
+    "includes/type/object/class-cart-type.php": {
+      "sha256": "641d82b9dc2501c14a4775de0224a00ed4f6682e46652d530be103f3f3b19a92",
+      "bytes": 28420
+    },
+    "includes/utils/class-cart-session-hydration.php": {
+      "sha256": "a9eb1de562922fd86c4d823eb4cdd5f55c893bd9b4a34ce93a27e5ac3f473761",
+      "bytes": 13130
+    },
+    "includes/utils/class-cart-session-lifecycle.php": {
+      "sha256": "369dd2a1d6ad16436d410b6ca5e050519dd9cca71ac8dc888172815d2a71dcdc",
+      "bytes": 122659
+    },
+    "includes/utils/class-cart-session-operation.php": {
+      "sha256": "db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10",
+      "bytes": 96733
+    },
+    "includes/utils/class-ql-session-handler.php": {
+      "sha256": "294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe",
+      "bytes": 93701
+    }
+  },
+  "cumulative_product_paths_since_ebc0f8d": [
+    "includes/class-woocommerce.php",
+    "includes/data/mutation/class-cart-mutation.php",
+    "includes/mutation/class-cart-add-item.php",
+    "includes/mutation/class-cart-apply-coupon.php",
+    "includes/mutation/class-cart-empty.php",
+    "includes/mutation/class-cart-remove-coupons.php",
+    "includes/mutation/class-cart-update-item-quantities.php",
+    "includes/mutation/class-cart-update-shipping-method.php",
+    "includes/type/object/class-cart-type.php",
+    "includes/type/object/class-root-query.php",
+    "includes/utils/class-cart-session-buy-now.php",
+    "includes/utils/class-cart-session-hydration.php",
+    "includes/utils/class-cart-session-lifecycle.php",
+    "includes/utils/class-cart-session-operation.php",
+    "includes/utils/class-cart-session-ordinary-checkout.php",
+    "includes/utils/class-cart-session-packlink-scope.php",
+    "includes/utils/class-ql-session-handler.php"
+  ],
+  "tests": [
+    {
+      "path": "tests/contracts/cart-session-cart-mutation-contract.php",
+      "exit": 0,
+      "stdout_sha256": "ba0d832c502687708961a68355e829e7cf6d5926403aca048734a224408ee909",
+      "stderr": "",
+      "summary": {
+        "suite": "six-cart-mutation-native-source-origins",
+        "cases": 36,
+        "failed": [],
+        "php": "8.4.11",
+        "native_quantity_mode": false,
+        "limits": "Native quantity mode executes actual WC_Cart/CartSession warm empty load, quantity/removal and coupon formatting/action calls with native wc_format_coupon_code/wc_sanitize_coupon_code/wc_strtolower and controlled WP charset/title/KSES/capability helpers, with controlled storage/owner helpers and stop before totals construction; it proves origin, not pricing/admission. Actual six Woo factories/helper, GraphQL executor, InstrumentSchema/WPMutationType/Operation and WP dispatch. Recording handler/cart/coupon/pricing/source admission; actual MU factory/Customer constructor with controlled WPGraphQL model parent and token field; no native lifecycle, hydration, SQL, provider or customer-token acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-cart-query-contract.php",
+      "exit": 0,
+      "stdout_sha256": "e4b382092a86ae285b0f51504ff2d9b8867eab8d3b12ee7263684c34a464ae60",
+      "stderr": "",
+      "summary": {
+        "suite": "cart-query-source-origin",
+        "cases": 44,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual query factories/Operation/GraphQL/InstrumentSchema/WP hooks, recording handler/cart. Actual finite Lifecycle empty-dependency predicate; all-hook invocation/ownership is controlled. No native hydration, formatting helper execution, provider, full lifecycle/source admission or HTTP acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-hydration-contract.php",
+      "exit": 0,
+      "stdout_sha256": "8f035d51f891ee0042385795d019508981fc3b317d70f77ad7c0cb94597d489b",
+      "stderr": "",
+      "summary": {
+        "suite": "cart-native-hydration",
+        "cases": 44,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual WC cart/cart-session/customer/shipping/session + WP dispatch; reflection-created objects, controlled admission/storage/product lookup/serialization helpers. Native simple products are reflection-created with controlled lookup; no SQL, nonempty cold pricing/provider, actual lifecycle/auth/adoption admission or HTTP acceptance. Helper account carry uses controlled lifecycle caller/capsule/transfer admission."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-account-hydration-contract.php",
+      "exit": 0,
+      "stdout_sha256": "0334ac5c2fbfd0d2d73fb78ed0e8ab5467ab12d88562e1bc88e558bb8f6a2e1b",
+      "stderr": "",
+      "summary": {
+        "suite": "cart-account-native-caller-hydration",
+        "cases": 7,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual Operation/Checkout factory/Checkout_Mutation/WPMutationType resolver/GraphQL/WP hooks. Controlled cart/customer/handler/preflight effects/account insert/auth/transfer/source admission; stop before order protection. Not native account, SQL, cookie, Packlink or HTTP acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-owned-handler-contract.php",
+      "exit": 0,
+      "stdout_sha256": "0f2048abbcdcff3c0a758ee74593da75acccd198254c0329d3e2caac768a594e",
+      "stderr": "",
+      "summary": null
+    },
+    {
+      "path": "tests/contracts/cart-session-packlink-source-declarations-contract.php",
+      "exit": 0,
+      "stdout_sha256": "9de95d411ff1f35a9b381a9c1aa20293eff05e5c46ee42c32fae696abda09d1d",
+      "stderr": "",
+      "summary": {
+        "suite": "packlink-required-source-declarations",
+        "sources": 283,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Static source bytes/declarations and closed five include paths, no autoload/constructor/native SQL/HTTP/callback or source authority qualification."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-packlink-flat-frame-contract.php",
+      "exit": 0,
+      "stdout_sha256": "4d90cb9f106a3041badffbc6b14f3b2e6a863cdad1b7b1ceb05aa7479eeae4db",
+      "stderr": "",
+      "summary": {
+        "suite": "packlink-native-flat-frame",
+        "cases": 83,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual unchanged native WC shipping/get-rates/flat/evaluator and WP shortcode dispatch; temp source copies enable drift tests. Scope capture, lifecycle/binding/source owner, zone, cart/session/options/tax boundaries controlled. Actual native availability\u2192Adapter\u2192Scope wrapper capture/refusal; producer guard is a stop-before-model controlled constructor. Genuine package 0/1/2-rate and native Cart/Cart_Totals no-op frames use native legacy callbacks; source owner/registry, zone, precision/tax/shipping helpers remain controlled. Account calculation tests execute actual Scope assertion/bind/adoption methods with native customer/cart objects; Lifecycle/preflight/creation/transfer/binding admission is controlled and no account insert/auth/order path runs. No SQL/HTTP/complete checkout or full pricing authority."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-ordinary-checkout-identity-contract.php",
+      "exit": 0,
+      "stdout_sha256": "7695563a31e9910dcb71a677d800221967e37e67af1feae7ddd54a8d62f15e1f",
+      "stderr": "",
+      "summary": {
+        "suite": "ordinary-checkout-native-identity",
+        "cases": 69,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual WC_Order/CPT wrapper/meta/read/shared item proof/storage; controlled native insert/item completion/factory/cart/lifecycle/SQL/cache. Two negatives invoke native swallowed save; positive native creation/free/gateway/HTTP require root integration."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-pending-cohort-contract.php",
+      "exit": 0,
+      "stdout_sha256": "bca9ca9d9e61399c89c5bd4a4f86ea07d52929997c97b8cda506e272603bf1a1",
+      "stderr": "",
+      "summary": {
+        "suite": "native-pending-callback-cohort",
+        "cases": 43,
+        "passed": 43,
+        "failed": [],
+        "php": "8.4.11",
+        "draft_source": "ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45",
+        "limits": "Actual lifecycle, native WP_Hook/plugin.php and pinned DraftOrders append callback only. Receiver constructed without package initialization; other class/function pins, ownership and translation are synthetic seams. No native order, SQL, site, HTTP, scheduler or provider acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-source-digest-contract.php",
+      "exit": 0,
+      "stdout_sha256": "2ceedf2a5815c7d95afcd2ec6c6a002ec7f51c45a9dcd4439990c101569c2fe9",
+      "stderr": "",
+      "summary": {
+        "suite": "pass-local-source-digests",
+        "cases": 22,
+        "passed": 22,
+        "failed": [],
+        "skipped": [],
+        "php": "8.4.11",
+        "limits": "Actual lifecycle/WP_Hook/native SHA256; disposable callback/autoloader files and controlled handler/operation. No WordPress bootstrap, DB/order/HTTP or native latency attribution."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-login-claim-selectors-contract.php",
+      "exit": 0,
+      "stdout_sha256": "ce2174c6f8d59c51068045981ddafcc75b55af302b3b9029af77f5308bde91fa",
+      "stderr": "",
+      "summary": {
+        "suite": "login-claim-native-selectors",
+        "cases": 129,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual lifecycle/WP_Hook frozen pre-constructor selectors; private scope/source/constructor boundaries controlled. No DB/HTTP acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-owned-all-handoff-contract.php",
+      "exit": 0,
+      "stdout_sha256": "c99048f0accfb322600437cc3f50323ecac690fe85bc18ee392e6c052871c1ab",
+      "stderr": "",
+      "summary": null
+    },
+    {
+      "path": "tests/contracts/cart-session-buy-now-data-contract.php",
+      "exit": 0,
+      "stdout_sha256": "d96fb47bf4878669d2c817b64de1e84327881021dd2ede568c5961e75c2bd831",
+      "stderr": "",
+      "summary": {
+        "suite": "buy-now-same-object-data",
+        "cases": 20,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual selected Woo classes/adapter/handler; controlled lifecycle admission, hooks, construction and SQL/cache. No native quote/order/HTTP acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-buy-now-origin-contract.php",
+      "exit": 0,
+      "stdout_sha256": "9d159e528890af60c216349fb2dea41e4a3a1d1b3b796077c49328d284f40678",
+      "stderr": "",
+      "summary": {
+        "suite": "buy-now-native-origin",
+        "cases": 23,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual GraphQL executor, native WPMutationType resolver, instrumentation and operation guard. Named Settings entry functions and handler/source/registry are controlled stops; no cart/order/HTTP acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-login-claim-origin-contract.php",
+      "exit": 0,
+      "stdout_sha256": "3d4b548ee5bf22fbd638e0e2c3692ac8da312c0a00da0be512dc8045c9203ff2",
+      "stderr": "",
+      "summary": {
+        "suite": "login-claim-native-origin",
+        "cases": 15,
+        "failed": [],
+        "php": "8.4.11",
+        "limits": "Actual GraphQL/InstrumentSchema/WPMutationType/prepare mutation/operation; controlled handler, source and SQL stop. No native HTTP acceptance."
+      }
+    },
+    {
+      "path": "tests/contracts/cart-session-cart-mutation-contract.php",
+      "env": {
+        "WL_MUTATION_NATIVE_QUANTITY": "1"
+      },
+      "exit": 0,
+      "stdout_sha256": "d0855a3fc6863cef319e37ef2ad6f33a4e0a5d583c7b2c09c0d423cee4aa23ed",
+      "stderr": "",
+      "summary": {
+        "suite": "six-cart-mutation-native-source-origins",
+        "cases": 21,
+        "failed": [],
+        "php": "8.4.11",
+        "native_quantity_mode": true,
+        "limits": "Native quantity mode executes actual WC_Cart/CartSession warm empty load, quantity/removal and coupon formatting/action calls with native wc_format_coupon_code/wc_sanitize_coupon_code/wc_strtolower and controlled WP charset/title/KSES/capability helpers, with controlled storage/owner helpers and stop before totals construction; it proves origin, not pricing/admission. Actual six Woo factories/helper, GraphQL executor, InstrumentSchema/WPMutationType/Operation and WP dispatch. Recording handler/cart/coupon/pricing/source admission; actual MU factory/Customer constructor with controlled WPGraphQL model parent and token field; no native lifecycle, hydration, SQL, provider or customer-token acceptance."
+      }
+    }
+  ],
+  "historical_receipts_preserved": [
+    "cart-query-slice-receipt.json",
+    "cart-query-account-correction-receipt.json"
+  ],
+  "limits": [
+    "Source-only, no runtime install/package/SQL/provider/native callback admission.",
+    "Six factories and paired AddCustomer only; guest address held.",
+    "Warm/cold method-count and native nonempty dependency correction still held.",
+    "Real candidate24 full documents not positively executed; frontend/native customer-ready acceptance remains.",
+    "Controlled model parent/token field, storage/customer/pricing in origin runner; native quantity mode stops before native totals constructor.",
+    "Packlink provider Curl/AS, logging/live data, default/DDP/drop-off/multiple packages/HPOS remain unqualified."
+  ],
+  "correction_receipts": {
+    "remove_final_direct_red": {
+      "operation_sha256": "31425c0c6700a9ac07c8b56302007637689771a3cd3a031ac6cf737b77510b79",
+      "result": {
+        "suite": "six-cart-mutation-native-source-origins",
+        "cases": 4,
+        "failed": [
+          "actual native removeCoupons final direct calculation"
+        ],
+        "php": "8.4.11",
+        "native_quantity_mode": true,
+        "limits": "Native quantity mode executes actual WC_Cart/CartSession warm empty load, set_quantity/remove-item and WP callback, with controlled storage/owner helpers and stop before totals construction; it proves origin, not pricing/admission. Actual six Woo factories/helper, GraphQL executor, InstrumentSchema/WPMutationType/Operation and WP dispatch. Recording handler/cart/coupon/pricing/source admission; actual MU factory/Customer constructor with controlled WPGraphQL model parent and token field; no native lifecycle, hydration, SQL, provider or customer-token acceptance."
+      },
+      "stderr": "actual native removeCoupons final direct calculation: RuntimeException Expectation failed {\"errors\":[{\"message\":\"The account transition is not supported in this operation.\",\"locations\":[{\"line\":1,\"column\":10}],\"path\":[\"removeCoupons\"],\"extensions\":{\"code\":\"WL_CART_SESSION_TRANSITION_INVALID\"}}],\"data\":{\"removeCoupons\":null}}\n"
+    },
+    "native_coupon_argument_rewrite": {
+      "evidence_path": "/Users/filipegarrido/wl-modernization/evidence/m1-cohort-20261008/cart-mutation-integrated-source-review/coupon-argument-rewrite-php82.json",
+      "sha256": "37d8a393095335b9eee0d4b9526dba1bcf82d9fd702967c9bca45209fc0cd87a",
+      "purpose": "Parent independently confirmed PHP8.2 native formatter reassignment; original receipt retained."
+    },
+    "former_mock_coupon_positive_disposition": "The recording-cart coupon paths cannot mint genuine native formatter/action witnesses and now have explicit refusal controls; genuine selected Woo methods/default formatter callbacks run in the 21-case alternate mode."
+  },
+  "native_coupon_limits": [
+    "Actual Woo formatter/default callbacks and native WC_Cart methods; WordPress charset/title/KSES/capability helpers and coupon validity/storage controlled.",
+    "Actual nonempty title/KSES callbacks including pre_kses native remove/re-add remain closed dependencies pending finite qualification; no native customer coupon acceptance."
+  ]
+}

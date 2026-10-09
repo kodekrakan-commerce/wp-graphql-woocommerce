@@ -15,8 +15,8 @@ const INTEGRATION_STORAGE_PINS=[
 ];
 const INTEGRATION_FIXTURE_SHA = '7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02';
 const INTEGRATION_ADAPTER_SHA = 'e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c';
-const INTEGRATION_LIFECYCLE_SHA = 'e196d8034828ddce06e1ed75b5ce9029c0d12c7d3159647062ddcd615896638b';
-const INTEGRATION_HANDLER_SHA = 'ae8eab943c86bf43326d328863ea590fa73850f6b3609843f1c4bf4bb603f910';
+const INTEGRATION_LIFECYCLE_SHA = '369dd2a1d6ad16436d410b6ca5e050519dd9cca71ac8dc888172815d2a71dcdc';
+const INTEGRATION_HANDLER_SHA = '294715abc41ac0c1fc63a45abc461d2cf0fdfc7296683b6c445230eedf7b56fe';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 putenv('WL_INTEGRATION_STORAGE_PINS='.json_encode(INTEGRATION_STORAGE_PINS));
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
@@ -35,7 +35,7 @@ $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Execu
 if ( ! hash_equals( INTEGRATION_RESULT_SHA, hash_file( 'sha256', $source_files['ExecutionResult'] ) ) ) { fwrite( STDERR, "Reviewed native ExecutionResult source differs.\n" ); exit( 2 ); }
 $source_before = array_map( fn( $file ) => hash_file( 'sha256', $file ), $source_files );
 putenv( 'WL_INTEGRATION_FIXTURE_SHA=' . INTEGRATION_FIXTURE_SHA ); putenv( 'WL_INTEGRATION_ADAPTER_SHA=' . INTEGRATION_ADAPTER_SHA ); putenv( 'WL_INTEGRATION_HANDLER_SHA=' . INTEGRATION_HANDLER_SHA );
-putenv('WL_INTEGRATION_OPERATION_SHA=c2e7c8aead6eb440c71bb4574cf53a1c2bbdd0da76286650dadfb9bbb2c89074');
+putenv('WL_INTEGRATION_OPERATION_SHA=db11f700de5971607a12baa835b0b820373ab401bd83dbf2e24af0a4a9ae8c10');
 putenv( 'WL_INTEGRATION_RESULT_SHA=' . INTEGRATION_RESULT_SHA );
 putenv( 'WL_INTEGRATION_LIFECYCLE_SHA=' . INTEGRATION_LIFECYCLE_SHA );
 if ( ! hash_equals( INTEGRATION_LIFECYCLE_SHA, hash_file( 'sha256', $source_files['lifecycle'] ) ) ) { fwrite( STDERR, "Fixed lifecycle source differs.\n" ); exit( 2 ); }

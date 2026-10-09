@@ -63,7 +63,12 @@ class Cart_Update_Shipping_Method {
 	 * @return callable
 	 */
 	public static function mutate_and_get_payload() {
-		return static function ( $input ) {
+		$entry = static function ( $input ) use ( &$entry ) {
+			$arguments = func_get_args(); $context = $arguments[1] ?? null; $info = $arguments[2] ?? null;
+			$session = \WC()->session; $handler = $session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token = null; $scope_success = false;
+			try {
+				if ($handler) { $token = $handler->begin_cart_mutation($entry, $input, $context, $info); }
 			Cart_Mutation::check_session_token();
 
 			if ( empty( $input['shippingMethods'] ) ) {
@@ -80,7 +85,9 @@ class Cart_Update_Shipping_Method {
 
 			do_action( 'woographql_update_session', true );
 
-			return [];
+			$result = []; if ($handler) { $handler->complete_cart_mutation($token, $result); } $scope_success = true; return $result;
+			} finally { if ($token !== null) { $handler->end_cart_mutation($token, $scope_success); } }
 		};
+		return $entry;
 	}
 }
