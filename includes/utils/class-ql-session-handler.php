@@ -102,6 +102,8 @@ class QL_Session_Handler extends WC_Session_Handler {
     private $ordinary_pending=false;
     private $ordinary_pending_snapshot;
     private $ordinary_read_only_recovery=false;
+    private bool $ordinary_preparation_deferred=false;
+    private bool $ordinary_selected_customer_token=false;
     private $admitted_token=false;
     private $admitted_token_times;
 	private $login_claim_credential_expiry;
@@ -1239,6 +1241,14 @@ class QL_Session_Handler extends WC_Session_Handler {
 		$this->ordinary_checkout=new Cart_Session_Ordinary_Checkout($this,$this->owned_storage,$this->owned_lifecycle);
 		$this->ordinary_checkout->admit($data); return $this->ordinary_checkout;
 	}
+    /** Actual operation coordinator defers only pending checkout preparation. */
+    public function defer_pending_checkout_preparation(Cart_Session_Operation $operation,bool $selected_customer_token): bool {
+        $this->assert_session_ready();$this->assert_owned_scope();
+        if($this->owned_operation!==$operation||$this->auth_detached){$this->fail_checkout_order();}
+        if($this->ordinary_pending===false){return false;}
+        if($this->ordinary_preparation_deferred||$this->token_prepared||$this->customer_token_prepared){$this->fail_checkout_order();}
+        $this->ordinary_preparation_deferred=true;$this->ordinary_selected_customer_token=$selected_customer_token;return true;
+    }
     /** Reuse only the original verified capability; no renewed TTL or dirty-session write. */
     public function retain_read_only_ordinary_recovery(Cart_Session_Ordinary_Checkout $scope): void {
         $this->assert_session_ready();$this->assert_owned_scope();
@@ -1247,6 +1257,11 @@ class QL_Session_Handler extends WC_Session_Handler {
         $this->ordinary_read_only_recovery=true;$this->pending_expiration_update=null;
         $this->_session_issued=$this->admitted_token_times[0];$this->_session_expiration=$this->ordinary_pending_snapshot['snapshot']['expiry'];$this->_session_expiring=$this->admitted_token_times[1]-3600;
         $this->prepared_token=false;$this->prepared_customer_token=false;$this->token_prepared=false;$this->customer_token_prepared=false;
+        if($this->ordinary_preparation_deferred){
+            $this->prepare_session_token();
+            if($this->ordinary_selected_customer_token){$this->prepare_customer_session_token();}
+            $this->complete_session_preparation();$this->ordinary_preparation_deferred=false;
+        }
     }
     /** A pending canonical attempt cannot enter native pricing, including pre-origin hydration. */
     public function blocks_ordinary_calculation(): bool {

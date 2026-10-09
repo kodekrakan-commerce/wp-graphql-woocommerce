@@ -16,7 +16,7 @@ const INTEGRATION_STORAGE_PINS=[
 const INTEGRATION_FIXTURE_SHA = '7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02';
 const INTEGRATION_ADAPTER_SHA = '97090a89ad6ad5280e2f8558f906c50fbeb30b3151edcc372b98a03bfd678759';
 const INTEGRATION_LIFECYCLE_SHA = '761c607e993176c7bbebb8f509f7e9817457311214b642c380d9a49baac6e7e3';
-const INTEGRATION_HANDLER_SHA = '5689dea53e63d359039b338a1e2d6e111fee9dac6102fd1dd71d745a1a4333e2';
+const INTEGRATION_HANDLER_SHA = 'f7d5fd1a31b592a7befc4fc39b51713f7019383165167377ea131ea3bf87c8ac';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 putenv('WL_INTEGRATION_STORAGE_PINS='.json_encode(INTEGRATION_STORAGE_PINS));
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
@@ -35,7 +35,7 @@ $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Execu
 if ( ! hash_equals( INTEGRATION_RESULT_SHA, hash_file( 'sha256', $source_files['ExecutionResult'] ) ) ) { fwrite( STDERR, "Reviewed native ExecutionResult source differs.\n" ); exit( 2 ); }
 $source_before = array_map( fn( $file ) => hash_file( 'sha256', $file ), $source_files );
 putenv( 'WL_INTEGRATION_FIXTURE_SHA=' . INTEGRATION_FIXTURE_SHA ); putenv( 'WL_INTEGRATION_ADAPTER_SHA=' . INTEGRATION_ADAPTER_SHA ); putenv( 'WL_INTEGRATION_HANDLER_SHA=' . INTEGRATION_HANDLER_SHA );
-putenv('WL_INTEGRATION_OPERATION_SHA=0f9254f9760374c906f63742d6d34c453837496d5abcde87f0bcff35c4399b68');
+putenv('WL_INTEGRATION_OPERATION_SHA=08d68e7266b53444d3cd92bc79f1ce0887d81cde6ed4f5fc9d6271c94ba36f51');
 putenv( 'WL_INTEGRATION_RESULT_SHA=' . INTEGRATION_RESULT_SHA );
 putenv( 'WL_INTEGRATION_LIFECYCLE_SHA=' . INTEGRATION_LIFECYCLE_SHA );
 if ( ! hash_equals( INTEGRATION_LIFECYCLE_SHA, hash_file( 'sha256', $source_files['lifecycle'] ) ) ) { fwrite( STDERR, "Fixed lifecycle source differs.\n" ); exit( 2 ); }

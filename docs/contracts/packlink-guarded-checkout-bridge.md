@@ -89,3 +89,17 @@ Changed product manifest relative to `461083b` (paired Settings4905 caller remai
 | `includes/utils/class-cart-session-ordinary-checkout.php` | `5704b59bad682c624c886e40e7ff6ad6e6f8f11f8d2a2b8942cf9fe493c41374` |
 | `includes/utils/class-cart-session-storage.php` | `1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03` |
 | `includes/utils/class-ql-session-handler.php` | `5689dea53e63d359039b338a1e2d6e111fee9dac6102fd1dd71d745a1a4333e2` |
+
+
+## Pending checkout coordinator correction
+
+The actual operation coordinator previously prepared/renewed the token before entering the checkout resolver. On a pending attempt this changed the original session expiry before recovery compared its snapshot; clearing capsules during recovery also left a selected `Customer.sessionToken` unprepared. The coordinator now identifies effective checkout roots through its existing collected operation, and the exact original handler/operation pair defers pending checkout preparation. Fresh checkout and other ordinary reads keep their existing preparation behavior. Rejected input, missing receipts and historical schema1 holds perform no premature expiry write.
+
+After full schema2 recovery proof, the handler prepares the unchanged admitted capability and any selected customer-token capsule before payload descendants resolve, preserving existing header registration/issuing semantics and the original expiry. Four added genuine `InstrumentSchema`/GraphQL executor → actual Operation → actual Handler → native-order controls prove selected token/header readiness and unchanged database/session bytes, plus changed-input/schema1/missing-receipt preservation. The native origin, cart/lifecycle, insert/factory/SQL boundaries remain explicitly controlled; root owns installed acceptance. Ordinary identity now59; twenty affected PHP8.4 component suites plus the session-operation runner pass. Performance drafts remain private and unwired.
+
+Only two product files change relative to `042ae31890ffdee234415c68883bd7001e90254c`:
+
+| File | SHA256 |
+| --- | --- |
+| `includes/utils/class-cart-session-operation.php` | `08d68e7266b53444d3cd92bc79f1ce0887d81cde6ed4f5fc9d6271c94ba36f51` |
+| `includes/utils/class-ql-session-handler.php` | `f7d5fd1a31b592a7befc4fc39b51713f7019383165167377ea131ea3bf87c8ac` |
