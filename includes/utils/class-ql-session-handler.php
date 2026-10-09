@@ -1244,6 +1244,13 @@ class QL_Session_Handler extends WC_Session_Handler {
         catch(\Throwable $error){$this->cart_mutation_token=null;$this->owned_operation->leave_cart_mutation($token,false);$this->fail_checkout_order($error);}
     }
     public function assert_cart_mutation_invocation(): void {if(!$this->cart_mutation_token||!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->assert_cart_mutation($this->cart_mutation_token);}
+    public function cart_address_customer_binding(): array {
+        $this->assert_session_ready();$this->assert_owned_scope();return $this->owned_lifecycle->cart_address_customer_binding();
+    }
+    public function assert_cart_address_customer_save($customer): void {
+        if(!$this->owned_operation?->is_cart_address_mutation()){return;}
+        $this->assert_cart_mutation_invocation();$this->owned_operation->assert_cart_address_customer($this->cart_mutation_token,$customer);
+    }
     /** Preserve the native helper's error filter; replace only its owned legacy reload. */
     public function hydrate_cart_mutation(): void {
         $this->assert_cart_mutation_invocation();$frame=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,3)[1]??[];$class=\WPGraphQL\WooCommerce\Data\Mutation\Cart_Mutation::class;

@@ -877,7 +877,8 @@ final class Cart_Session_Lifecycle {
             $this->qualified_source($source,$digests);
         }
     }
-    public const CART_MUTATION_SOURCES=[\WPGraphQL\WooCommerce\Mutation\Cart_Add_Item::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Item_Quantities::class,\WPGraphQL\WooCommerce\Mutation\Cart_Apply_Coupon::class,\WPGraphQL\WooCommerce\Mutation\Cart_Remove_Coupons::class,\WPGraphQL\WooCommerce\Mutation\Cart_Empty::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Shipping_Method::class,\WPGraphQL\WooCommerce\Data\Mutation\Cart_Mutation::class,'GraphQL\\Executor\\ReferenceExecutor',Cart_Session_Checkout_Identity::class];
+    public const CART_MUTATION_SOURCES=[\WPGraphQL\WooCommerce\Mutation\Cart_Add_Item::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Item_Quantities::class,\WPGraphQL\WooCommerce\Mutation\Cart_Apply_Coupon::class,\WPGraphQL\WooCommerce\Mutation\Cart_Remove_Coupons::class,\WPGraphQL\WooCommerce\Mutation\Cart_Empty::class,\WPGraphQL\WooCommerce\Mutation\Cart_Update_Shipping_Method::class,\WPGraphQL\WooCommerce\Data\Mutation\Cart_Mutation::class,'GraphQL\\Executor\\ReferenceExecutor',Cart_Session_Checkout_Identity::class,
+        'function:wl_guest_address_mutation_entry','function:wl_guest_address_customer_resolver','WC_Data','WC_Data_Store','WC_Customer_Data_Store_Session','function:sanitize_text_field','function:_sanitize_text_fields','function:sanitize_email'];
     public const CART_CUSTOMER_SOURCES=['function:wl_cart_customer_payload_resolver',\WPGraphQL\WooCommerce\Model\Customer::class,\WPGraphQL\WooCommerce\Type\WPObject\Customer_Type::class,'WPGraphQL\\Model\\Model','WP_User','function:wp_get_current_user','function:_wp_get_current_user'];
     public function qualify_cart_customer_sources(): void {
         $this->qualify_cart_mutation_sources();foreach(self::CART_CUSTOMER_SOURCES as $source){$this->qualified_source($source);}
@@ -895,6 +896,18 @@ final class Cart_Session_Lifecycle {
     }
     public function qualify_cart_mutation_sources(): void {
         $this->qualify_cart_query_sources();foreach(self::CART_MUTATION_SOURCES as $source){$this->qualified_source($source);}foreach(self::CART_MUTATION_EMPTY_HOOKS as $hook){$this->assert_packlink_empty($hook);}
+    }
+    /** Address setters may persist only the captured customer's native session store. */
+    public function cart_address_customer_binding(): array {
+        $this->assert_objects();$this->qualify_cart_mutation_sources();$customer=$this->customer;
+        if(!is_object($customer)||get_class($customer)!=='WC_Customer'){$this->reject();}
+        $store=(new \ReflectionProperty('WC_Data','data_store'))->getValue($customer);
+        if(!is_object($store)||get_class($store)!=='WC_Data_Store'){$this->reject();}
+        $instance=(new \ReflectionProperty('WC_Data_Store','instance'))->getValue($store);
+        if(!is_object($instance)||get_class($instance)!=='WC_Customer_Data_Store_Session'
+            ||(new \ReflectionProperty('WC_Data_Store','object_type'))->getValue($store)!=='customer-session'
+            ||(new \ReflectionProperty('WC_Data_Store','current_class_name'))->getValue($store)!=='WC_Customer_Data_Store_Session'){$this->reject();}
+        return [$customer,$store,$instance];
     }
     /** Native Stripe is inert here only while subscriptions are unavailable. */
     private function assert_cart_shipping_address_dependency(): void {
@@ -1268,6 +1281,7 @@ final class Cart_Session_Lifecycle {
 	public function buy_now_customer_saving( $customer ): void {
 		$this->require_tail( 'woocommerce_before_customer_object_save', 'buy_now_customer_saving' );
 		if ( ($this->cart_hydration!==null&&$this->cart_hydration->neutral_loading()) || $this->handler->get_buy_now()?->active() ) { $this->handler->fail_buy_now(); }
+        $this->handler->assert_cart_address_customer_save($customer);
 	}
 	public function buy_now_shipping_ready( $ready ) {
 		$this->require_tail( 'woocommerce_cart_ready_to_calc_shipping', 'buy_now_shipping_ready' );

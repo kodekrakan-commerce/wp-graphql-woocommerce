@@ -920,7 +920,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "9ec4978efaa4af2e5fba2bdd693aa6a822c4f4457c984c73a6a14764104c06a0"
+      "sha256": "37d9edc8acda16634fa7078441523892aa019a28ee924ce98f663b16dcdc8dcf"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
@@ -935,7 +935,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-operation.php",
-      "sha256": "4920ed4aa9af9e61f1dc1ac4d0225467b527e75d33930e5fa47af979e7d0eddc"
+      "sha256": "3ac1f0a1714559d420c22843a08521c726f9edd8c7e1ae641c48e3bc4885185e"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout_Receipt": {
       "owner": "woo",
@@ -960,7 +960,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "owner": "woo",
       "path": "includes/utils/class-ql-session-handler.php",
-      "sha256": "382e3e07a9d32bfe95187e4b8fe3baf1ab04756e36f8dffffda60c6945406a75"
+      "sha256": "cd95866b69c3c9d32cbbdf5d90786893526221b46f2d17695bbfd8a8fe78f139"
     },
     "WPGraphQL\\WooCommerce\\WooCommerce": {
       "owner": "woo",
@@ -1561,6 +1561,31 @@
       "owner": "mu",
       "path": "wl-packlink-smart-packaging.php",
       "sha256": "8fdec521f47a88eb8bccb649badce300695e71772771e5805b0987c929f79397"
+    },
+    "function:wl_guest_address_mutation_entry": {
+      "owner": "mu",
+      "path": "wl-guest-address-graphql.php",
+      "sha256": "19c6e640e4bc76975180448995dea14d63abbbfb281701bf6b52ccb880fb9168"
+    },
+    "function:wl_guest_address_customer_resolver": {
+      "owner": "mu",
+      "path": "wl-guest-address-graphql.php",
+      "sha256": "19c6e640e4bc76975180448995dea14d63abbbfb281701bf6b52ccb880fb9168"
+    },
+    "WC_Customer_Data_Store_Session": {
+      "owner": "woocommerce",
+      "path": "includes/data-stores/class-wc-customer-data-store-session.php",
+      "sha256": "39052517468a35523ff951915b0905bacd6149643a994869038e82acc3cd1686"
+    },
+    "function:_sanitize_text_fields": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
+    },
+    "function:sanitize_email": {
+      "owner": "wordpress",
+      "path": "wp-includes/formatting.php",
+      "sha256": "350f6b32303915df970bb0e3ea360fcd54bb0b8a7ecc3d504c3d860ab9468d32"
     }
   },
   "registration_only_callback_scope": "Exact native registrations may exist in the permanent Packlink cohort. All eight hooks remain forbidden before foreign callback execution during configuration and protected pricing; these descriptors grant no execution authority.",
