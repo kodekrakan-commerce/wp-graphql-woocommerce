@@ -32,6 +32,7 @@ final class Cart_Session_Ordinary_Checkout {
   $this->boundary();if($this->phase!=='preparing'||$this->record||$this->proof||$this->operation_uuid||$this->checkout_data===null||!in_array($this->checkout_data['payment_method']??null,['stripe',''],true)){$this->fail();}
   $b=random_bytes(16);$b[6]=chr((ord($b[6])&15)|64);$b[8]=chr((ord($b[8])&63)|128);$hex=bin2hex($b);
   $this->operation_uuid=substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
+  $this->handler->end_hydration_prelude();
   $this->packlink_scope=$this->lifecycle->begin_packlink_scope('ordinary',$this->operation_uuid,$this->checkout_data);
  }
  public function verified_recovery(): bool {return $this->recovery&&!$this->handler->has_ordinary_checkout_cart_retirement();}

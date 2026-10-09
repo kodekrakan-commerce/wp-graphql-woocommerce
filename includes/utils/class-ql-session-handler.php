@@ -966,6 +966,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		$this->assert_session_ready(); $this->assert_owned_scope(); $this->qualify_login_claim_boundary();
 		if ($this->admitted_user_id !== 0 || !$this->_has_token || !is_int($this->login_claim_credential_expiry) || $this->login_claim_credential_expiry <= time()) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
 		Cart_Session_Login_Claim::revision($input['accountRevision'] ?? null);
+        $this->begin_hydration_prelude('claim');try{$this->end_hydration_prelude();}catch(\Throwable $error){$this->fail_checkout_order($error);}
 		$this->owned_lifecycle->flush_login_claim_cart(); $this->save_data();
 		$result=$this->owned_storage->prepare_login_claim($input['accountRevision'],$this->login_claim_credential_expiry,(int)get_current_blog_id());
 		$this->owned_operation->finish_claim_preparation(); return $result;
@@ -1112,6 +1113,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function complete_owned_scope(): void {
+        $this->owned_operation?->assert_no_cart_quote();if($this->hydration_prelude!==null){$this->fail_checkout_order();}
 		if ( $this->buy_now_data_active ) { $this->fail_buy_now(); }
 		if ( $this->owned_finalized ) {
 			return;
@@ -1222,12 +1224,83 @@ class QL_Session_Handler extends WC_Session_Handler {
 		catch ( \Throwable $error ) { $this->fail_buy_now(); }
 	}
 
+    private ?object $cart_quote_token=null;
+    private ?Cart_Session_Packlink_Scope $cart_quote_scope=null;
+    private ?string $hydration_prelude=null;
+    public function qualify_cart_query_sources(): void {$this->owned_lifecycle->qualify_cart_query_sources();}
+    public function begin_cart_quote($source,array $args,$context,$info): object {
+        $this->assert_session_ready();$this->assert_owned_scope();if(!$this->owned_operation||$this->cart_quote_token!==null||$this->hydration_prelude!==null||$this->blocks_ordinary_calculation()){$this->fail_checkout_order();}
+        $payment=$this->get('chosen_payment_method');if(!in_array($payment,[null,'','stripe'],true)){$this->fail_checkout_order();}
+        $token=$this->owned_operation->enter_cart_quote($source,$args,$context,$info);$this->cart_quote_token=$token;
+        try{
+            $this->cart_quote_scope=$this->owned_lifecycle->begin_packlink_scope('cart_quote',null,null);
+            $this->owned_lifecycle->hydrate_cart('cart_quote');return $token;
+        }catch(\Throwable $error){
+            if($this->cart_quote_scope){$this->cart_quote_scope->restore_quote_failure();$this->owned_lifecycle->end_packlink_scope($this->cart_quote_scope);}$this->cart_quote_scope=null;$this->cart_quote_token=null;
+            $this->owned_operation->leave_cart_quote($token);$this->fail_checkout_order($error);
+        }
+    }
+    public function has_cart_quote_invocation(): bool {return $this->cart_quote_token!==null;}
+    public function assert_cart_quote_invocation(): void {
+        if(!$this->cart_quote_token||!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->assert_cart_quote($this->cart_quote_token);
+    }
+    public function end_cart_quote(object $token,bool $success): void {
+        try{
+            if($this->cart_quote_token!==$token){$this->fail_checkout_order();}$this->assert_cart_quote_invocation();
+            if($this->cart_quote_scope){if($success){$this->cart_quote_scope->finish_quote();}else{$this->cart_quote_scope->restore_quote_failure();}}
+        }catch(\Throwable $error){
+            $this->cart_quote_scope?->restore_quote_failure();$this->fail_checkout_order($error);
+        }finally{
+            if($this->cart_quote_scope){$this->owned_lifecycle->end_packlink_scope($this->cart_quote_scope);}$this->cart_quote_scope=null;$this->cart_quote_token=null;$this->owned_operation->leave_cart_quote($token);
+        }
+        if(!$success){$this->fail_checkout_order();}
+    }
+    public function assert_cart_calculation_invocation(): void {
+        if($this->cart_quote_token!==null){$this->assert_cart_quote_invocation();return;}
+        if($this->hydration_prelude!==null){$this->assert_hydration_prelude();return;}
+        if($this->buy_now?->active()){$this->assert_cart_hydration_invocation('buy_now');return;}
+        if($this->checkout_attempt||($this->owned_lifecycle->packlink_scope()?->mode()==='account')||($this->owned_operation&&$this->owned_operation->is_account_checkout_calculation())){$this->assert_account_cart_calculation();return;}
+        if($this->ordinary_checkout){$this->assert_cart_hydration_invocation('checkout');return;}
+        $this->fail_checkout_order();
+    }
+    /** Existing account-transfer facts only, no creation or hydration authority. */
+    public function assert_hydration_account_transition(\WC_Customer $guest,\WC_Customer $customer,$context): void {
+        $this->assert_session_ready();$this->assert_owned_scope();$a=$this->checkout_attempt;$life=$this->owned_lifecycle;$read=static fn($object,$field)=>(new \ReflectionProperty($object,$field))->getValue($object);
+        $capsule=$read($life,'cookie_capsule');$storage=$this->owned_storage;$creation=$read($storage,'creation_record');$transfer=$read($storage,'transfer_record');$user=(int)\get_current_user_id();
+        if(!$a||$a->adopted!==true||$a->auth_expected!==false||$a->protected!==false||$a->phase!=='creation'||$a->order!==null||$a->store!==null||$a->saved!==false||$a->save_active!==false||$a->save_failed!==false||$a->save_started!==0||$a->save_completed!==0||$a->payment_started!==false||$a->outcome!==null||$a->success!==false||!is_string($a->uuid)||!preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D',$a->uuid)
+         ||$user<=0||$a->user_id!==$user||$this->admitted_user_id!==$user||$this->admitted_customer_id!==(string)$user||(string)$this->_customer_id!==(string)$user||\WC()->session!==$this||\WC()->customer!==$customer||get_class($guest)!=='WC_Customer'||$guest->get_id()!==0||get_class($customer)!=='WC_Customer'||$customer->get_id()!==$user
+         ||!$capsule||$capsule->consumed!==true||$capsule->user_id!==$user||$read($life,'creation_context')!==$context||$read($life,'customer')!==$customer||$read($storage,'user_id')!==$user||$read($storage,'customer_id')!==(string)$user||!$creation||$creation->commit_acknowledged!==true||$creation->uuid!==$a->uuid||!$transfer||$transfer->commit_acknowledged!==true||$transfer->phase!=='committed'||$transfer->uuid!==$a->uuid){$this->fail_checkout_order();}
+    }
+    public function assert_account_cart_calculation(): void {
+        $this->assert_session_ready();$this->assert_owned_scope();if(!$this->owned_operation||$this->cart_quote_token!==null||$this->hydration_prelude!==null||$this->ordinary_checkout||$this->buy_now){$this->fail_checkout_order();}
+        $adopted=$this->checkout_attempt!==null;[$data,$context,$info]=$this->owned_operation->account_calculation_origin($adopted);
+        if(!$adopted&&($this->admitted_user_id!==0||(int)\get_current_user_id()!==0)){$this->fail_checkout_order();}
+        $this->owned_lifecycle->assert_account_cart_hydration($adopted);
+        if($scope=$this->owned_lifecycle->packlink_scope()){$scope->assert_account_calculation($data,$context,$info,$adopted);}
+    }
+    public function assert_cart_hydration_invocation(string $mode): void {
+        if(!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->assert_hydration_invocation($mode);
+    }
+    public function begin_hydration_prelude(string $mode): void {
+        if($this->hydration_prelude!==null||$this->cart_quote_token!==null){$this->fail_checkout_order();}$this->assert_cart_hydration_invocation($mode);$this->hydration_prelude=$mode;
+        try{$this->owned_lifecycle->begin_packlink_scope('hydration',null,null);$this->owned_lifecycle->hydrate_cart($mode);}
+        catch(\Throwable $error){$this->end_hydration_prelude();$this->fail_checkout_order($error);}
+    }
+    public function assert_hydration_prelude(): void {
+        if($this->hydration_prelude===null){$this->fail_checkout_order();}$this->assert_cart_hydration_invocation($this->hydration_prelude);
+    }
+    public function end_hydration_prelude(): void {
+        if($this->hydration_prelude===null){return;}
+        try{if($scope=$this->owned_lifecycle->packlink_scope()){$scope->finish_hydration();}}finally{if($scope??null){$this->owned_lifecycle->end_packlink_scope($scope);}$this->hydration_prelude=null;}
+    }
+
 	public function begin_checkout( $entry, $input, $context, $info ): void {
 		$this->assert_session_ready(); $this->assert_owned_scope();
 		if ( ! $this->owned_operation || ( \WC()->session ?? null ) !== $this ) {
 			$this->reject_cart_operation(); throw new Cart_Session_Transition_Error();
 		}
 		$this->owned_operation->enter_checkout( $entry, $input, $context, $info );
+        $this->begin_hydration_prelude('checkout');
 	}
 
 	/** Private admitted checkout origin only; legacy awaiting orders are read, not rebuilt. */
@@ -1553,12 +1626,14 @@ class QL_Session_Handler extends WC_Session_Handler {
 	}
 
 	public function end_checkout( $context, $info ): void {
-		try { if ( $this->owned_operation ) { $this->owned_operation->leave_checkout( $context, $info ); } }
+		try { $this->end_hydration_prelude();if ( $this->owned_operation ) { $this->owned_operation->leave_checkout( $context, $info ); } }
 		finally { if($scope=$this->owned_lifecycle?->packlink_scope()){$this->owned_lifecycle->end_packlink_scope($scope);} }
 	}
  public function prepare_packlink_account_preflight(array $data,array $input,$context,$info): void {
+  $this->end_hydration_prelude();
   $scope=$this->owned_lifecycle?->begin_packlink_scope('account',null,$data);
   if($scope){$scope->account_preflight($data,$input,$context,$info);}
+  if(!$this->owned_operation){$this->fail_checkout_order();}$this->owned_operation->complete_account_preflight($data,$input,$context,$info);
  }
  public function assert_packlink_account_invocation(array $input,$context,$info): void {
   $this->assert_session_ready();$this->assert_owned_scope();if(!$this->owned_operation){$this->fail_checkout_order();}

@@ -48,6 +48,7 @@ final class Cart_Session_Buy_Now {
 	public function with_cart( array $input, callable $callback ) {
 		if ( $this->used || $this->active || ! in_array( $this->name, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order' ], true ) ) { $this->fail(); }
 		$this->lifecycle->qualify_buy_now( $this->name ); $this->handler->assert_owned_scope(); $this->used = true;
+        $this->handler->begin_hydration_prelude('buy_now');$this->handler->end_hydration_prelude();
 		$wc = \WC(); $cart = $wc->cart; $customer = $wc->customer; $shipping = $wc->shipping();
 		$cart_session = self::property( $cart, 'session' ); $fees = self::property( $cart, 'fees_api' );
 		if ( ! $shipping instanceof \WC_Shipping || 'WC_Shipping' !== get_class( $shipping ) || ! $fees instanceof \WC_Cart_Fees || 'WC_Cart_Fees' !== get_class( $fees ) ) { $this->fail(); }

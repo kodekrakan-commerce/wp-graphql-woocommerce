@@ -48,44 +48,7 @@ class Root_Query {
 					'description' => static function () {
 						return __( 'The cart object', 'graphql-for-ecommerce' );
 					},
-					'resolve'     => static function ( $_, $args ) {
-						$token_invalid = apply_filters( 'graphql_woocommerce_session_token_errors', null );
-						if ( $token_invalid ) {
-							throw new UserError( $token_invalid );
-						}
-
-						$cart = Factory::resolve_cart();
-
-						if ( ! empty( $args['fees'] ) ) {
-							$fees = $args['fees'];
-							add_action(
-								'woocommerce_cart_calculate_fees',
-								static function () use ( $fees ) {
-									foreach ( $fees as $fee_input ) {
-										if ( empty( $fee_input['name'] ) || empty( $fee_input['amount'] ) ) {
-											// TODO: Log invalid fee input.
-											continue;
-										}
-
-										$fee_args = [
-											$fee_input['name'],
-											$fee_input['amount'],
-											isset( $fee_input['taxable'] ) ? $fee_input['taxable'] : false,
-											isset( $fee_input['taxClass'] ) ? $fee_input['taxClass'] : '',
-										];
-
-										\WC()->cart->add_fee( ...$fee_args );
-									}
-								}
-							);
-						}
-
-						if ( ! empty( $args['recalculateTotals'] ) ) {
-							$cart->calculate_totals();
-						}
-
-						return $cart;
-					},
+					'resolve'     => self::cart_quote_resolver(),
 				],
 				'cartItem'         => [
 					'type'        => 'CartItem',
@@ -986,5 +949,54 @@ class Root_Query {
 				]
 			);
 		}//end foreach
+	}
+
+	/** Exact source-owned query occurrence; finally closes authority after any exception. */
+	private static function cart_quote_resolver(): \Closure {
+		return static function ($source, array $args, AppContext $context, \GraphQL\Type\Definition\ResolveInfo $info) {
+			$session=\WC()->session;
+			$handler=$session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token=null; $success=false;
+			try {
+				if($handler){$token=$handler->begin_cart_quote($source,$args,$context,$info);}
+				$token_invalid = apply_filters( 'graphql_woocommerce_session_token_errors', null );
+				if ( $token_invalid ) {
+					throw new UserError( $token_invalid );
+				}
+
+				$cart = Factory::resolve_cart();
+
+				if ( ! empty( $args['fees'] ) ) {
+					$fees = $args['fees'];
+					add_action(
+						'woocommerce_cart_calculate_fees',
+						static function () use ( $fees ) {
+							foreach ( $fees as $fee_input ) {
+								if ( empty( $fee_input['name'] ) || empty( $fee_input['amount'] ) ) {
+									// TODO: Log invalid fee input.
+									continue;
+								}
+
+								$fee_args = [
+									$fee_input['name'],
+									$fee_input['amount'],
+									isset( $fee_input['taxable'] ) ? $fee_input['taxable'] : false,
+									isset( $fee_input['taxClass'] ) ? $fee_input['taxClass'] : '',
+								];
+
+								\WC()->cart->add_fee( ...$fee_args );
+							}
+						}
+					);
+				}
+
+				if ( ! empty( $args['recalculateTotals'] ) ) {
+					$cart->calculate_totals();
+				}
+
+				$result = $cart; $success = true; return $result;
+
+			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
+		};
 	}
 }

@@ -3,15 +3,15 @@
 $owner=dirname(__DIR__,2);$pack=rtrim(getenv('WL_PACKLINK_SOURCE')?:'','/');$wc=rtrim(getenv('WL_WOOCOMMERCE_SOURCE')?:'','/');$wp=rtrim(getenv('WL_WORDPRESS_SOURCE')?:'','/');
 if(!$pack||!$wc||!$wp){fwrite(STDERR,"Four owning source roots are required.\n");exit(2);}
 require $pack.'/Components/Checkout/class-guarded-checkout-scope.php';
-foreach(['lifecycle','ordinary-checkout-receipt','packlink-binding','packlink-producer','packlink-scope'] as $name){require $owner.'/includes/utils/class-cart-session-'.$name.'.php';}
+foreach(['lifecycle','hydration','ordinary-checkout-receipt','packlink-binding','packlink-producer','packlink-scope'] as $name){require $owner.'/includes/utils/class-cart-session-'.$name.'.php';}
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Packlink_Binding as Binding;
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Packlink_Producer as Producer;
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Packlink_Scope as Scope;
 use WPGraphQL\WooCommerce\Utils\Cart_Session_Ordinary_Checkout_Receipt as Receipt;
-$required=array_merge(Binding::SOURCES,Producer::SOURCES,Scope::NATIVE_SOURCES,Receipt::PACKLINK_RECEIPT_SOURCES);
+$required=array_merge(Binding::SOURCES,Producer::SOURCES,Scope::NATIVE_SOURCES,Receipt::PACKLINK_RECEIPT_SOURCES,\WPGraphQL\WooCommerce\Utils\Cart_Session_Hydration::SOURCES,\WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle::CART_QUERY_SOURCES);
 foreach((new ReflectionClass(Binding::class))->getConstant('DELEGATES') as $name=>$row){$required[]=$name;$required[]=$row[0];}
 $required=array_merge($required,[Scope::class,'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle','WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler','Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Scope','Packlink\\WooCommerce\\Components\\ShippingMethod\\Packlink_Shipping_Method','Packlink\\BusinessLogic\\Language\\Translator','Packlink\\BusinessLogic\\CountryLabels\\CountryService','Packlink\\BusinessLogic\\CountryLabels\\Interfaces\\CountryService','Packlink\\BusinessLogic\\FileResolver\\FileResolverService','function:get_current_blog_id']);
-$required=array_values(array_unique($required));sort($required);$receipt=json_decode(file_get_contents(__DIR__.'/source-cohorts/woo112-packlink-bridge.json'),true,512,JSON_THROW_ON_ERROR);$rows=$receipt['files'];$roots=['woo'=>$owner,'packlink'=>$pack,'woocommerce'=>$wc,'wordpress'=>$wp];
+$required=array_values(array_unique($required));sort($required);$receipt=json_decode(file_get_contents(__DIR__.'/source-cohorts/woo112-packlink-bridge.json'),true,512,JSON_THROW_ON_ERROR);$rows=$receipt['files'];$roots=['woo'=>$owner,'packlink'=>$pack,'woocommerce'=>$wc,'wordpress'=>$wp,'wpgraphql'=>rtrim(getenv('WL_WPGRAPHQL_SOURCE')?:'','/')];
 /** Parse declarations without executing a native source/autoloader or mistaking methods for functions. */
 function bridge_declarations(string $bytes):array {
  $tokens=token_get_all($bytes);$out=[];$ns='';$depth=0;$classDepth=[];$pending=false;

@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "base_revision": "ebc0f8d77b0f6d140d2423012c17467c809a71f5",
+  "scope": "First cart-query/hydration source-only slice. No runtime callback admission, native UI/SQL/provider or customer-ready acceptance.",
+  "product_files": {
+    "includes/class-woocommerce.php": "ad4acfcb6874eb31980b1993a0c98d433de495c69723a22726c651dcc2f9f1fd",
+    "includes/type/object/class-cart-type.php": "adec2209ab9e87ed012efd38dcc493a6a147162a6d99216755c7fdab2fc8270b",
+    "includes/type/object/class-root-query.php": "b72c21299c5a68ce1962eee086663694c28290b1ff03438a5819f65c7c6eb9d4",
+    "includes/utils/class-cart-session-buy-now.php": "8279089b42934846650581451770870bf4ac9ad801a5169ab578bf361cc3fb3f",
+    "includes/utils/class-cart-session-lifecycle.php": "e196d8034828ddce06e1ed75b5ce9029c0d12c7d3159647062ddcd615896638b",
+    "includes/utils/class-cart-session-operation.php": "c2e7c8aead6eb440c71bb4574cf53a1c2bbdd0da76286650dadfb9bbb2c89074",
+    "includes/utils/class-cart-session-ordinary-checkout.php": "7565a8ede7750feac6d78f34325188fc6399a2f836723cdeb20c7da65d121369",
+    "includes/utils/class-cart-session-packlink-scope.php": "47143522222f01a4fa8a8de638ced3df67e343d790ec02f2d99986aacb54a3c8",
+    "includes/utils/class-ql-session-handler.php": "ae8eab943c86bf43326d328863ea590fa73850f6b3609843f1c4bf4bb603f910",
+    "includes/utils/class-cart-session-hydration.php": "335cc16337110a0330edad788d96c5728dec10eb7c9d129589c11dbc1f90cd6c"
+  },
+  "original_failed_receipts": {
+    "origin": [
+      "FAIL ordinary-cart [controlled closure/final-branch contract]",
+      "FAIL mixed [controlled closure/final-branch contract]",
+      "FAIL mixed-create [controlled closure/final-branch contract]",
+      "FAIL direct-no-origin [controlled closure/final-branch contract]",
+      "RESULT 43 cases, 4 failures"
+    ],
+    "composed": [
+      "FAIL ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release [sanitized composed assertion or boundary failure]",
+      "FAIL existing valid token survives frozen registry then native cart-cookie hook and checked flush [sanitized composed assertion or boundary failure]",
+      "FAIL trusted later final-input hold drops actual earlier sibling data and token without flush [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-throw formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-health formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-cohort formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-empty formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-malformed formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-raw-errors formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-error-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-subclass formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-json-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-source formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL canonical retirement with present source follows native construction and safe rejected release [sanitized composed assertion or boundary failure]",
+      "FAIL canonical retirement with missing source follows native construction and safe rejected release [sanitized composed assertion or boundary failure]",
+      "FAIL canonical creation with present source follows native construction and safe rejected release [sanitized composed assertion or boundary failure]",
+      "FAIL canonical creation with missing source follows native construction and safe rejected release [sanitized composed assertion or boundary failure]",
+      "RESULT 34 cases, 18 failures"
+    ],
+    "operation": [
+      "FAIL operation-label-does-not-grant-auth-permit",
+      "FAIL ordinary-selected-customer-token-prepared-before-mutation",
+      "Failures: 2"
+    ]
+  },
+  "current_open_receipts": {
+    "origin": [
+      "FAIL ordinary-cart [controlled closure/final-branch contract]",
+      "FAIL mixed [controlled closure/final-branch contract]",
+      "FAIL mixed-create [controlled closure/final-branch contract]",
+      "FAIL direct-no-origin [controlled closure/final-branch contract]",
+      "RESULT 43 cases, 4 failures"
+    ],
+    "composed": [
+      "FAIL ordinary composed success exercises actual prepared token, flush, SQL boundary, seal and release [sanitized composed assertion or boundary failure]",
+      "FAIL existing valid token survives frozen registry then native cart-cookie hook and checked flush [sanitized composed assertion or boundary failure]",
+      "FAIL trusted later final-input hold drops actual earlier sibling data and token without flush [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-throw formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-health formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-cohort formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-empty formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-malformed formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-raw-errors formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-error-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-subclass formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-json-object formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "FAIL native-rejection-source formats genuine HTTP result once while owned or rejects before formatting [sanitized composed assertion or boundary failure]",
+      "RESULT 34 cases, 14 failures"
+    ],
+    "operation": [
+      "FAIL operation-label-does-not-grant-auth-permit",
+      "FAIL ordinary-selected-customer-token-prepared-before-mutation",
+      "Failures: 2"
+    ]
+  },
+  "focused_host": [
+    {
+      "test": "cart-session-cart-query-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"cart-query-source-origin\",\"cases\":44,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual query factories\\/Operation\\/GraphQL\\/InstrumentSchema\\/WP hooks, recording handler\\/cart. Actual finite Lifecycle empty-dependency predicate; all-hook invocation\\/ownership is controlled. No native hydration, formatting helper execution, provider, full lifecycle\\/source admission or HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-hydration-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"cart-native-hydration\",\"cases\":41,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual WC cart\\/cart-session\\/customer\\/shipping\\/session + WP dispatch; reflection-created objects, controlled admission\\/storage\\/product lookup\\/serialization helpers. Native simple products are reflection-created with controlled lookup; no SQL, nonempty cold pricing\\/provider, actual lifecycle\\/auth\\/adoption admission or HTTP acceptance. Helper account carry uses controlled lifecycle caller\\/capsule\\/transfer admission.\"}"
+    },
+    {
+      "test": "cart-session-account-hydration-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"cart-account-native-caller-hydration\",\"cases\":7,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual Operation\\/Checkout factory\\/Checkout_Mutation\\/WPMutationType resolver\\/GraphQL\\/WP hooks. Controlled cart\\/customer\\/handler\\/preflight effects\\/account insert\\/auth\\/transfer\\/source admission; stop before order protection. Not native account, SQL, cookie, Packlink or HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-packlink-scope-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"packlink-scope-direct-memory\",\"cases\":10,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual native WC shipping base\\/Pack method\\/calculator\\/SystemInfo and Woo cleanup code; explicit reflection-seeded state. No constructor, binding\\/origin\\/producer\\/source admission, native SQL\\/HTTP or provider acceptance.\"}"
+    },
+    {
+      "test": "cart-session-packlink-source-declarations-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"packlink-required-source-declarations\",\"sources\":261,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Static source bytes\\/declarations and closed five include paths, no autoload\\/constructor\\/native SQL\\/HTTP\\/callback or source authority qualification.\"}"
+    },
+    {
+      "test": "cart-session-owned-handler-contract.php",
+      "exit": 0,
+      "summary": "Owned handler contracts: 89 cases, 0 failures."
+    },
+    {
+      "test": "cart-session-buy-now-data-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"buy-now-same-object-data\",\"cases\":20,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual selected Woo classes\\/adapter\\/handler; controlled lifecycle admission, hooks, construction and SQL\\/cache. No native quote\\/order\\/HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-ordinary-checkout-identity-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"ordinary-checkout-native-identity\",\"cases\":69,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual WC_Order\\/CPT wrapper\\/meta\\/read\\/shared item proof\\/storage; controlled native insert\\/item completion\\/factory\\/cart\\/lifecycle\\/SQL\\/cache. Two negatives invoke native swallowed save; positive native creation\\/free\\/gateway\\/HTTP require root integration.\"}"
+    },
+    {
+      "test": "cart-session-pending-cohort-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"native-pending-callback-cohort\",\"cases\":43,\"passed\":43,\"failed\":[],\"php\":\"8.4.11\",\"draft_source\":\"ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45\",\"limits\":\"Actual lifecycle, native WP_Hook\\/plugin.php and pinned DraftOrders append callback only. Receiver constructed without package initialization; other class\\/function pins, ownership and translation are synthetic seams. No native order, SQL, site, HTTP, scheduler or provider acceptance.\"}"
+    },
+    {
+      "test": "cart-session-owned-all-handoff-contract.php",
+      "exit": 0,
+      "summary": "RESULT 36 cases, 0 failures"
+    },
+    {
+      "test": "cart-session-login-claim-origin-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"login-claim-native-origin\",\"cases\":15,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual GraphQL\\/InstrumentSchema\\/WPMutationType\\/prepare mutation\\/operation; controlled handler, source and SQL stop. No native HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-login-claim-selectors-contract.php",
+      "exit": 0,
+      "summary": "{\"suite\":\"login-claim-native-selectors\",\"cases\":129,\"failed\":[],\"php\":\"8.4.11\",\"limits\":\"Actual lifecycle\\/WP_Hook frozen pre-constructor selectors; private scope\\/source\\/constructor boundaries controlled. No DB\\/HTTP acceptance.\"}"
+    },
+    {
+      "test": "cart-session-source-digest-contract.php",
+      "exit": 0,
+      "summary": "22 cases, 22 passed; actual Lifecycle/WP_Hook/native SHA256, controlled handler/operation and disposable source boundaries; no site/DB/HTTP acceptance."
+    }
+  ],
+  "source_admission": {
+    "declarations": 261,
+    "query_empty_dependencies": "Lifecycle::CART_QUERY_EMPTY_HOOKS, quote entry plus active exact literal dispatch only; existing global cohort/source/receiver/all guard checks preserved. No runtime callback admission.",
+    "hydration_owned_hooks": [
+      "woocommerce_load_cart_from_session MIN/0",
+      "woocommerce_cart_loaded_from_session MIN/1",
+      "woocommerce_cart_loaded_from_session MAX/1"
+    ],
+    "remaining_count_gate": "All native wc_get_shipping_method_count warm/cold calls held before first shipping-version transient selector."
+  }
+}

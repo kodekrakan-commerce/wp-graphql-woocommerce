@@ -14,7 +14,10 @@ class BuyDataProduct {public $price='original';function needs_shipping(){return 
 class BuyDataWoo { public $session; public $customer; public $cart; public $shipping; function shipping(){return $this->shipping;} }
 function buy_data_prop($o,$name){return (new ReflectionProperty($o,$name))->getValue($o);}
 function buy_data_fixture($user=0,$updates=true){
- [$h,$db]=owned_start($user); $woo=new BuyDataWoo();$woo->session=$h;
+ [$h,$db]=owned_start($user);
+ // This DATA component supplies an explicit recording origin; real operation entry is tested separately.
+ save_property($h,'owned_operation',new class{public function assert_no_cart_quote():void{}public function assert_hydration_invocation(string $mode):void{if($mode!=='buy_now'){throw new RuntimeException('Wrong recording origin');}HandlerContractBoundary::event('controlled-buy-hydration-origin');}});
+ $woo=new BuyDataWoo();$woo->session=$h;
  $woo->cart=$cart=(new ReflectionClass(WC_Cart::class))->newInstanceWithoutConstructor();
  $woo->customer=$customer=(new ReflectionClass(WC_Customer::class))->newInstanceWithoutConstructor();
  $woo->shipping=$shipping=(new ReflectionClass(WC_Shipping::class))->newInstanceWithoutConstructor();

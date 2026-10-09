@@ -139,41 +139,14 @@ class Cart_Type {
 					'description' => static function () {
 						return __( 'Available shipping methods for this order.', 'graphql-for-ecommerce' );
 					},
-					'resolve'     => static function ( $source ) {
-						$packages = [];
-
-						$available_packages = $source->needs_shipping()
-							? \WC()->shipping()->calculate_shipping( $source->get_shipping_packages() )
-							: [];
-
-						foreach ( $available_packages as $index => $package ) {
-							$package['index'] = $index;
-							$packages[]       = $package;
-						}
-
-						return $packages;
-					},
+					'resolve'     => self::available_shipping_quote_resolver(),
 				],
 				'chosenShippingMethods'    => [
 					'type'        => [ 'list_of' => 'String' ],
 					'description' => static function () {
 						return __( 'Shipping method chosen for this order.', 'graphql-for-ecommerce' );
 					},
-					'resolve'     => static function ( $source ) {
-						$chosen_shipping_methods = [];
-
-						$available_packages = $source->needs_shipping()
-							? \WC()->shipping()->calculate_shipping( $source->get_shipping_packages() )
-							: [];
-
-						foreach ( $available_packages as $i => $package ) {
-							if ( isset( \WC()->session->chosen_shipping_methods[ $i ] ) ) {
-								$chosen_shipping_methods[] = \WC()->session->chosen_shipping_methods[ $i ];
-							}
-						}
-
-						return $chosen_shipping_methods;
-					},
+					'resolve'     => self::chosen_shipping_quote_resolver(),
 				],
 				'shippingTotal'            => [
 					'type'        => 'String',
@@ -338,18 +311,7 @@ class Cart_Type {
 							},
 						],
 					],
-					'resolve'     => static function ( $source, array $args ) {
-						$source->calculate_totals();
-						$price = isset( $source->get_totals()['total'] )
-							? apply_filters( 'graphql_woocommerce_cart_get_total', $source->get_totals()['total'] )
-							: 0;
-
-						if ( isset( $args['format'] ) && 'raw' === $args['format'] ) {
-							return $price;
-						}
-
-						return wc_graphql_price( $price );
-					},
+					'resolve'     => self::total_quote_resolver(),
 				],
 				'totalTax'                 => [
 					'type'        => 'String',
@@ -839,5 +801,79 @@ class Cart_Type {
 				],
 			]
 		);
+	}
+
+	/** Exact source-owned query occurrence; finally closes authority after any exception. */
+	private static function available_shipping_quote_resolver(): \Closure {
+		return static function ($source, array $args, AppContext $context, \GraphQL\Type\Definition\ResolveInfo $info) {
+			$session=\WC()->session;
+			$handler=$session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token=null; $success=false;
+			try {
+				if($handler){$token=$handler->begin_cart_quote($source,$args,$context,$info);}
+				$packages = [];
+
+				$available_packages = $source->needs_shipping()
+					? \WC()->shipping()->calculate_shipping( $source->get_shipping_packages() )
+					: [];
+
+				foreach ( $available_packages as $index => $package ) {
+					$package['index'] = $index;
+					$packages[]       = $package;
+				}
+
+				$result = $packages; $success = true; return $result;
+
+			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
+		};
+	}
+
+	/** Exact source-owned query occurrence; finally closes authority after any exception. */
+	private static function chosen_shipping_quote_resolver(): \Closure {
+		return static function ($source, array $args, AppContext $context, \GraphQL\Type\Definition\ResolveInfo $info) {
+			$session=\WC()->session;
+			$handler=$session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token=null; $success=false;
+			try {
+				if($handler){$token=$handler->begin_cart_quote($source,$args,$context,$info);}
+				$chosen_shipping_methods = [];
+
+				$available_packages = $source->needs_shipping()
+					? \WC()->shipping()->calculate_shipping( $source->get_shipping_packages() )
+					: [];
+
+				foreach ( $available_packages as $i => $package ) {
+					if ( isset( \WC()->session->chosen_shipping_methods[ $i ] ) ) {
+						$chosen_shipping_methods[] = \WC()->session->chosen_shipping_methods[ $i ];
+					}
+				}
+
+				$result = $chosen_shipping_methods; $success = true; return $result;
+
+			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
+		};
+	}
+
+	/** Exact source-owned query occurrence; finally closes authority after any exception. */
+	private static function total_quote_resolver(): \Closure {
+		return static function ($source, array $args, AppContext $context, \GraphQL\Type\Definition\ResolveInfo $info) {
+			$session=\WC()->session;
+			$handler=$session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session() ? $session : null;
+			$token=null; $success=false;
+			try {
+				if($handler){$token=$handler->begin_cart_quote($source,$args,$context,$info);}
+				$source->calculate_totals();
+				$price = isset( $source->get_totals()['total'] )
+					? apply_filters( 'graphql_woocommerce_cart_get_total', $source->get_totals()['total'] )
+					: 0;
+
+				if ( isset( $args['format'] ) && 'raw' === $args['format'] ) {
+					$result = $price; $success = true; return $result;
+				}
+
+				$result = wc_graphql_price( $price ); $success = true; return $result;
+
+			} finally {if($token!==null){$handler->end_cart_quote($token,$success);}}
+		};
 	}
 }

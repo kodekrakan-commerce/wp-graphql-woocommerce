@@ -7,6 +7,15 @@
 namespace WPGraphQL\WooCommerce\Utils;
 
 final class Cart_Session_Lifecycle {
+    public const CART_QUERY_SOURCES=[Cart_Session_Hydration::class,Cart_Session_Operation::class,\WPGraphQL\WooCommerce\WooCommerce::class,\WPGraphQL\WooCommerce\Type\WPObject\Root_Query::class,\WPGraphQL\WooCommerce\Type\WPObject\Cart_Type::class,\WPGraphQL\WooCommerce\Data\Factory::class,'GraphQL\\Executor\\Values','GraphQL\\Type\\Definition\\ResolveInfo','function:wc_get_notices','function:wc_graphql_price','function:wp_parse_args','function:wc_get_price_thousand_separator','function:wc_get_price_decimal_separator','function:wc_get_price_decimals','function:get_woocommerce_price_format','function:get_woocommerce_currency','function:get_woocommerce_currency_symbols','function:get_woocommerce_currency_symbol','function:wc_trim_zeros'];
+
+    /** Query delegates only; these do not retire callbacks outside quote work. */
+    public const CART_QUERY_EMPTY_HOOKS=['graphql_woocommerce_cart_get_total','wc_price_args','raw_woocommerce_price','formatted_woocommerce_price','woocommerce_price_trim_zeros','graphql_woocommerce_price','wc_get_price_thousand_separator','wc_get_price_decimal_separator','wc_get_price_decimals','woocommerce_price_format','woocommerce_currency_symbols','woocommerce_currency_symbol','pre_option','pre_wp_load_alloptions','pre_cache_alloptions','alloptions',
+        'pre_option_woocommerce_currency','option_woocommerce_currency','default_option_woocommerce_currency',
+        'pre_option_woocommerce_price_thousand_sep','option_woocommerce_price_thousand_sep','default_option_woocommerce_price_thousand_sep',
+        'pre_option_woocommerce_price_decimal_sep','option_woocommerce_price_decimal_sep','default_option_woocommerce_price_decimal_sep',
+        'pre_option_woocommerce_price_num_decimals','option_woocommerce_price_num_decimals','default_option_woocommerce_price_num_decimals',
+        'pre_option_woocommerce_currency_pos','option_woocommerce_currency_pos','default_option_woocommerce_currency_pos'];
 	private const PENDING_DRAFT_STATUS_SOURCE = 'ea250541fcff025224ec1478197ae28d4ec78b19cd9572f89b232551eda41e45';
 
 	// Historical donor hashes document source groups only. No default admission.
@@ -76,6 +85,8 @@ final class Cart_Session_Lifecycle {
 		'graphql_response_headers_to_send' => 'send_early_auth_response',
 		'graphql_authentication_error_status_code' => 'capture_auth_error',
 		'woocommerce_cart_session_initialize' => 'capture_cart_session',
+        'woocommerce_load_cart_from_session'=>'guard_cart_hydration_entry',
+        'woocommerce_cart_loaded_from_session'=>'guard_cart_hydration_loaded',
 		'woocommerce_cart_ready_to_calc_shipping' => 'buy_now_shipping_ready',
 		'woocommerce_before_customer_object_save' => 'buy_now_customer_saving',
 		'woocommerce_data_stores' => 'guard_buy_now_data_stores',
@@ -107,7 +118,7 @@ final class Cart_Session_Lifecycle {
         'woocommerce_before_calculate_totals','woocommerce_cart_shipping_packages','woocommerce_before_get_rates_for_package',
 		'all', 'graphql_process_http_request_response', 'graphql_response_headers_to_send',
 		'graphql_authentication_error_status_code', 'graphql_response_set_headers',
-		'woocommerce_cart_session_initialize', 'woocommerce_cart_ready_to_calc_shipping', 'woocommerce_before_customer_object_save',
+		'woocommerce_load_cart_from_session','woocommerce_cart_loaded_from_session', 'woocommerce_cart_session_initialize', 'woocommerce_cart_ready_to_calc_shipping', 'woocommerce_before_customer_object_save',
 		'woocommerce_data_stores', 'woocommerce_order-item_data_store', 'woocommerce_order-item-product_data_store',
 		'woocommerce_order-item-fee_data_store', 'woocommerce_order-item-shipping_data_store', 'woocommerce_order-item-tax_data_store', 'woocommerce_order-item-coupon_data_store',
 		'woocommerce_get_order_item_classname', 'get_order_item_metadata',
@@ -158,6 +169,7 @@ final class Cart_Session_Lifecycle {
 	private $customer;
 	private $cart;
 	private $cart_session;
+    private ?Cart_Session_Hydration $cart_hydration=null;
 	private $login_claim_reads=false;
 	private $auth_error;
 	private $auth_status;
@@ -309,6 +321,9 @@ final class Cart_Session_Lifecycle {
             add_action('woocommerce_checkout_update_order_meta',[$this,'packlink_enter_persisted'],PHP_INT_MIN,2);
             add_action('woocommerce_checkout_update_order_meta',[$this,'packlink_finish_persisted'],PHP_INT_MAX,2);
         }
+        add_action('woocommerce_load_cart_from_session',[$this,'guard_cart_hydration_entry'],PHP_INT_MIN,0);
+        add_action('woocommerce_cart_loaded_from_session',[$this,'guard_cart_hydration_loaded'],PHP_INT_MIN,1);
+        add_action('woocommerce_cart_loaded_from_session',[$this,'guard_cart_hydration_tail'],PHP_INT_MAX,1);
         add_action('woocommerce_before_calculate_totals',[$this,'guard_pending_totals'],PHP_INT_MIN,1);
         add_action('woocommerce_before_get_rates_for_package',[$this,'guard_pending_rates'],PHP_INT_MIN,2);
         add_filter('woocommerce_cart_shipping_packages',[$this,'guard_pending_shipping_packages_entry'],PHP_INT_MIN,1);
@@ -360,6 +375,7 @@ final class Cart_Session_Lifecycle {
             foreach(['woocommerce_package_rates'=>['packlink_rates_enter',PHP_INT_MIN,2],'woocommerce_cart_calculate_fees'=>['packlink_fees_enter',PHP_INT_MIN,1],'woocommerce_checkout_create_order'=>['packlink_enter_create',PHP_INT_MIN,2], 'woocommerce_checkout_update_order_meta'=>['packlink_enter_persisted',PHP_INT_MIN,2]] as $h=>[$m,$p,$a]){if($hook===$h&&$callback===[$this,$m]){return $priority===$p&&$arguments===$a;}}
             if($hook==='woocommerce_checkout_update_order_meta'&&$callback===[$this,'packlink_finish_persisted']){return $priority===PHP_INT_MAX&&$arguments===2;}
         }
+		if(($hook==='woocommerce_load_cart_from_session'&&$callback===[$this,'guard_cart_hydration_entry']&&$priority===PHP_INT_MIN&&$arguments===0)||($hook==='woocommerce_cart_loaded_from_session'&&$callback===[$this,'guard_cart_hydration_loaded']&&$priority===PHP_INT_MIN&&$arguments===1)||($hook==='woocommerce_cart_loaded_from_session'&&$callback===[$this,'guard_cart_hydration_tail']&&$priority===PHP_INT_MAX&&$arguments===1)){return true;}
 		if (($hook==='woocommerce_before_calculate_totals'&&$callback===[$this,'guard_pending_totals']&&$priority===PHP_INT_MIN&&$arguments===1)||($hook==='woocommerce_before_get_rates_for_package'&&$callback===[$this,'guard_pending_rates']&&$priority===PHP_INT_MIN&&$arguments===2)||($hook==='woocommerce_cart_shipping_packages'&&$callback===[$this,'guard_pending_shipping_packages_entry']&&$priority===PHP_INT_MIN&&$arguments===1)) {return true;}
         if ($hook==='woocommerce_persistent_cart_enabled' && method_exists($this->handler,'is_persistent_cart_callback') && $this->handler->is_persistent_cart_callback($callback)) { $this->qualified_source(QL_Session_Handler::class,$digests); return $priority===10 && $arguments===1; }
         if($this->local_dispatch_hook($hook)&&!isset(self::OWN_CALLBACKS[$hook])&&$callback===[$this,'guard_dispatch_tail']){return $priority===PHP_INT_MAX&&$arguments===1;}
@@ -691,6 +707,11 @@ final class Cart_Session_Lifecycle {
 	/** Native all dispatch checks declared empty dependencies without creating their hooks. */
 	public function guard_sanitizer_dispatch( $hook ): void {
         if(!is_string($hook)){return;}
+        if(in_array($hook,self::CART_QUERY_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_query_empty_dependencies();return;}
+        // Count cache effects are a separate finite gate; refuse before their first read.
+        if($this->cart_hydration!==null&&$hook==='pre_transient_shipping-transient-version'){
+            foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,48) as $frame){if(($frame['function']??null)==='wc_get_shipping_method_count'){$this->cohort(false);$this->reject();}}
+        }
         if($this->packlink_empty_family($hook)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if($this->packlink_scope&&$hook==='woocommerce_shipping_packages'){$this->packlink_scope->assert_shipping_calculation();}
         if($this->packlink_binding_attempted&&in_array($hook,['pre_do_shortcode_tag','do_shortcode_tag','shortcode_atts_fee'],true)){
@@ -732,6 +753,39 @@ final class Cart_Session_Lifecycle {
 		return $enabled;
 	}
 
+    /** Called solely by the captured native GraphQL construction callback. */
+    public function defer_cart_hydration(): void {
+        $this->assert_objects();$this->qualified_source(\WPGraphQL\WooCommerce\WooCommerce::class);
+        $frame=null;foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,32) as $f){if(($f['class']??null)===\WPGraphQL\WooCommerce\WooCommerce::class&&($f['function']??null)==='initialize_session_and_cart'){$frame=$f;}}
+        if(!$frame||$this->cart_hydration!==null||current_filter()!=='init_graphql_request'){$this->reject();}
+        $this->qualified_source(Cart_Session_Hydration::class);$this->qualified_source('WC_Shipping');
+        $this->cart_hydration=new Cart_Session_Hydration($this,$this->handler,$this->cart,$this->cart_session,$this->customer);
+    }
+    public function assert_hydration_owner(Cart_Session_Hydration $state): void {
+        $this->assert_objects();if($this->cart_hydration!==$state||$this->terminal){$this->reject();}
+    }
+    public function hydrate_cart(string $mode): void {
+        $this->assert_objects();if($this->cart_hydration!==null){$this->cart_hydration->hydrate($mode);}
+    }
+    public function assert_account_cart_hydration(bool $adopted): void {if(!$this->cart_hydration){$this->reject();}$this->cart_hydration->assert_account_calculation($adopted);}
+    public function guard_cart_hydration_entry(): void {
+        $this->cohort(false);if($this->cart_hydration===null){$this->reject();}$this->cart_hydration->enter();
+    }
+    public function guard_cart_hydration_loaded($cart): void {
+        $this->cohort(false);if($this->cart_hydration===null){$this->reject();}$this->cart_hydration->loaded($cart);
+    }
+    public function guard_cart_hydration_tail($cart): void {
+        $this->require_tail('woocommerce_cart_loaded_from_session','guard_cart_hydration_tail',$cart);if($this->cart_hydration===null){$this->reject();}$this->cart_hydration->loaded_tail($cart);
+    }
+    private function skip_unhydrated_cart_writers(): bool {return $this->cart_hydration!==null&&$this->cart_hydration->skip_writers();}
+    public function qualify_cart_query_sources(): void {
+        $this->assert_objects();$this->assert_checkout_origin_boundary();
+        foreach(self::CART_QUERY_SOURCES as $source){$this->qualified_source($source);}$this->assert_cart_query_empty_dependencies();
+    }
+    private function assert_cart_query_empty_dependencies(): void {
+        foreach(self::CART_QUERY_EMPTY_HOOKS as $hook){$registry=$GLOBALS['wp_filter'][$hook]??null;if(array_key_exists($hook,$GLOBALS['wp_filter'])&&(!$registry instanceof \WP_Hook||get_class($registry)!=='WP_Hook'||$registry->callbacks!==[])){$this->reject();}}
+    }
+
 	private function assert_objects(): void {
 		$this->cohort( false );
 		$this->handler->assert_session_ready(); $this->handler->assert_owned_scope();
@@ -768,7 +822,8 @@ final class Cart_Session_Lifecycle {
         if(!$this->packlink_binding||$this->packlink_scope){$this->reject();}$this->packlink_binding->assert();
         $this->qualify_packlink_source(Cart_Session_Packlink_Scope::class);
         $scope=new Cart_Session_Packlink_Scope($this,$this->handler,$this->packlink_binding,$mode,$uuid,$input,$scratch);
-        $this->packlink_scope=$scope;$scope->admit_tables();return $scope;
+        $this->packlink_scope=$scope;
+        try{$scope->admit_tables();return $scope;}catch(\Throwable $error){if($mode==='cart_quote'){$scope->restore_quote_failure();}$scope->close();$this->packlink_scope=null;$this->packlink_failed=true;$this->handler->fail_checkout_order($error);}
     }
     public function packlink_scope(): ?Cart_Session_Packlink_Scope {return $this->packlink_scope;}
     private function required_packlink_scope(): Cart_Session_Packlink_Scope {
@@ -892,7 +947,7 @@ final class Cart_Session_Lifecycle {
 	public function begin_login_claim_reads(): void { $this->qualify_login_claim_boundary(); if ($this->login_claim_reads || !$this->handler->is_auth_detached()) { $this->reject(); } $this->login_claim_reads=true; try { $this->qualify_buy_now_item_sources(); } catch(\Throwable $error) { $this->login_claim_reads=false; throw $error; } }
 	public function end_login_claim_reads(): void { $this->login_claim_reads=false; }
 	public function flush_login_claim_cart(): void {
-		$this->assert_objects(); $this->qualify_login_claim_boundary(); $this->cart_session->set_session();
+		$this->assert_objects(); $this->qualify_login_claim_boundary(); if($this->skip_unhydrated_cart_writers()){return;} $this->cart_session->set_session();
 		$this->assert_objects();
 	}
 	public function assert_buy_now_objects(): void { $this->assert_objects(); }
@@ -986,10 +1041,12 @@ final class Cart_Session_Lifecycle {
 
     public function guard_pending_totals($cart): void {
         $this->cohort(false);
+        if($this->cart_hydration!==null){$this->handler->assert_cart_calculation_invocation();}
+        if($this->cart_hydration!==null){$this->cart_hydration->assert_calculation_ready();}
         if($this->handler->blocks_ordinary_calculation()) {$this->handler->fail_checkout_order();}
     }
     public function guard_pending_rates($package,$method): void {
-        $this->cohort(false);
+        $this->cohort(false);if($this->cart_hydration!==null){$this->handler->assert_cart_calculation_invocation();}
         if($this->handler->blocks_ordinary_calculation()) {$this->handler->fail_checkout_order();}
         if($this->packlink_binding_attempted){if(!is_array($package)){$this->reject();}$this->required_packlink_scope()->before_rates($package,$method);}
     }
@@ -1003,7 +1060,7 @@ final class Cart_Session_Lifecycle {
     }
 	public function buy_now_customer_saving( $customer ): void {
 		$this->require_tail( 'woocommerce_before_customer_object_save', 'buy_now_customer_saving' );
-		if ( $this->handler->get_buy_now()?->active() ) { $this->handler->fail_buy_now(); }
+		if ( ($this->cart_hydration!==null&&$this->cart_hydration->neutral_loading()) || $this->handler->get_buy_now()?->active() ) { $this->handler->fail_buy_now(); }
 	}
 	public function buy_now_shipping_ready( $ready ) {
 		$this->require_tail( 'woocommerce_cart_ready_to_calc_shipping', 'buy_now_shipping_ready' );
@@ -1106,10 +1163,12 @@ final class Cart_Session_Lifecycle {
 		if ( $context !== $this->creation_context || $this->checked_checkout_loaders( $context ) !== $this->creation_loaders
 			|| ! $this->cookie_capsule || ! $this->cookie_capsule->consumed ) { $this->reject(); }
 		$this->cohort( false );
+		$guest=$this->customer;
 		$customer = new \WC_Customer( $this->cookie_capsule->user_id, true );
 		$this->copy_checkout_customer_addresses( $this->customer, $customer );
 		if ( $customer->get_id() !== $this->cookie_capsule->user_id ) { $this->reject(); }
 		\WC()->customer = $customer; $this->customer = $customer;
+        if($this->cart_hydration){$this->cart_hydration->adopt_account_customer($guest,$customer,$context);}
         if($this->packlink_scope&&$this->packlink_scope->mode()==='account'){$this->packlink_scope->adopt_account_customer($customer);}
 		$context->viewer = wp_get_current_user();
 		foreach ( $this->creation_loaders as $loader ) { $loader->clear_all(); }
@@ -1349,6 +1408,7 @@ final class Cart_Session_Lifecycle {
         $ordinary=$this->handler->get_ordinary_checkout();
         if($ordinary){$this->qualified_source(Cart_Session_Ordinary_Checkout::class);}
         if($ordinary&&$ordinary->read_only_recovery()){return;}
+        if($this->skip_unhydrated_cart_writers()){return;}
         $this->customer->save(); $this->assert_objects();
         $this->cart_session->set_session(); $this->assert_objects();
         $this->cart_session->persistent_cart_update(); $this->assert_objects();

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "Finite reached source declarations for the checkout-only Packlink bridge; externally reviewed pins are required for admission. Static receipt is not a callback inventory, provider permit, native SQL/HTTP qualification or cart quote authority. Exactly five literal native include keys; CPT/single-site only.",
+  "scope": "Finite reached source declarations for the checkout-only Packlink bridge; externally reviewed pins are required for admission. Static receipt is not a callback inventory, provider permit, native SQL/HTTP qualification or cart quote authority. Exactly five literal native include keys; CPT/single-site only. First query/hydration source slice declarations only; native dependency/count/mutation gates remain closed and external admission is unchanged.",
   "files": {
     "Abstract_WC_Order_Data_Store_CPT": {
       "owner": "woocommerce",
@@ -26,6 +26,16 @@
       "owner": "woocommerce",
       "path": "src/Utilities/NumberUtil.php",
       "sha256": "238df72809f8bb8d05cc4f0e68b2b6267e4df529ada2608d1deb34f833806024"
+    },
+    "GraphQL\\Executor\\Values": {
+      "owner": "wpgraphql",
+      "path": "vendor/webonyx/graphql-php/src/Executor/Values.php",
+      "sha256": "5527bc4773ee340f20124fb610e5c05b32fa0c6c4557bb99f98636d568b2c589"
+    },
+    "GraphQL\\Type\\Definition\\ResolveInfo": {
+      "owner": "wpgraphql",
+      "path": "vendor/webonyx/graphql-php/src/Type/Definition/ResolveInfo.php",
+      "sha256": "b77f4f67c8a88249e87166461c48b56fec64f0f0c761721730b9f613ffde12df"
     },
     "Logeecom\\Infrastructure\\BootstrapComponent": {
       "owner": "packlink",
@@ -717,6 +727,11 @@
       "path": "includes/data-stores/class-wc-product-data-store-cpt.php",
       "sha256": "5f339e6dfaed5672f0148cdbe1ea5ffbebb4521b7dae860bc0d2041da2fd7585"
     },
+    "WC_Product_Factory": {
+      "owner": "woocommerce",
+      "path": "includes/class-wc-product-factory.php",
+      "sha256": "bee24d8bcccdfad5e8a9ce9573ba5d958899afc0b65492093102af4f4c7241f5"
+    },
     "WC_Product_Simple": {
       "owner": "woocommerce",
       "path": "includes/class-wc-product-simple.php",
@@ -797,25 +812,55 @@
       "path": "includes/class-wc-tax.php",
       "sha256": "de18a75a96ac9045a9e3e52d3ebc5a110bbdf470fe9615a33b3fe090d1617a39"
     },
+    "WPGraphQL\\WooCommerce\\Data\\Factory": {
+      "owner": "woo",
+      "path": "includes/data/class-factory.php",
+      "sha256": "abb7d4ca63ac7f086fcb6b636d0c891532427cedfbcb1fc9ee11f12ec2ff3b37"
+    },
+    "WPGraphQL\\WooCommerce\\Type\\WPObject\\Cart_Type": {
+      "owner": "woo",
+      "path": "includes/type/object/class-cart-type.php",
+      "sha256": "adec2209ab9e87ed012efd38dcc493a6a147162a6d99216755c7fdab2fc8270b"
+    },
+    "WPGraphQL\\WooCommerce\\Type\\WPObject\\Root_Query": {
+      "owner": "woo",
+      "path": "includes/type/object/class-root-query.php",
+      "sha256": "b72c21299c5a68ce1962eee086663694c28290b1ff03438a5819f65c7c6eb9d4"
+    },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Buy_Now": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-buy-now.php",
-      "sha256": "d59f936afac2c71f4acde8b67e6f607835be49cfa972b93f41393d6d00ac49af"
+      "sha256": "8279089b42934846650581451770870bf4ac9ad801a5169ab578bf361cc3fb3f"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-checkout-identity.php",
+      "sha256": "29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-checkout-input.php",
       "sha256": "6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761"
     },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Hydration": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-hydration.php",
+      "sha256": "335cc16337110a0330edad788d96c5728dec10eb7c9d129589c11dbc1f90cd6c"
+    },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "b4a8729a270fa1474e579298e9a9d4d690855eb2a6c044fc0712783d23c3cbe5"
+      "sha256": "e196d8034828ddce06e1ed75b5ce9029c0d12c7d3159647062ddcd615896638b"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Login_Claim": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-login-claim.php",
       "sha256": "01b2e1591b1390068f2662eeb0eafb438e3b3153eb7e6a6a3e3554351caa343e"
+    },
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": {
+      "owner": "woo",
+      "path": "includes/utils/class-cart-session-operation.php",
+      "sha256": "c2e7c8aead6eb440c71bb4574cf53a1c2bbdd0da76286650dadfb9bbb2c89074"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout_Receipt": {
       "owner": "woo",
@@ -835,12 +880,17 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-scope.php",
-      "sha256": "964d1d888095f59f52687a234ad98d2679cac319d3ff2ee1b7fb5e5660747deb"
+      "sha256": "47143522222f01a4fa8a8de638ced3df67e343d790ec02f2d99986aacb54a3c8"
     },
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "owner": "woo",
       "path": "includes/utils/class-ql-session-handler.php",
-      "sha256": "e725e7cdaaad90c8805dd7b0dd4a93f368ae13f359ce273e4e0dd592256e7586"
+      "sha256": "ae8eab943c86bf43326d328863ea590fa73850f6b3609843f1c4bf4bb603f910"
+    },
+    "WPGraphQL\\WooCommerce\\WooCommerce": {
+      "owner": "woo",
+      "path": "includes/class-woocommerce.php",
+      "sha256": "ad4acfcb6874eb31980b1993a0c98d433de495c69723a22726c651dcc2f9f1fd"
     },
     "WP_Meta_Query": {
       "owner": "wordpress",
@@ -1017,10 +1067,30 @@
       "path": "wp-includes/category-template.php",
       "sha256": "c090e5d145e6c935f7ab6a360f84b722e906efc45caca4d8b237f058bfb20a88"
     },
+    "function:get_user_meta": {
+      "owner": "wordpress",
+      "path": "wp-includes/user.php",
+      "sha256": "c837321fbf722f89a080324f3c742b0c44e5853c9bd6d305cb894b5f664fc6cc"
+    },
     "function:get_woocommerce_currency": {
       "owner": "woocommerce",
       "path": "includes/wc-core-functions.php",
       "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
+    },
+    "function:get_woocommerce_currency_symbol": {
+      "owner": "woocommerce",
+      "path": "includes/wc-core-functions.php",
+      "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
+    },
+    "function:get_woocommerce_currency_symbols": {
+      "owner": "woocommerce",
+      "path": "includes/wc-core-functions.php",
+      "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
+    },
+    "function:get_woocommerce_price_format": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
     },
     "function:is_multisite": {
       "owner": "wordpress",
@@ -1092,15 +1162,30 @@
       "path": "includes/wc-core-functions.php",
       "sha256": "ad84915ede86d353b789b9647e854986eaf22c2e3a2c4d036c0d0da3a2b22348"
     },
+    "function:wc_format_coupon_code": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
     "function:wc_format_decimal": {
       "owner": "woocommerce",
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
     },
+    "function:wc_get_cart_item_data_hash": {
+      "owner": "woocommerce",
+      "path": "includes/wc-cart-functions.php",
+      "sha256": "6bbf44b6b14a5cd9c54a8d15420f7bca6ab42d902024367bc65e6ee39d6ec872"
+    },
     "function:wc_get_dimension": {
       "owner": "woocommerce",
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_get_notices": {
+      "owner": "woocommerce",
+      "path": "includes/wc-notice-functions.php",
+      "sha256": "1bf866807c2d42cb741bbe7e60a928dcdd7131c391b924fbb151974b844c0a85"
     },
     "function:wc_get_price_decimal_separator": {
       "owner": "woocommerce",
@@ -1112,6 +1197,16 @@
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
     },
+    "function:wc_get_price_thousand_separator": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_get_product": {
+      "owner": "woocommerce",
+      "path": "includes/wc-product-functions.php",
+      "sha256": "f703dc6340b6c70e426e779adf2e21aa555003579b9a8ca299f554ff7bfcd7e3"
+    },
     "function:wc_get_shipping_method_count": {
       "owner": "woocommerce",
       "path": "includes/wc-core-functions.php",
@@ -1122,12 +1217,22 @@
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
     },
+    "function:wc_graphql_price": {
+      "owner": "woo",
+      "path": "access-functions.php",
+      "sha256": "cc4ae2e84dc84dff76c14bcd4c76b037fa91103e79856634d33ba7498cf726f6"
+    },
     "function:wc_shipping_enabled": {
       "owner": "woocommerce",
       "path": "includes/wc-conditional-functions.php",
       "sha256": "9726d65bc0b28eb8cf76ebdec5e1a6f6cdd267549575026bf1e9f0705530318d"
     },
     "function:wc_string_to_bool": {
+      "owner": "woocommerce",
+      "path": "includes/wc-formatting-functions.php",
+      "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"
+    },
+    "function:wc_trim_zeros": {
       "owner": "woocommerce",
       "path": "includes/wc-formatting-functions.php",
       "sha256": "5354ca23a354542795a4c87b6509353102e0cc6db38cd0255c1d3e5eda5d51db"

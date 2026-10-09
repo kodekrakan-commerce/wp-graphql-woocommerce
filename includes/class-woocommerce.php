@@ -120,8 +120,13 @@ class WooCommerce {
 
 		wc_load_cart();
 
-		// Ensure cart contents are restored from the session after re-initialization.
-		\WC()->cart->get_cart_from_session(); // @phpstan-ignore-line
+		// Operation and source invocation are unavailable at init_graphql_request.
+        $session=\WC()->session;
+        if($session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && $session->is_graphql_session()){
+            $session->get_owned_lifecycle()->defer_cart_hydration();
+        }else{
+            \WC()->cart->get_cart_from_session(); // @phpstan-ignore-line
+        }
 	}
 
 	/**

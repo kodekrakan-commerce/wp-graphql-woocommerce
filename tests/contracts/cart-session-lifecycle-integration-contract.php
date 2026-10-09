@@ -14,9 +14,9 @@ const INTEGRATION_STORAGE_PINS=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4'
 ];
 const INTEGRATION_FIXTURE_SHA = '7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02';
-const INTEGRATION_ADAPTER_SHA = '5c5535eb1400f0cd1da5f9e1768faad02dc9efa2e25b497ed25e6b490cf9820b';
-const INTEGRATION_LIFECYCLE_SHA = 'b4a8729a270fa1474e579298e9a9d4d690855eb2a6c044fc0712783d23c3cbe5';
-const INTEGRATION_HANDLER_SHA = 'e725e7cdaaad90c8805dd7b0dd4a93f368ae13f359ce273e4e0dd592256e7586';
+const INTEGRATION_ADAPTER_SHA = 'e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c';
+const INTEGRATION_LIFECYCLE_SHA = 'e196d8034828ddce06e1ed75b5ce9029c0d12c7d3159647062ddcd615896638b';
+const INTEGRATION_HANDLER_SHA = 'ae8eab943c86bf43326d328863ea590fa73850f6b3609843f1c4bf4bb603f910';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 putenv('WL_INTEGRATION_STORAGE_PINS='.json_encode(INTEGRATION_STORAGE_PINS));
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
@@ -35,7 +35,7 @@ $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Execu
 if ( ! hash_equals( INTEGRATION_RESULT_SHA, hash_file( 'sha256', $source_files['ExecutionResult'] ) ) ) { fwrite( STDERR, "Reviewed native ExecutionResult source differs.\n" ); exit( 2 ); }
 $source_before = array_map( fn( $file ) => hash_file( 'sha256', $file ), $source_files );
 putenv( 'WL_INTEGRATION_FIXTURE_SHA=' . INTEGRATION_FIXTURE_SHA ); putenv( 'WL_INTEGRATION_ADAPTER_SHA=' . INTEGRATION_ADAPTER_SHA ); putenv( 'WL_INTEGRATION_HANDLER_SHA=' . INTEGRATION_HANDLER_SHA );
-putenv('WL_INTEGRATION_OPERATION_SHA=c029dc1486c421ab65ca404637e5afab136e40f60a4bd160fbeb9f2cf7b765ea');
+putenv('WL_INTEGRATION_OPERATION_SHA=c2e7c8aead6eb440c71bb4574cf53a1c2bbdd0da76286650dadfb9bbb2c89074');
 putenv( 'WL_INTEGRATION_RESULT_SHA=' . INTEGRATION_RESULT_SHA );
 putenv( 'WL_INTEGRATION_LIFECYCLE_SHA=' . INTEGRATION_LIFECYCLE_SHA );
 if ( ! hash_equals( INTEGRATION_LIFECYCLE_SHA, hash_file( 'sha256', $source_files['lifecycle'] ) ) ) { fwrite( STDERR, "Fixed lifecycle source differs.\n" ); exit( 2 ); }

@@ -21,6 +21,7 @@ final class Cart_Session_Packlink_Scope implements Scope {
   'function:wp_prime_option_caches','function:plugin_dir_path','function:untrailingslashit','function:absint','function:wc_get_shipping_method_count','function:get_terms','function:wp_list_pluck','function:wc_shipping_enabled','function:get_option',
   'function:get_locale','function:determine_locale','function:__','function:translate','function:wc_asort_by_locale',
   'file:wc-flat-rate-settings','file:packlink-shipping-settings','file:wc-countries','file:wc-continents','file:wc-states'];
+ private ?array $quote_payment=null; private ?array $quote_memory=null; private ?array $quote_side_memory=null; private bool $quote_read=false;
  private $woo; private $countries; private ?array $geography_public=null; private ?string $geography_locale=null; private array $geography_values=[]; private $lifecycle; private $handler; private $binding; private $cart; private $customer; private $shipping; private $checkout; private $owner;
  private string $mode; private ?string $uuid; private ?array $input=null; private string $phase='calculating'; private bool $failed=false;
  private ?array $loader_frame=null; private array $loaded=[]; private array $producers=[]; private ?array $producer=null; private bool $load_only=false;
@@ -32,9 +33,11 @@ final class Cart_Session_Packlink_Scope implements Scope {
  private bool $scratch; private bool $restored=false; private ?string $cart_proof=null; private bool $preparation_read=false;
  private ?array $account_input=null; private $account_context; private $account_info; private array $account_routes=[]; private bool $account_no_shipping=false; private bool $account_adopted=false;
  public function __construct(Cart_Session_Lifecycle $lifecycle,QL_Session_Handler $handler,Cart_Session_Packlink_Binding $binding,string $mode,?string $uuid,?array $input,bool $scratch=false) {
-  if(!in_array($mode,['ordinary','buy_now','account'],true)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+  if(!in_array($mode,['ordinary','buy_now','account','cart_quote','hydration'],true)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
   $this->lifecycle=$lifecycle;$this->handler=$handler;$this->binding=$binding;$this->mode=$mode;$this->uuid=$uuid;$this->scratch=$scratch;
   $this->woo=\WC();$this->countries=$this->woo->countries;$this->cart=\WC()->cart;$this->customer=\WC()->customer;$this->shipping=\WC()->shipping();$this->checkout=\WC()->checkout;$this->owner=(int)\get_current_user_id();
+  if(in_array($mode,['cart_quote','hydration'],true)&&($uuid!==null||$input!==null||$scratch)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+  if($mode==='cart_quote'){$this->quote_payment=$this->payment_state();$this->assert_quote_payment();}
   if($input!==null){$this->input=Cart_Session_Checkout_Input::copy($input);}
  }
  public function fail(\Throwable $error): never {$this->failed=true;$this->handler->fail_checkout_order($error);}
@@ -42,7 +45,7 @@ final class Cart_Session_Packlink_Scope implements Scope {
  private static function field($object,string $key){return(new \ReflectionProperty($object,$key))->getValue($object);}
  private function boundary(array $phases): void {
   if($this->failed||!in_array($this->phase,$phases,true)){$this->refuse();}
-  $this->lifecycle->assert_packlink_scope_owner($this);$this->lifecycle->qualify_packlink_source(self::class);$this->handler->assert_session_ready();$this->handler->assert_owned_scope();$this->binding->assert();if($this->record&&$this->record->to_array()['shipping']!==null){$this->assert_packlink_payment();}if($this->geography_locale!==null){$this->qualify_geography();}
+  $this->lifecycle->assert_packlink_scope_owner($this);if($this->mode==='cart_quote'){$this->handler->assert_cart_quote_invocation();$this->assert_quote_payment();}elseif($this->mode==='hydration'){$this->handler->assert_hydration_prelude();}$this->lifecycle->qualify_packlink_source(self::class);$this->handler->assert_session_ready();$this->handler->assert_owned_scope();$this->binding->assert();if($this->record&&$this->record->to_array()['shipping']!==null){$this->assert_packlink_payment();}if($this->geography_locale!==null){$this->qualify_geography();}
   if($this->mode==='buy_now'&&$this->handler->get('chosen_payment_method')!=='stripe'){$this->refuse();}
   if(\WC()!==$this->woo||\WC()->countries!==$this->countries||\WC()->session!==$this->handler||\WC()->cart!==$this->cart||\WC()->customer!==$this->customer||\WC()->shipping()!==$this->shipping||\WC()->checkout!==$this->checkout||(int)\get_current_user_id()!==$this->owner){$this->refuse();}
  }
@@ -85,10 +88,11 @@ final class Cart_Session_Packlink_Scope implements Scope {
   foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,40) as $frame){if(($frame['class']??null)==='WC_Shipping'&&($frame['function']??null)==='calculate_shipping'&&($frame['object']??null)===$this->shipping){$native=$frame;}if(($frame['function']??null)==='apply_filters'&&($frame['args'][0]??null)==='woocommerce_shipping_packages'){$filter=$frame;}}
   if(!$native||!$filter||($filter['file']??null)!==$file){$this->refuse();}$this->qualify_geography();
  }
- public function admit_tables(): void {$this->boundary(['calculating']);if($this->input!==null&&!in_array($this->input['payment_method']??null,['stripe',''],true)){$this->refuse();}foreach(self::NATIVE_SOURCES as $source){$this->lifecycle->qualify_packlink_source($source);}$this->qualify_geography();$this->assert_no_ddp_choices();if($this->input!==null){$this->validate_choices($this->input['shipping_method']??[]);}$this->assert_no_shipping_state();}
+ public function admit_tables(): void {$this->boundary(['calculating']);if($this->input!==null&&!in_array($this->input['payment_method']??null,['stripe',''],true)){$this->refuse();}foreach(self::NATIVE_SOURCES as $source){$this->lifecycle->qualify_packlink_source($source);}$this->qualify_geography();if($this->mode==='cart_quote'&&$this->quote_memory===null){$this->quote_memory=$this->account_memory();$this->capture_quote_side_memory();}$this->assert_no_ddp_choices();if($this->input!==null){$this->validate_choices($this->input['shipping_method']??[]);}if(!in_array($this->mode,['cart_quote','hydration'],true)){$this->assert_no_shipping_state();}}
  /** Fixed Stripe policy must precede context, cache and provider work; absence modes cannot borrow it. */
  private function assert_packlink_payment(): void {
-  if($this->mode==='account'||($this->mode==='ordinary'&&($this->input['payment_method']??null)!=='stripe')||$this->handler->get('chosen_payment_method')!=='stripe'){$this->refuse();}
+  if($this->mode==='cart_quote'){$this->assert_quote_payment();return;}
+  if($this->mode==='hydration'||$this->mode==='account'||($this->mode==='ordinary'&&($this->input['payment_method']??null)!=='stripe')||$this->handler->get('chosen_payment_method')!=='stripe'){$this->refuse();}
  }
  private function package_base(array $package): array {unset($package['rates']);return $package;}
  /** Native loader only; source-qualified class selection precedes every method constructor. */
@@ -103,8 +107,16 @@ final class Cart_Session_Packlink_Scope implements Scope {
   if($this->load_only){if(($load['file']??null)!==__FILE__){$this->refuse();}}
   elseif($package!==[]){if(!$caller||($load['file']??null)!==$file||($load['line']??null)!==331||($caller['args'][0]??null)!==$package){$this->refuse();}}
   else{if(($load['file']??null)!==$file||($load['line']??null)!==225){$this->refuse();}$this->lifecycle->qualify_packlink_source('function:wc_get_shipping_method_count');$count=false;
-   foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,40) as $frame){if(($frame['function']??null)==='wc_get_shipping_method_count'){$count=true;}}
-   if(!$count){$this->refuse();}
+   $frames=debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,48);$countFrame=null;$getMethods=null;$cartFrame=null;$countIndex=null;$cartIndex=null;
+   foreach($frames as $index=>$frame){
+    if(($frame['function']??null)==='wc_get_shipping_method_count'){$countFrame=$frame;$countIndex=$index;}
+    if(($frame['class']??null)==='WC_Shipping'&&($frame['function']??null)==='get_shipping_methods'&&($frame['object']??null)===$this->shipping){$getMethods=$frame;}
+    if(($frame['class']??null)==='WC_Cart'&&in_array($frame['function']??null,['needs_shipping','show_shipping'],true)&&($frame['object']??null)===$this->cart){$cartFrame=$frame;$cartIndex=$index;}
+   }
+   $cartFile=(new \ReflectionClass('WC_Cart'))->getFileName();$countFile=(new \ReflectionFunction('wc_get_shipping_method_count'))->getFileName();
+   if(!$countFrame||!$getMethods||!$cartFrame||$cartIndex!==$countIndex+1||($countFrame['args']??null)!==[true]||($countFrame['file']??null)!==$cartFile||!in_array($countFrame['line']??null,[1829,1860],true)||($getMethods['file']??null)!==$countFile||($getMethods['line']??null)!==1682){$this->refuse();}
+   if($this->mode==='cart_quote'){$this->handler->assert_cart_quote_invocation();}elseif($this->mode==='hydration'){$this->handler->assert_hydration_prelude();}
+
   }
   return $package;
  }
@@ -200,11 +212,19 @@ final class Cart_Session_Packlink_Scope implements Scope {
   if(!$native||!$attempt||!$attempt->adopted||$attempt->uuid!==$this->uuid||$attempt->user_id!==$user||$user<=0||$customer!==\WC()->customer||get_class($customer)!=='WC_Customer'||$customer->get_id()!==$user||\WC()->cart!==$this->cart||\WC()->session!==$this->handler){$this->refuse();}
   $this->customer=$customer;$this->owner=$user;$this->account_adopted=true;$this->boundary(['calculating']);
  }
+ public function assert_account_calculation(array $data,$context,$info,bool $adopted): void {
+  $this->boundary(['calculating']);$this->assert_calculation_closed();
+  if($this->mode!=='account'||$this->account_input===null||$context!==$this->account_context||$info!==$this->account_info||Cart_Session_Checkout_Input::copy($data)!==$this->input||$this->account_adopted!==$adopted||($adopted?!is_string($this->uuid):$this->uuid!==null)){$this->refuse();}
+  if(!$adopted){$this->handler->assert_packlink_account_invocation($this->account_input,$context,$info);}
+  else{$attempt=self::field($this->handler,'checkout_attempt');if(!$attempt||$attempt->uuid!==$this->uuid||$attempt->user_id!==$this->owner||$this->customer!==\WC()->customer){$this->refuse();}}
+  $this->assert_no_ddp_choices();$this->assert_no_shipping_state();
+ }
  public function assert_binding_read_entry(): void {
   $this->boundary(['calculating','preparing']);
   if($this->loader_frame!==null){if($this->loader()!==$this->loader_frame['package']){$this->refuse();}return;}
   if($this->observer_invocation!==null){$inv=$this->observer_invocation;if($this->producer_entry($inv['method'],$inv['package'])!==$inv['entry']){$this->refuse();}return;}
   if(\current_filter()==='woocommerce_before_get_rates_for_package'){$this->native_dispatch('woocommerce_before_get_rates_for_package','WC_Shipping','calculate_shipping_for_package',$this->shipping,345);return;}
+  if($this->quote_read&&$this->mode==='cart_quote'){$this->handler->assert_cart_quote_invocation();return;}
   if($this->phase==='preparing'){
    $adapter=$this->binding->adapter();$class=get_class($adapter);$this->lifecycle->qualify_packlink_source($class);$found=false;
    foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,40) as $frame){if(($frame['class']??null)===$class&&($frame['function']??null)==='prepare'&&($frame['object']??null)===$adapter&&($frame['args'][0]??null)===$this){$found=true;}}
@@ -253,10 +273,10 @@ final class Cart_Session_Packlink_Scope implements Scope {
    $this->assert_packlink_payment();if(!is_int($method->instance_id)||$method->instance_id<=0){$this->refuse();}
    $this->binding->assert_shipping_method($method);$this->binding->begin_read($this);try{$context=$method->guarded_rate_context($package);}finally{$this->binding->end_read($this);}$this->binding->assert_shipping_method($method);
    if(($context['ddp_behavior']??null)!=='none'||($context['mapping_id']??0)<=0){$this->refuse();}
-   if($this->scratch&&$this->cache_snapshot===null){
+   if(($this->scratch||$this->mode==='cart_quote')&&$this->cache_snapshot===null){
     $systemClass='Packlink\\BusinessLogic\\Http\\DTO\\SystemInfo';$this->lifecycle->qualify_packlink_source($systemClass);$snapshot=$method->guarded_quote_cache_snapshot();
     if($snapshot['system_info']!==null){if(!is_object($snapshot['system_info'])||get_class($snapshot['system_info'])!==$systemClass){$this->refuse();}$this->cache_system_values=[];foreach(['systemId','systemName','currencies','symbols'] as $field){$this->cache_system_values[$field]=self::field($snapshot['system_info'],$field);}$this->cache_system_values=Cart_Session_Checkout_Input::copy($this->cache_system_values);}
-    $this->cache_snapshot=$snapshot;$method->guarded_quote_cache_reset();$this->binding->assert_shipping_method($method);
+    $this->cache_snapshot=$snapshot;if($this->scratch){$method->guarded_quote_cache_reset();}$this->binding->assert_shipping_method($method);
    }
   }
  }
@@ -381,8 +401,76 @@ final class Cart_Session_Packlink_Scope implements Scope {
   $this->quote_guard->observe($stage,$facts);
   if($stage==='producer.exit'){$this->quote_guard=null;$this->observer_invocation=null;}
  }
+ private function capture_quote_side_memory(): void {
+  $api=self::field($this->cart,'fees_api');if(!is_object($api)||get_class($api)!=='WC_Cart_Fees'){$this->refuse();}$fees=self::field($api,'fees');$feeValues=[];
+  foreach($fees as $key=>$fee){if(!is_object($fee)||get_class($fee)!=='stdClass'){$this->refuse();}$feeValues[$key]=Cart_Session_Checkout_Input::copy(get_object_vars($fee));}
+  $legacy=[];foreach(['coupon_discount_totals','coupon_discount_tax_totals'] as $field){$legacy[$field]=property_exists($this->cart,$field)?[true,$this->cart->{'get_'.$field}()]:[false,null];}
+  $metadata=[];foreach(array_merge([$this->customer],array_map(static fn($entry)=>$entry[0],$this->quote_memory[3])) as $object){foreach(self::field($object,'meta_data')??[] as $meta){if(!is_object($meta)||get_class($meta)!=='WC_Meta_Data'){$this->refuse();}$metadata[]=[$meta,self::native_memory($meta,['data','current_data'])];}}
+  $this->quote_side_memory=[$api,$fees,$feeValues,$legacy,self::native_memory($this->shipping,['packages','enabled','shipping_methods','shipping_classes']),$metadata];
+ }
+ private function payment_state(): array {
+  $data=self::field($this->handler,'_data');if(!is_array($data)){$this->refuse();}return [array_key_exists('chosen_payment_method',$data),$data['chosen_payment_method']??null,$this->handler->get('chosen_payment_method')];
+ }
+ private function assert_quote_payment(): void {
+  $now=$this->payment_state();if($this->quote_payment!==$now||!in_array($now[2],[null,'','stripe'],true)){$this->refuse();}
+ }
+ private function assert_calculation_closed(): void {
+  if($this->loader_frame!==null||$this->producer!==null||$this->observer_acquisition!==null||$this->observer_invocation!==null||$this->quote_guard!==null||$this->rates_noop!==null||$this->fees_noop!==null||$this->load_only||$this->binding->read_active()||$this->record||$this->uuid||$this->input){$this->refuse();}
+ }
+ public function finish_hydration(): void {
+  $this->boundary(['calculating']);if($this->mode!=='hydration'){$this->refuse();}$this->assert_calculation_closed();
+ }
+ public function finish_quote(): void {
+  $this->boundary(['calculating']);if($this->mode!=='cart_quote'){$this->refuse();}$this->assert_calculation_closed();$this->assert_no_shipping_state();$this->assert_no_ddp_choices();
+  $packages=$this->shipping->get_packages();$chosen=$this->handler->get('chosen_shipping_methods',[]);
+  if(!is_array($packages)||count($packages)>1||!is_array($chosen)){$this->refuse();}
+  foreach($packages as $key=>$package){
+   if(!is_array($package)||!is_array($package['rates']??null)){$this->refuse();}$methods=null;$before=[$this->shipping->get_packages(),$this->payment_state(),self::field($this->handler,'_data'),self::field($this->handler,'_dirty')];
+   foreach($package['rates'] as $id=>$rate){
+    if(!is_string($id)||!is_object($rate)||get_class($rate)!=='WC_Shipping_Rate'||$rate->get_id()!==$id){$this->refuse();}
+    $this->lifecycle->qualify_packlink_source('WC_Shipping_Rate');
+    if($rate->get_method_id()!=='packlink_shipping_method'){if(array_key_exists('_wl_packlink_quote_v1',$rate->get_meta_data())){$this->refuse();}continue;}
+    $reader=null;foreach($this->producers as $producer){if($producer['key']===$key&&($producer['rates'][$id]??null)===$rate){if($reader!==null){$this->refuse();}$reader=$producer['method'];}}
+    if($reader===null){
+     if($methods===null){$old=self::field($this->shipping,'shipping_methods');$this->load_only=true;
+      try{$methods=$this->shipping->load_shipping_methods($package);}finally{(new \ReflectionProperty('WC_Shipping','shipping_methods'))->setValue($this->shipping,$old);$this->load_only=false;}
+     }
+     foreach($methods as $method){if(get_class($method)===Method::class&&$method->enabled==='yes'&&$method->instance_id===$rate->get_instance_id()){if($reader!==null){$this->refuse();}$reader=$method;}}
+    }
+    if(!is_object($reader)||get_class($reader)!==Method::class||$reader->enabled!=='yes'||$reader->instance_id!==$rate->get_instance_id()||$rate->get_instance_id()<=0){$this->refuse();}
+    $this->binding->assert_shipping_method($reader);$this->quote_read=true;$this->binding->begin_read($this);
+    try{
+     $context=$reader->guarded_rate_context($package);$quoteClass='Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Shipping_Quote';$this->lifecycle->qualify_packlink_source($quoteClass);
+     if(($context['ddp_behavior']??null)!=='none'||($context['mapping_id']??0)<=0){$this->refuse();}$quoteClass::from_rate($rate,$context,(string)$key);
+    }finally{$this->binding->end_read($this);$this->quote_read=false;}
+    $this->binding->assert_shipping_method($reader);
+   }
+   if(isset($chosen[$key])&&(!is_string($chosen[$key])||($chosen[$key]!==''&&!isset($package['rates'][$chosen[$key]])))){$this->refuse();}
+   if($before!==[$this->shipping->get_packages(),$this->payment_state(),self::field($this->handler,'_data'),self::field($this->handler,'_dirty')]){$this->refuse();}
+  }
+  foreach($chosen as $key=>$id){if($id!==''&&!array_key_exists($key,$packages)){$this->refuse();}}
+  $this->assert_calculation_closed();$this->assert_quote_payment();
+ }
+ /** Failed quote memory is restored directly; the owned transaction still discards. */
+ public function restore_quote_failure(): void {
+  $this->failed=true;if($this->mode!=='cart_quote'){return;}
+  if($this->cache_snapshot!==null){if($this->cache_system_values!==null){foreach($this->cache_system_values as $field=>$value){(new \ReflectionProperty('Packlink\\BusinessLogic\\Http\\DTO\\SystemInfo',$field))->setValue($this->cache_snapshot['system_info'],$value);}}foreach(['shipping_services','last_shipping_params'] as $field){(new \ReflectionProperty(Method::class,$field))->setValue(null,$this->cache_snapshot[$field]);}(new \ReflectionProperty('Packlink\\BusinessLogic\\ShippingMethod\\ShippingCostCalculator','systemInfo'))->setValue(null,$this->cache_snapshot['system_info']);}
+  if($this->quote_memory!==null){[$customer,$metadata,$cart,$products,$session,$packages,$rates]=$this->quote_memory;
+   foreach([[$this->customer,$customer],[$this->cart,$cart],[$this->handler,$session]] as [$object,$values]){foreach($values as $field=>$value){(new \ReflectionProperty($object,$field))->setValue($object,$value);}}
+   foreach($products as $entry){foreach($entry[1] as $field=>$value){(new \ReflectionProperty($entry[0],$field))->setValue($entry[0],$value);}}
+   (new \ReflectionProperty($this->shipping,'packages'))->setValue($this->shipping,$packages);
+   foreach($rates as $entries){foreach($entries as [$rate,$values]){foreach($values as $field=>$value){(new \ReflectionProperty($rate,$field))->setValue($rate,$value);}}}
+  }
+  if($this->quote_side_memory!==null){[$api,$fees,$feeValues,$legacy,$shipping,$metadata]=$this->quote_side_memory;
+   foreach($metadata as [$meta,$values]){foreach($values as $field=>$value){(new \ReflectionProperty($meta,$field))->setValue($meta,$value);}}
+   foreach($fees as $key=>$fee){foreach(array_keys(get_object_vars($fee)) as $field){unset($fee->$field);}foreach($feeValues[$key] as $field=>$value){$fee->$field=$value;}}(new \ReflectionProperty($api,'fees'))->setValue($api,$fees);
+   foreach($legacy as $field=>[$present,$value]){if($present){(new \ReflectionProperty($this->cart,$field))->setValue($this->cart,$value);}else{unset($this->cart->$field);}}
+   foreach($shipping as $field=>$value){(new \ReflectionProperty($this->shipping,$field))->setValue($this->shipping,$value);}
+  }
+  $this->cleanup_fee_shortcode();$this->clear_native_frames();
+ }
  public function prepare(array $input,string $uuid): Record {
-  $this->boundary(['calculating']);$this->assert_no_shipping_state();$copied=Cart_Session_Checkout_Input::copy($input);
+  $this->boundary(['calculating']);if(in_array($this->mode,['cart_quote','hydration'],true)){$this->refuse();}$this->assert_no_shipping_state();$copied=Cart_Session_Checkout_Input::copy($input);
   if($this->record||($this->input!==null&&$copied!==$this->input)||($this->uuid!==null&&$uuid!==$this->uuid)){$this->refuse();}
   if(($copied['payment_method']??null)===''&&(!is_finite((float)$this->cart->get_total('edit'))||(float)$this->cart->get_total('edit')!==0.0)){$this->refuse();}
   if(!preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D',$uuid)||!in_array($copied['payment_method']??null,['stripe',''],true)){$this->refuse();}

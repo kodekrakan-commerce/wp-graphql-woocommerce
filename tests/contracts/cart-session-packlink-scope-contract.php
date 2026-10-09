@@ -1,7 +1,7 @@
 <?php
 /** Existing native receipt bootstrap; direct cleanup only, no scope/producer authority fixture. */
 define('WL_ORDINARY_RECEIPT_BOOTSTRAP_ONLY',true);require __DIR__.'/cart-session-ordinary-checkout-receipt-contract.php';
-foreach(['abstracts/abstract-wc-settings-api.php','abstracts/abstract-wc-shipping-method.php'] as $file){require_once $wc.'/includes/'.$file;}
+foreach(['abstracts/abstract-wc-settings-api.php','abstracts/abstract-wc-shipping-method.php','class-wc-cart-fees.php','class-wc-shipping.php'] as $file){require_once $wc.'/includes/'.$file;}
 require_once $pack.'/vendor/packlink/integration-core/src/Infrastructure/Data/DataTransferObject.php';
 require_once $pack.'/vendor/packlink/integration-core/src/BusinessLogic/Http/DTO/SystemInfo.php';
 require_once $pack.'/vendor/packlink/integration-core/src/BusinessLogic/ShippingMethod/ShippingCostCalculator.php';
@@ -34,5 +34,13 @@ foreach(['success','quote-failure','post-save-failure'] as $outcome){$cases['scr
  $s->restore_scratch_cache();owned_expect((new ReflectionProperty(ActualMethod::class,'shipping_services'))->getValue()===$snapshot['shipping_services']&&(new ReflectionProperty(ActualMethod::class,'last_shipping_params'))->getValue()===$snapshot['last_shipping_params']&&(new ReflectionProperty(ActualCalculator::class,'systemInfo'))->getValue()===$old&&$old->toArray()===['system_id'=>'woocommerce','system_name'=>'old','currencies'=>['EUR'],'symbols'=>['EUR'=>'€']]&&$GLOBALS['shortcode_tags']===$tags&&$GLOBALS['bridge_callback_calls']===0);
  $s->restore_scratch_cache();owned_expect((new ReflectionProperty(ActualCalculator::class,'systemInfo'))->getValue()===$old);
 };}
+$cases['quote failure restores actual fee metadata shipping and SystemInfo memory without callbacks']=function(){
+ [$s,$m,$tags]=bridge_memory_scope();bridge_field($s,'mode','cart_quote');$fees=new WC_Cart_Fees();$fee=(object)['name'=>'kept','total'=>2];bridge_field($fees,'fees',['x'=>$fee]);$meta=new WC_Meta_Data(['id'=>4,'key'=>'kept','value'=>'original']);$metaValues=[];foreach(['data','current_data'] as $field){$metaValues[$field]=(new ReflectionProperty($meta,$field))->getValue($meta);}
+ $shipping=(new ReflectionClass(WC_Shipping::class))->newInstanceWithoutConstructor();$shippingValues=[];foreach(['packages','enabled','shipping_methods','shipping_classes'] as $field){$shippingValues[$field]=(new ReflectionProperty($shipping,$field))->getValue($shipping);}bridge_field($s,'shipping',$shipping);
+ bridge_field($s,'quote_side_memory',[$fees,['x'=>$fee],['x'=>get_object_vars($fee)],[],$shippingValues,[[$meta,$metaValues]]]);
+ $old=ActualSystem::fromArray(['system_id'=>'woocommerce','system_name'=>'kept','currencies'=>['EUR'],'symbols'=>['EUR'=>'€']]);$systemValues=[];foreach(['systemId','systemName','currencies','symbols'] as $field){$systemValues[$field]=(new ReflectionProperty($old,$field))->getValue($old);}bridge_field($s,'cache_snapshot',['shipping_services'=>[],'last_shipping_params'=>[],'system_info'=>$old]);bridge_field($s,'cache_system_values',$systemValues);
+ $fee->total=9;$fee->foreign=true;$meta->value='foreign';bridge_field($shipping,'packages',['foreign'=>[]]);$old->systemName='foreign';(new ReflectionProperty(ActualCalculator::class,'systemInfo'))->setValue(null,null);$GLOBALS['shortcode_tags']['fee']=[$m,'fee'];
+ $s->restore_quote_failure();owned_expect((new ReflectionProperty($s,'failed'))->getValue($s)===true&&get_object_vars($fee)===['name'=>'kept','total'=>2]&&(new ReflectionProperty($fees,'fees'))->getValue($fees)===['x'=>$fee]&&$meta->get_data()===['id'=>4,'key'=>'kept','value'=>'original']&&(new ReflectionProperty($shipping,'packages'))->getValue($shipping)===$shippingValues['packages']&&(new ReflectionProperty(ActualCalculator::class,'systemInfo'))->getValue()===$old&&$old->systemName==='kept'&&$GLOBALS['shortcode_tags']===$tags&&$GLOBALS['bridge_callback_calls']===0);
+};
 $fail=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $e){$fail[]=$name;fwrite(STDERR,$name.': '.get_class($e).' '.$e->getMessage()."\n");}}
 echo json_encode(['suite'=>'packlink-scope-direct-memory','cases'=>count($cases),'failed'=>$fail,'php'=>PHP_VERSION,'limits'=>'Actual native WC shipping base/Pack method/calculator/SystemInfo and Woo cleanup code; explicit reflection-seeded state. No constructor, binding/origin/producer/source admission, native SQL/HTTP or provider acceptance.'])."\n";exit($fail?1:0);

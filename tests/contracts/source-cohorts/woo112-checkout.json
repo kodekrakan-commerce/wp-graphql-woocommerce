@@ -69,9 +69,9 @@
     "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Tax_Class_Loader": "0554b0805159fb901a8ea2ec080f360ed1c301979aeb384bd4e275c2b331c0bb",
     "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_Tax_Rate_Loader": "37c3a19d7ef2116b5e517345733eda3095dd31d4ebc0a33b1a994b8ba01938e3",
     "WPGraphQL\\WooCommerce\\Data\\Loader\\WC_DB_Loader": "f12de6c856d28404678476f809bf03dbe0d2298b4c5b3403ad410361a3211645",
-    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": "c029dc1486c421ab65ca404637e5afab136e40f60a4bd160fbeb9f2cf7b765ea",
-    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": "b4a8729a270fa1474e579298e9a9d4d690855eb2a6c044fc0712783d23c3cbe5",
-    "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": "e725e7cdaaad90c8805dd7b0dd4a93f368ae13f359ce273e4e0dd592256e7586",
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": "c2e7c8aead6eb440c71bb4574cf53a1c2bbdd0da76286650dadfb9bbb2c89074",
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": "e196d8034828ddce06e1ed75b5ce9029c0d12c7d3159647062ddcd615896638b",
+    "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": "ae8eab943c86bf43326d328863ea590fa73850f6b3609843f1c4bf4bb603f910",
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage": "f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4",
     "WPGraphQL\\WooCommerce\\Mutation\\Checkout": "1611016055efc0cb66168726a686f6c791ca88d4e2a0428b83e7cf45e4de38b7",
     "WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation": "8b5776a23d8ba6e38fcbce9c45942b3957c6259cefba67c0f63cab83c412b93a",
@@ -80,7 +80,7 @@
     "WC_Stripe_Express_Checkout_Element": "13fa1375b35201b543421df152de79415fc5020ff7b03ad5c328ae2531c97e18",
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout_Receipt": "78317ab7d2fd38d45c2cf5337b961cc1a878ed6cdbeb3d370d83a6c76b95bd18",
     "WPGraphQL\\WooCommerce\\WP_GraphQL_WooCommerce": "27be2e9b0f8b10b1ac796a738dfe11fb9e952815d95bd99f32eb0895605309b5",
-    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout": "cf6aae073c6e28c2755e7bac89c8d10db2e0699479cdecf440b8bd0a20eafee1",
+    "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout": "7565a8ede7750feac6d78f34325188fc6399a2f836723cdeb20c7da65d121369",
     "WC_Shipping_Rate": "4d39531e7e2ed2ffa47868e03f9d2cbac213c508cbd708f5530ade25146238eb",
     "WC_Order_Item_Coupon": "4d1042fa3685938b1d772c350ef3d32cc1fd32156a856321df2f43794c09c27a",
     "WC_Order_Item_Coupon_Data_Store": "aac58b78646220073386fed9fed866593a755f34d51aa4a1b55da4eef1452dfd",
@@ -394,17 +394,17 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": {
       "root": "woographql",
       "path": "includes/utils/class-cart-session-operation.php",
-      "sha256": "c029dc1486c421ab65ca404637e5afab136e40f60a4bd160fbeb9f2cf7b765ea"
+      "sha256": "c2e7c8aead6eb440c71bb4574cf53a1c2bbdd0da76286650dadfb9bbb2c89074"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle": {
       "root": "woographql",
       "path": "includes/utils/class-cart-session-lifecycle.php",
-      "sha256": "b4a8729a270fa1474e579298e9a9d4d690855eb2a6c044fc0712783d23c3cbe5"
+      "sha256": "e196d8034828ddce06e1ed75b5ce9029c0d12c7d3159647062ddcd615896638b"
     },
     "WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler": {
       "root": "woographql",
       "path": "includes/utils/class-ql-session-handler.php",
-      "sha256": "e725e7cdaaad90c8805dd7b0dd4a93f368ae13f359ce273e4e0dd592256e7586"
+      "sha256": "ae8eab943c86bf43326d328863ea590fa73850f6b3609843f1c4bf4bb603f910"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage": {
       "root": "woographql",
@@ -449,7 +449,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Ordinary_Checkout": {
       "root": "woographql",
       "path": "includes/utils/class-cart-session-ordinary-checkout.php",
-      "sha256": "cf6aae073c6e28c2755e7bac89c8d10db2e0699479cdecf440b8bd0a20eafee1"
+      "sha256": "7565a8ede7750feac6d78f34325188fc6399a2f836723cdeb20c7da65d121369"
     },
     "WC_Shipping_Rate": {
       "root": "woocommerce",

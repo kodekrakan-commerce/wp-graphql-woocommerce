@@ -219,3 +219,5 @@ Changed product install manifest relative to Woo8a9140e (root must qualify all n
 | `includes/utils/class-cart-session-packlink-scope.php` | `964d1d888095f59f52687a234ad98d2679cac319d3ff2ee1b7fb5e5660747deb` |
 
 Root reproduction uses the existing WL_WORDPRESS_SOURCE, WL_WOOCOMMERCE_SOURCE, WL_WPGRAPHQL_SOURCE, WL_PACKLINK_SOURCE, WL_MU_PLUGINS_SOURCE, WL_SETTINGS_SOURCE and WL_HEADLESS_LOGIN_SOURCE roots. Run php tests/contracts/cart-session-packlink-{binding,flat-frame,geography,scope,source-declarations}-contract.php separately, then the affected existing runners named above. Lifecycle integration requires --cli-only; operation is php tests/modernization/session-operation-contract.php. Native bootstrap/services/SQL/provider calls belong to root's next qualification.
+
+The first cart/query source slice is recorded separately in [cart-query-hydration-slice.md](cart-query-hydration-slice.md). Its explicit mutation/count/native dependency holds are not checkout or UI acceptance. Historical receipts above retain their original bytes and scope.
