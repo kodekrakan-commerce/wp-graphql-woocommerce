@@ -101,8 +101,10 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_new_order' => 'bind_checkout_order',
 		'woocommerce_before_order_object_save' => 'checkout_order_saving',
 		'woocommerce_after_order_object_save' => 'checkout_order_saved',
+        'woocommerce_cart_shipping_packages'=>'guard_pending_shipping_packages',
 	];
 	private const COHORT_HOOKS = [
+        'woocommerce_before_calculate_totals','woocommerce_cart_shipping_packages','woocommerce_before_get_rates_for_package',
 		'all', 'graphql_process_http_request_response', 'graphql_response_headers_to_send',
 		'graphql_authentication_error_status_code', 'graphql_response_set_headers',
 		'woocommerce_cart_session_initialize', 'woocommerce_cart_ready_to_calc_shipping', 'woocommerce_before_customer_object_save',
@@ -260,6 +262,10 @@ final class Cart_Session_Lifecycle {
 			add_filter( $hook, [ $this, $method ], PHP_INT_MAX, $arguments );
 		}
 		add_action( 'woocommerce_before_order_object_save', [ $this, 'checkout_order_saving' ], PHP_INT_MIN, 2 );
+        add_action('woocommerce_before_calculate_totals',[$this,'guard_pending_totals'],PHP_INT_MIN,1);
+        add_action('woocommerce_before_get_rates_for_package',[$this,'guard_pending_rates'],PHP_INT_MIN,2);
+        add_filter('woocommerce_cart_shipping_packages',[$this,'guard_pending_shipping_packages_entry'],PHP_INT_MIN,1);
+        add_filter('woocommerce_cart_shipping_packages',[$this,'guard_pending_shipping_packages'],PHP_INT_MAX,1);
 		$this->arm_terminals();
 		add_action( 'shutdown', [ $this, 'abort_at_shutdown' ], PHP_INT_MIN, 0 );
 		$this->cohort( false );
@@ -278,6 +284,7 @@ final class Cart_Session_Lifecycle {
 				|| ( $registry->callbacks[ PHP_INT_MIN ][ $id ] ?? null ) !== [ 'function' => $callback, 'accepted_args' => 1 ] ) { $this->reject(); }
 			// The expected self pin is external; no self checksum belongs in SOURCE_COHORT.
 			$this->qualified_source( self::class );
+            foreach([Cart_Session_Checkout_Input::class,Cart_Session_Checkout_Identity::class,Cart_Session_Storage::class] as $source){$this->qualified_source($source);}
 			$expected = $this->sources[ self::class ];
 			if ( ( $GLOBALS['wpdb'] ?? null ) !== $driver || ! $driver instanceof \WLCommerce\Database\Owned_Scope_Driver
 				|| 1 !== $driver::CAPABILITY_VERSION || ! method_exists( $driver, 'qualify_stable_callback' )
@@ -299,7 +306,8 @@ final class Cart_Session_Lifecycle {
 
 	/** Exact known owner callbacks are not a file-wide whitelist. */
 	private function owned_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
-		if ($hook==='woocommerce_persistent_cart_enabled' && method_exists($this->handler,'is_persistent_cart_callback') && $this->handler->is_persistent_cart_callback($callback)) { $this->qualified_source(QL_Session_Handler::class,$digests); return $priority===10 && $arguments===1; }
+		if (($hook==='woocommerce_before_calculate_totals'&&$callback===[$this,'guard_pending_totals']&&$priority===PHP_INT_MIN&&$arguments===1)||($hook==='woocommerce_before_get_rates_for_package'&&$callback===[$this,'guard_pending_rates']&&$priority===PHP_INT_MIN&&$arguments===2)||($hook==='woocommerce_cart_shipping_packages'&&$callback===[$this,'guard_pending_shipping_packages_entry']&&$priority===PHP_INT_MIN&&$arguments===1)) {return true;}
+        if ($hook==='woocommerce_persistent_cart_enabled' && method_exists($this->handler,'is_persistent_cart_callback') && $this->handler->is_persistent_cart_callback($callback)) { $this->qualified_source(QL_Session_Handler::class,$digests); return $priority===10 && $arguments===1; }
 		if ( 'all' === $hook && [ $this, 'guard_sanitizer_dispatch' ] === $callback ) {
 			return PHP_INT_MIN === $priority && 1 === $arguments;
 		}
@@ -566,7 +574,7 @@ final class Cart_Session_Lifecycle {
 		if ($this->terminal || $this->frozen === null) { $this->reject(); }
 		$this->cohort(false);
 		if ($this->handler->is_auth_detached() && ((\WC()->session ?? null)!==$this->handler || (\WC()->cart ?? null)!==$this->cart || (\WC()->customer ?? null)!==$this->customer)) { $this->reject(); }
-		foreach ([Cart_Session_Login_Claim::class, Cart_Session_Buy_Now::class, Cart_Session_Ordinary_Checkout_Receipt::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
+		foreach ([Cart_Session_Checkout_Input::class, Cart_Session_Checkout_Identity::class, Cart_Session_Login_Claim::class, Cart_Session_Buy_Now::class, Cart_Session_Ordinary_Checkout_Receipt::class, Cart_Session_Storage::class, Cart_Session_Operation::class,
 			\WPGraphQL\WooCommerce\Mutation\Prepare_Guest_Cart_Claim::class, \WPGraphQL\Type\WPMutationType::class,
 			\WPGraphQL\Utils\InstrumentSchema::class, \WPGraphQL\Login\Mutation\Login::class, \WPGraphQL\Login\Auth\Auth::class,
 			\WPGraphQL\Login\Auth\OAuthFlow::class, 'WP_User', 'WC_Cart', 'WC_Cart_Session', 'WC_Product_Factory', 'WC_Product', 'WC_Product_Simple', 'WC_Product_Variation', 'WC_Product_Variable', 'WC_Product_Grouped', 'WC_Product_External', 'WC_Data_Store_WP', 'WC_Object_Data_Store_Interface', 'WC_Product_Data_Store_Interface', 'Automattic\\WooCommerce\\Internal\\CostOfGoodsSold\\CogsAwareTrait',
@@ -587,7 +595,7 @@ final class Cart_Session_Lifecycle {
 	public function assert_buy_now_objects(): void { $this->assert_objects(); }
 	public function qualify_ordinary_checkout(): void {
 		$this->assert_objects(); $this->assert_checkout_origin_boundary(); $this->qualify_buy_now_item_sources();
-		foreach ([Cart_Session_Checkout_Input::class,Cart_Session_Ordinary_Checkout::class,Cart_Session_Ordinary_Checkout_Receipt::class,Cart_Session_Login_Claim::class,Cart_Session_Buy_Now::class,Cart_Session_Storage::class,
+		foreach ([Cart_Session_Checkout_Identity::class,Cart_Session_Checkout_Input::class,Cart_Session_Ordinary_Checkout::class,Cart_Session_Ordinary_Checkout_Receipt::class,Cart_Session_Login_Claim::class,Cart_Session_Buy_Now::class,Cart_Session_Storage::class,
 			'WC_Coupon','WC_Legacy_Coupon','WC_Coupon_Data_Store_CPT','WC_Order_Item_Coupon','WC_Order_Item_Coupon_Data_Store','WC_Checkout','WC_Order','Automattic\\WooCommerce\\Admin\\Overrides\\Order','Automattic\\WooCommerce\\Admin\\Overrides\\OrderTraits','WC_Abstract_Order','WC_Data','WC_Meta_Data','WC_Shipping_Rate','WC_Shipping','WC_Data_Store','WC_Order_Data_Store_CPT','Abstract_WC_Order_Data_Store_CPT','WC_Order_Data_Store_Interface','function:wc_get_order','function:get_woocommerce_currency','function:wc_format_decimal','function:wc_get_price_decimals'] as $source) { $this->qualified_source($source); }
 	}
 	public function flush_ordinary_checkout_cart(): void {
@@ -671,6 +679,22 @@ final class Cart_Session_Lifecycle {
 		if (($this->login_claim_reads || $this->handler->get_ordinary_checkout()) && $check!==null) { $this->reject(); } return $check;
 	}
 
+    public function guard_pending_totals($cart): void {
+        $this->cohort(false);
+        if($this->handler->blocks_ordinary_calculation()) {$this->handler->fail_checkout_order();}
+    }
+    public function guard_pending_rates($package,$method): void {
+        $this->cohort(false);
+        if($this->handler->blocks_ordinary_calculation()) {$this->handler->fail_checkout_order();}
+    }
+    public function guard_pending_shipping_packages_entry($packages) {
+        $this->cohort(false);
+        if($this->handler->blocks_ordinary_calculation()) {$this->handler->fail_checkout_order();}return $packages;
+    }
+    public function guard_pending_shipping_packages($packages) {
+        $this->require_tail('woocommerce_cart_shipping_packages','guard_pending_shipping_packages');
+        if($this->handler->blocks_ordinary_calculation()) {$this->handler->fail_checkout_order();}return $packages;
+    }
 	public function buy_now_customer_saving( $customer ): void {
 		$this->require_tail( 'woocommerce_before_customer_object_save', 'buy_now_customer_saving' );
 		if ( $this->handler->get_buy_now()?->active() ) { $this->handler->fail_buy_now(); }
@@ -1010,6 +1034,17 @@ final class Cart_Session_Lifecycle {
 		return $response['errors'];
 	}
 
+    /** Only a verified unretired recovery omits native customer/cart/cookie writers. */
+    private function flush_response_cart(): void {
+        $ordinary=$this->handler->get_ordinary_checkout();
+        if($ordinary){$this->qualified_source(Cart_Session_Ordinary_Checkout::class);}
+        if($ordinary&&$ordinary->read_only_recovery()){return;}
+        $this->customer->save(); $this->assert_objects();
+        $this->cart_session->set_session(); $this->assert_objects();
+        $this->cart_session->persistent_cart_update(); $this->assert_objects();
+        $this->cart_session->maybe_set_cart_cookies(); $this->assert_objects();
+    }
+
 	/** Final response serialization stays inside ownership; raw emit follows release. */
 	public function send_response( $response, $deprecated = null, $operation_name = null, $query = null, $variables = null, $status = null ): never {
 		$this->require_tail( 'graphql_process_http_request_response', 'send_response' );
@@ -1048,10 +1083,7 @@ final class Cart_Session_Lifecycle {
 				$this->close_writers(); $this->terminal = true; return;
 			}
 			$this->cohort( false ); $this->assert_objects(); $this->close_writers();
-			$this->customer->save(); $this->assert_objects();
-			$this->cart_session->set_session(); $this->assert_objects();
-			$this->cart_session->persistent_cart_update(); $this->assert_objects();
-			$this->cart_session->maybe_set_cart_cookies(); $this->assert_objects();
+            $this->flush_response_cart();
 			$this->close_writers(); // Recheck any exact captured writers readded by a flush callback.
 			$this->handler->complete_owned_scope();
 			$this->handler->assert_response_available();

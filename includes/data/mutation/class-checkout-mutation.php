@@ -634,6 +634,19 @@ class Checkout_Mutation {
 		wc_maybe_define_constant( 'WOOCOMMERCE_CHECKOUT', true );
 		wc_set_time_limit( 0 );
 
+		$handler=WC()->session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && WC()->session->is_graphql_session() ? WC()->session : null;
+		$ordinary=null;
+        $creates_account=0===(int)get_current_user_id()&&(self::is_registration_required()||!empty($data['createaccount']));
+        if($handler&&$creates_account&&$handler->blocks_ordinary_calculation()){$handler->fail_checkout_order();}
+		if ($handler && !$creates_account) {
+			$ordinary=$handler->prepare_ordinary_checkout($data,$context,$info);
+			if ($ordinary && ($recovered=$ordinary->recover())) {
+				$results=['result'=>'pending','redirect'=>''];
+				if ($retirement_nonce!==null) { self::retire_deferred_checkout_cart($recovered->get_id(),$recovered,$results,$retirement_nonce); }
+				return $recovered->get_id();
+			}
+		}
+
 		do_action( 'woocommerce_before_checkout_process' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 
 		if ( WC()->cart->is_empty() ) {
@@ -653,17 +666,8 @@ class Checkout_Mutation {
 
 		// Update session for customer and totals.
 		self::update_session( $data );
+        if($ordinary){$ordinary->prepare($data);}
 
-		$handler=WC()->session instanceof \WPGraphQL\WooCommerce\Utils\QL_Session_Handler && WC()->session->is_graphql_session() ? WC()->session : null;
-		$ordinary=null;
-		if ($handler && !(0===(int)get_current_user_id() && (self::is_registration_required() || !empty($data['createaccount'])))) {
-			$ordinary=$handler->prepare_ordinary_checkout($data,$context,$info);
-			if ($ordinary && ($recovered=$ordinary->recover())) {
-				$results=['result'=>'pending','redirect'=>''];
-				if ($retirement_nonce!==null) { self::retire_deferred_checkout_cart($recovered->get_id(),$recovered,$results,$retirement_nonce); }
-				return $recovered->get_id();
-			}
-		}
 
 		// WooCommerce's pending order can reserve the last available stock.
 		// Its normal stock validation then rejects an identical checkout retry

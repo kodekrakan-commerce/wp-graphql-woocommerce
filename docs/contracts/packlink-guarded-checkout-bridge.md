@@ -66,3 +66,26 @@ Changed product manifest relative to `05d4434` (pair with Settings `4905ca2`; co
 
 
 The positive joint bridge is still pending its consequential architecture seams: early pending-order recovery before totals/address/provider work requires durable identity evidence; fresh native producer services are constructed on each delegate call and require a finite capture/use boundary. An unrelated preflight object cannot attest those later receivers. Automatic integration registration within a quote must not be inferred from shipping-provider authority. Preserve all canonical pending/complete fences and receipts while these next contracts are settled.
+
+
+## Schema2 early ordinary recovery
+
+Fresh ordinary reservations keep their canonical owner key and now append exact `input_sha256` and `cart_identity_sha256` fields in schema2. The protected fingerprint binds both hashes to the independent native calculation proof. The input digest preserves finite ordered keys and scalar/float types. The cart digest projects ordered native selections/options/coupons, excluding the product object and calculated line fields. Reservation checks native memory against the session projection after the existing cart flush. Schema1 rows remain readable for receipt and claim composition; pending schema1 checkout recovery remains held without synthesizing identities or changing the record.
+
+The original owned grant reads and retains the pending row and original session snapshot before hydration. Native totals, rate entry and package hooks refuse pending recalculation before producer callbacks. The genuine checkout origin is consumed once and its exact input frozen before fresh checkout hooks, address clearing, customer/session updates or pricing. Pending schema2 recovery requires unchanged input and checked persisted selection/session bytes, positive bound ID, exact native owner/store/unique metadata and full historical order proof, pending deferred Stripe with no paid/intent/source/transaction evidence, and the original awaiting ID and order-key receipt. ID0, missing bookkeeping, changed selections/input or uncertain saves remain held.
+
+Verified recovery without an explicit retirement returns the canonical pending order and skips customer/cart/persistent/cookie writers, dirty-session persistence and expiration updates. Response capability preparation reuses only the original admitted token and server expiry; a previously published different capability prevents that path. Final readback rechecks the original row/session. Explicit retirement retains its existing protected completion and atomic receipt path. Ordinary reads and native/Store API behavior retain their existing boundaries. Packlink binding/scope drafts remain untracked and unwired; selected Packlink creation remains held pending the joint producer/observer qualification. This checkpoint contains no callback-admission refresh, source hash cache or dispatch-local performance change.
+
+Host PHP8.4 targeted controls: ordinary identity55 (actual native order/readback, controlled insert/cart/lifecycle/SQL), storage26, native receipt35, native pending-entry6 (genuine Woo calculate_totals and lifecycle/WP_Hook with a controlled pending owner), claim composition39. The native-entry control stops before WC_Cart_Totals/provider and tests response-writer omission; it does not claim full cart hydration, native DB/HTTP or provider acceptance. Existing source digest22 and affected source/cohort/origin/handler/buy-now regressions remain required. Root owns PHP8.2 and installed acceptance, including preserving legacy pending orders35–37 and complete order38.
+
+Changed product manifest relative to `461083b` (paired Settings4905 caller remains unchanged):
+
+| File | SHA256 |
+| --- | --- |
+| `includes/class-wp-graphql-woocommerce.php` | `27be2e9b0f8b10b1ac796a738dfe11fb9e952815d95bd99f32eb0895605309b5` |
+| `includes/data/mutation/class-checkout-mutation.php` | `d0724a8e33c9b3711fe36df9d293f4c02fd6ed915996d8e1e1423223cdaec0d6` |
+| `includes/utils/class-cart-session-checkout-identity.php` | `29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18` |
+| `includes/utils/class-cart-session-lifecycle.php` | `761c607e993176c7bbebb8f509f7e9817457311214b642c380d9a49baac6e7e3` |
+| `includes/utils/class-cart-session-ordinary-checkout.php` | `5704b59bad682c624c886e40e7ff6ad6e6f8f11f8d2a2b8942cf9fe493c41374` |
+| `includes/utils/class-cart-session-storage.php` | `1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03` |
+| `includes/utils/class-ql-session-handler.php` | `5689dea53e63d359039b338a1e2d6e111fee9dac6102fd1dd71d745a1a4333e2` |

@@ -570,26 +570,41 @@ final class Cart_Session_Storage {
 			if ($row===null) { return false; }
 			if (!is_object($row) || !is_string($row->option_value ?? null) || ($row->autoload ?? null)!=='no') { $this->fail(); }
 			$r=json_decode($row->option_value,true,16,JSON_THROW_ON_ERROR);
-			if (!is_array($r) || array_keys($r)!==['schema','kind','owner','operation_uuid','fingerprint','phase','order_id','proof']
-				|| $r['schema']!==1 || $r['kind']!=='ordinary_checkout' || $r['owner']!==$key
+			if (!is_array($r) || !in_array($r['schema']??null,[1,2],true)
+                || array_keys($r)!==array_merge(['schema','kind','owner','operation_uuid','fingerprint','phase','order_id','proof'],($r['schema']??null)===2?['input_sha256','cart_identity_sha256']:[])
+                || ($r['schema']===2&&(!is_string($r['input_sha256'])||!preg_match('/\A[a-f0-9]{64}\z/D',$r['input_sha256'])||!is_string($r['cart_identity_sha256'])||!preg_match('/\A[a-f0-9]{64}\z/D',$r['cart_identity_sha256']))) || $r['kind']!=='ordinary_checkout' || $r['owner']!==$key
 				|| !is_string($r['operation_uuid']) || !preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D',$r['operation_uuid'])
 				|| !is_string($r['fingerprint']) || !preg_match('/\A[a-f0-9]{64}\z/D',$r['fingerprint'])
 				|| !is_string($r['proof']) || !preg_match('/\A[a-f0-9]{64}\z/D',$r['proof'])
-				|| !in_array($r['phase'],['pending','complete'],true) || !is_int($r['order_id']) || $r['order_id']<0 || ($r['phase']==='complete' && $r['order_id']===0)
+				|| ($r['schema']===2&&$r['fingerprint']!==Cart_Session_Checkout_Identity::fingerprint($r['proof'],$r['input_sha256'],$r['cart_identity_sha256']))
+                || !in_array($r['phase'],['pending','complete'],true) || !is_int($r['order_id']) || $r['order_id']<0 || ($r['phase']==='complete' && $r['order_id']===0)
 				|| json_encode($r,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES)!==$row->option_value) { $this->fail(); }
 			return $r;
 		} catch (\Throwable $error) { $this->transfer_failure(); }
 	}
+	/** Exact original-lock session observation; no native cart hydration or pricing. */
+    public function ordinary_recovery_snapshot(array $record): array {
+        try {
+            if (($record['phase']??null)!=='pending'||$this->read_ordinary_checkout_attempt()!==$record) {$this->fail();}
+            $snapshot=$this->raw_session_snapshot($this->customer_id);
+            if ($snapshot===null||strlen($snapshot['bytes'])>1048576) {$this->fail();}
+            $data=@unserialize($snapshot['bytes'],['allowed_classes'=>false]);
+            if (!is_array($data)) {$this->fail();}
+            return ['snapshot'=>$snapshot,'data'=>$data];
+        } catch (\Throwable $error) {$this->transfer_failure();}
+    }
 	/** Called only after admitted new-cart proof; a pending row can never be replaced. */
-	public function reserve_ordinary_checkout(string $uuid,string $fingerprint,string $proof,array $data): array {
+	public function reserve_ordinary_checkout(string $uuid,string $fingerprint,string $proof,array $data,string $input_sha256,string $cart_identity_sha256): array {
 		try {
 			if ($this->ordinary_checkout_busy || $this->buy_now_busy || empty($data['cart']) || !empty($data['order_awaiting_payment']) || !empty($data['store_api_draft_order'])
 				|| !preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D',$uuid)
-				|| !preg_match('/\A[a-f0-9]{64}\z/D',$fingerprint) || !preg_match('/\A[a-f0-9]{64}\z/D',$proof)) { $this->fail(); }
+				|| !preg_match('/\A[a-f0-9]{64}\z/D',$fingerprint) || !preg_match('/\A[a-f0-9]{64}\z/D',$proof)
+                || !preg_match('/\A[a-f0-9]{64}\z/D',$input_sha256) || !preg_match('/\A[a-f0-9]{64}\z/D',$cart_identity_sha256)
+                || $fingerprint!==Cart_Session_Checkout_Identity::fingerprint($proof,$input_sha256,$cart_identity_sha256)) { $this->fail(); }
 			$before=$this->read_ordinary_checkout_attempt(); if ($before && ($before['phase']!=='complete' || $before['operation_uuid']===$uuid)) { $this->fail(); }
 			if ($this->user_id===0 && ($this->read_retirement_marker($this->driver->options) || $this->read_creation_marker($this->driver->options))) { $this->fail(); }
 			$this->ordinary_checkout_busy=true; $this->qualify_transfer_tables();
-			$r=['schema'=>1,'kind'=>'ordinary_checkout','owner'=>$this->ordinary_checkout_key(),'operation_uuid'=>$uuid,'fingerprint'=>$fingerprint,'phase'=>'pending','order_id'=>0,'proof'=>$proof];
+			$r=['schema'=>2,'kind'=>'ordinary_checkout','owner'=>$this->ordinary_checkout_key(),'operation_uuid'=>$uuid,'fingerprint'=>$fingerprint,'phase'=>'pending','order_id'=>0,'proof'=>$proof,'input_sha256'=>$input_sha256,'cart_identity_sha256'=>$cart_identity_sha256];
 			$this->transfer_command('START TRANSACTION',[],0); $bytes=json_encode($r,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);
 			if (!$before) { $this->transfer_command('INSERT INTO %i (`option_name`, `option_value`, `autoload`) VALUES (%s, %s, %s)',[$this->options_table,$r['owner'],$bytes,'no'],1); }
 			else { $this->transfer_command('UPDATE %i SET option_value = %s WHERE option_name = %s AND BINARY option_value = BINARY %s AND autoload = %s',[$this->options_table,$bytes,$r['owner'],json_encode($before,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES),'no'],1); }

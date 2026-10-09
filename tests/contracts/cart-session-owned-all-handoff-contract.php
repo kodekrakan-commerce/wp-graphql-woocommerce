@@ -3,8 +3,13 @@
  * claim. PHP8.2+, WL_WORDPRESS_SOURCE, WL_MU_PLUGINS_SOURCE, WL_WPGRAPHQL_SOURCE.
  * Expected source pins are literal independent runner inputs, never runtime trust. */
 error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0');
-const HANDOFF_LIFECYCLE_SHA='26eb5f20e90d90d5207f6619502ca393684570e664857e8b2d74cea999b11e73';
-const HANDOFF_FIXTURE_SHA='ec61102328bd6c17cc6d64a4d8853b8b6d63729d74b3bd68d3192e4435dd013f';
+const HANDOFF_STORAGE_PINS=[
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03'
+];
+const HANDOFF_LIFECYCLE_SHA='761c607e993176c7bbebb8f509f7e9817457311214b642c380d9a49baac6e7e3';
+const HANDOFF_FIXTURE_SHA='30a8648650d55acf3218e2538de06611d2b4f113e6d8d7470c5bf1d96c397c90';
 const HANDOFF_PINS=[
     'wpdb'=>'e15403e90032dd0508811301505e491d4212de5152581a98f51b744a1a3903bd',
     'plugin'=>'d70b9e18d34ab3fe46e15548a5e8e089ea5920832f06a4d89a9d64b2f7938b0d',
@@ -12,6 +17,7 @@ const HANDOFF_PINS=[
     'interface'=>'1bc7c915ec34b1ff16e8c9337241b5ff275a0600b16a16bdfaae127c88bdf1b8','driver'=>'d0392b5b040fed6c7bd790ef23ab1bba1a47c8b442772efb80b5787ebc8ca370','driver_error'=>'9605e536f838c170d0d0a179e63c5ed800236c514c55a6e2ec6ce007e94cd212',
     'boundary'=>'c3e929710f7394052025cde743c84496f4e452c5bfea8d71eb17452fd3464574','error'=>'23294082bf9ccba86331f8fd552e3907e7bc4194618aff44998c5e44fde0cef5',
 ];
+putenv('WL_HANDOFF_STORAGE_PINS='.json_encode(HANDOFF_STORAGE_PINS));
 $owner=dirname(__DIR__,2);$wp=rtrim(getenv('WL_WORDPRESS_SOURCE')?:'','/');$mu=rtrim(getenv('WL_MU_PLUGINS_SOURCE')?:'','/');
 $fixture=__DIR__.'/cart-session-owned-all-handoff-fixture.php';
 $paths=['wpdb'=>$wp.'/wp-includes/class-wpdb.php','plugin'=>$wp.'/wp-includes/plugin.php','WP_Hook'=>$wp.'/wp-includes/class-wp-hook.php',

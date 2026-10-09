@@ -99,6 +99,11 @@ class QL_Session_Handler extends WC_Session_Handler {
 	private $checkout_attempt;
 	private $buy_now;
 	private $ordinary_checkout;
+    private $ordinary_pending=false;
+    private $ordinary_pending_snapshot;
+    private $ordinary_read_only_recovery=false;
+    private $admitted_token=false;
+    private $admitted_token_times;
 	private $login_claim_credential_expiry;
 	private $persistent_cart_callback;
 	private $buy_now_data_active = false;
@@ -438,6 +443,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 			// strong-key verification. Numeric account claims need account auth.
 			return $this->token_failure( Cart_Session_Error::INVALID );
 		}
+        $this->admitted_token=$match[1];$this->admitted_token_times=[$token->iat,$token->exp];
 		return $token;
 	}
 
@@ -768,7 +774,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		if ( $this->token_prepared || $this->native_cookie_mode ) {
 			return;
 		}
-		$this->prepared_token = $this->sign_token();
+        if($this->ordinary_read_only_recovery){$this->prepared_token=$this->admitted_token;}else{$this->prepared_token = $this->sign_token();}
 		$this->token_prepared = true;
 		if ( false === $this->prepared_token && ! $this->_has_token ) {
 			$this->quarantine( Cart_Session_Error::UNAVAILABLE );
@@ -781,6 +787,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		if ( ! $this->token_prepared && ! $this->native_cookie_mode ) {
 			throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
 		}
+        if($this->ordinary_read_only_recovery){$this->pending_expiration_update=null;return;}
 		if ( null !== $this->pending_expiration_update ) {
 			$this->update_session_timestamp( $this->_customer_id, $this->pending_expiration_update );
 			$this->pending_expiration_update = null;
@@ -894,6 +901,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 		$this->prepare_session_token();
 		try {
 			$token = apply_filters( 'graphql_customer_session_token', $this->prepared_token );
+            if($this->ordinary_read_only_recovery&&$token!==null&&$token!==false&&$token!==$this->admitted_token){$this->fail_checkout_order();}
 			if ( null !== $token && false !== $token ) {
 				if ( ! is_string( $token ) || '' === $token ) {
 					throw new Cart_Session_Error( Cart_Session_Error::UNAVAILABLE );
@@ -1041,7 +1049,12 @@ class QL_Session_Handler extends WC_Session_Handler {
 				throw new Cart_Session_Transition_Error();
 			}
 		}
-		$this->owned_storage->invalidate_account_caches();
+		$ordinary=$this->owned_storage->read_ordinary_checkout_attempt();
+        if ($ordinary&&$ordinary['phase']==='pending') {
+            $this->ordinary_pending=$ordinary;
+            $this->ordinary_pending_snapshot=$this->owned_storage->ordinary_recovery_snapshot($ordinary);
+        }
+        $this->owned_storage->invalidate_account_caches();
 	}
 
 	private function latch_owned_failure() {
@@ -1111,7 +1124,7 @@ class QL_Session_Handler extends WC_Session_Handler {
 				$this->_dirty = false;
 			} elseif ($this->ordinary_checkout) {
 				$this->ordinary_checkout->complete($this->_data,$this->_session_expiration);
-				if ($this->ordinary_checkout->completed()) { $this->_dirty=false; } else { $this->save_data(); }
+				if ($this->ordinary_checkout->completed()||$this->ordinary_checkout->read_only_recovery()) { $this->_dirty=false; } else { $this->save_data(); }
 			} else { $this->save_data(); }
 			$this->owned_storage->seal();
 			$this->owned_storage->release();
@@ -1221,10 +1234,31 @@ class QL_Session_Handler extends WC_Session_Handler {
 		$this->owned_operation->consume_ordinary_checkout_origin($data,$context,$info);
 		$this->owned_lifecycle->qualify_ordinary_checkout();
 		$fence=$this->owned_storage->read_ordinary_checkout_attempt();
+        if(($fence&&$fence['phase']==='pending')!==($this->ordinary_pending!==false)||($this->ordinary_pending!==false&&$fence!==$this->ordinary_pending)){$this->fail_checkout_order();}
 		if (!$fence && $this->get('order_awaiting_payment')) { return null; }
 		$this->ordinary_checkout=new Cart_Session_Ordinary_Checkout($this,$this->owned_storage,$this->owned_lifecycle);
-		$this->ordinary_checkout->prepare($data); return $this->ordinary_checkout;
+		$this->ordinary_checkout->admit($data); return $this->ordinary_checkout;
 	}
+    /** Reuse only the original verified capability; no renewed TTL or dirty-session write. */
+    public function retain_read_only_ordinary_recovery(Cart_Session_Ordinary_Checkout $scope): void {
+        $this->assert_session_ready();$this->assert_owned_scope();
+        if($this->ordinary_checkout!==$scope||!$scope->read_only_recovery()||!is_string($this->admitted_token)||!is_array($this->admitted_token_times)||!$this->ordinary_pending_snapshot){$this->fail_checkout_order();}
+        if($this->customer_token_prepared&&$this->prepared_customer_token!==false&&$this->prepared_customer_token!==$this->admitted_token){$this->fail_checkout_order();}
+        $this->ordinary_read_only_recovery=true;$this->pending_expiration_update=null;
+        $this->_session_issued=$this->admitted_token_times[0];$this->_session_expiration=$this->ordinary_pending_snapshot['snapshot']['expiry'];$this->_session_expiring=$this->admitted_token_times[1]-3600;
+        $this->prepared_token=false;$this->prepared_customer_token=false;$this->token_prepared=false;$this->customer_token_prepared=false;
+    }
+    /** A pending canonical attempt cannot enter native pricing, including pre-origin hydration. */
+    public function blocks_ordinary_calculation(): bool {
+        return $this->graphql_mode&&($this->ordinary_pending!==false||($this->ordinary_checkout&&$this->ordinary_checkout->blocks_calculation()));
+    }
+    public function ordinary_recovery_state(): array|false {
+        $this->assert_session_ready();$this->assert_owned_scope();
+        if ($this->ordinary_pending===false) {return false;}
+        $observed=$this->owned_storage->ordinary_recovery_snapshot($this->ordinary_pending);
+        if ($observed!==$this->ordinary_pending_snapshot) {$this->fail_checkout_order();}
+        return ['record'=>$this->ordinary_pending,'session'=>$observed];
+    }
 	public function get_ordinary_checkout(): ?Cart_Session_Ordinary_Checkout { return $this->ordinary_checkout; }
 	public function reserve_ordinary_checkout(): void {
 		if (!$this->ordinary_checkout) { $this->fail_checkout_order(); }

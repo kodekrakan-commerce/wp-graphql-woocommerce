@@ -84,7 +84,7 @@ namespace {
 	require $gql . '/src/Utils/InstrumentSchema.php';
 	require $gql . '/src/Type/WPMutationType.php';
 	require $owner . '/vendor/autoload.php';
-	foreach ( [ 'class-cart-session-error.php', 'class-cart-session-operation.php', 'class-cart-session-storage.php', 'class-session-transaction-manager.php', 'class-cart-session-http-boundary.php', 'class-cart-session-lifecycle.php', 'class-ql-session-handler.php' ] as $file ) { require $owner . '/includes/utils/' . $file; }
+	foreach ( [ 'class-cart-session-checkout-input.php', 'class-cart-session-checkout-identity.php', 'class-cart-session-error.php', 'class-cart-session-operation.php', 'class-cart-session-storage.php', 'class-session-transaction-manager.php', 'class-cart-session-http-boundary.php', 'class-cart-session-lifecycle.php', 'class-ql-session-handler.php' ] as $file ) { require $owner . '/includes/utils/' . $file; }
 
 	use WPGraphQL\WooCommerce\Utils\QL_Session_Handler;
 	use WPGraphQL\WooCommerce\Vendor\Firebase\JWT\JWT;
@@ -138,6 +138,7 @@ namespace {
 		\WPGraphQL\WooCommerce\Utils\Cart_Session_Operation::class => getenv( 'WL_INTEGRATION_OPERATION_SHA' ),
 		\GraphQL\Executor\ExecutionResult::class => 'native-rejection-source' === $case ? str_repeat( '0', 64 ) : getenv( 'WL_INTEGRATION_RESULT_SHA' ),
 	];
+	$source_cohort += json_decode(getenv('WL_INTEGRATION_STORAGE_PINS'),true);
 	if ($refresh_case) { $source_cohort += refresh_source_fault($case,$GLOBALS['refresh_sources']); }
 	define('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT',$source_cohort);
 	$callback_cohort = [[ 'hook'=>'graphql_mutation_input','kind'=>'function','function'=>'integration_trusted_input','priority'=>10,'accepted_args'=>4,'stable_registry'=>true,'nonstreaming'=>true,'sha256'=>$fixture_hash ]];

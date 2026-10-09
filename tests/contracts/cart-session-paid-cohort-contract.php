@@ -7,7 +7,10 @@ namespace WPGraphQL\WooCommerce\Utils {
   public bool $failed=false;
   public $buy_now=null;
   public $ordinary_checkout=null;
+  public bool $ordinary_pending=false;
+  function blocks_ordinary_calculation(){return $this->ordinary_pending;}
   function get_ordinary_checkout(){return $this->ordinary_checkout;}
+  function has_ordinary_checkout_cart_retirement(){return false;}
   function get_buy_now(){return $this->buy_now ?: null;}
   function fail_buy_now():never{$this->fail_checkout_order();}
   function protects_checkout_order(){return true;}
@@ -25,7 +28,11 @@ define('ABSPATH',$wp.'/');define('WPINC','wp-includes');
 require $wp.'/wp-includes/plugin.php';require $wp.'/wp-includes/meta.php';require $wp.'/wp-includes/blocks.php';require $gql.'/vendor/autoload.php';
 require dirname(__DIR__,2).'/includes/utils/class-cart-session-http-boundary.php';require dirname(__DIR__,2).'/includes/utils/class-cart-session-error.php';require dirname(__DIR__,2).'/includes/utils/class-cart-session-lifecycle.php';
 require $settings.'/includes/deferred-checkout.php';
-class WC_Payment_Gateways{} class WC_Data{} class WC_Meta_Data{} class WC_Data_Store_WP{} class WC_Customer{function get_id(){return 17;}} class WC_Cart{} class WC_Cart_Session{protected $cart;function __construct($cart){$this->cart=$cart;}}
+class WC_Payment_Gateways{} class WC_Data{} class WC_Meta_Data{} class WC_Data_Store_WP{} class WC_Customer{function get_id(){return 17;}}
+if(defined('WL_NATIVE_PENDING_CART')){
+ $wc=rtrim(getenv('WL_WOOCOMMERCE_SOURCE'),'/' );define('WC_ABSPATH',$wc.'/');require $wc.'/includes/legacy/class-wc-legacy-cart.php';require $wc.'/includes/class-wc-cart.php';require_once $wc.'/includes/class-wc-cart-fees.php';
+}else{class WC_Cart{}}
+if(!defined('WL_NATIVE_PENDING_CART')){class WC_Cart_Session{protected $cart;function __construct($cart){$this->cart=$cart;}}}
 function wc_get_is_paid_statuses(){}
 function WC(){return $GLOBALS['paid_cohort_wc'];}function get_current_user_id(){return 17;}function __($s,$domain=''){return $s;}
 function current_user_can($capability){return false;}
@@ -38,7 +45,9 @@ function cohort_record($hook,$function,$priority=10,$arity=1){return ['hook'=>$h
 function cohort_fixture($variant='valid',$sanitizers=[],$absent_sanitizers=[],$install=true){
  $GLOBALS['wp_filter']=[];$GLOBALS['wp_actions']=[];$GLOBALS['wp_current_filter']=[];$GLOBALS['paid_cohort_effect']=0;$GLOBALS['paid_cohort_calls']=[];
  $h=new \WPGraphQL\WooCommerce\Utils\QL_Session_Handler();$GLOBALS['paid_cohort_handler']=$h;$l=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle($h,'woocommerce-session',[]);
- $c=new WC_Cart();$cs=new WC_Cart_Session($c);$customer=new WC_Customer();$GLOBALS['paid_cohort_wc']=(object)['session'=>$h,'customer'=>$customer,'cart'=>$c];
+ $c=defined('WL_NATIVE_PENDING_CART')?(new ReflectionClass(WC_Cart::class))->newInstanceWithoutConstructor():new WC_Cart();
+ if(defined('WL_NATIVE_PENDING_CART')){cohort_set($c,'fees_api',new WC_Cart_Fees());$c->cart_contents=['selected'=>['quantity'=>1]];$GLOBALS['wp_actions']['wp_loaded']=1;$GLOBALS['wp_actions']['woocommerce_load_cart_from_session']=1;}
+ $cs=new WC_Cart_Session($c);$customer=new WC_Customer();$GLOBALS['paid_cohort_wc']=(object)['session'=>$h,'customer'=>$customer,'cart'=>$c];
  foreach(['cart'=>$c,'cart_session'=>$cs,'customer'=>$customer]as $k=>$v){cohort_set($l,$k,$v);}
  $sources=[];foreach(['WPGraphQL\\Router','WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler','WC_Payment_Gateways','WP_Hook','WC_Data','WC_Meta_Data','WC_Data_Store_WP','WC_Customer','WC_Cart','WC_Cart_Session']as $class){$sources[$class]=hash_file('sha256',(new ReflectionClass($class))->getFileName());}
  foreach(['wc_get_is_paid_statuses','add_metadata','update_metadata_by_mid','delete_metadata_by_mid','woonuxt_defer_stripe_checkout'] as $fn){$sources['function:'.$fn]=hash_file('sha256',(new ReflectionFunction($fn))->getFileName());}

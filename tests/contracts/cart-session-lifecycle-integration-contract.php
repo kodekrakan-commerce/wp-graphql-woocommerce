@@ -8,11 +8,17 @@
  * --cli-only skips the localhost server; it does not claim HTTP header proof.
  */
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
-const INTEGRATION_FIXTURE_SHA = 'c059845e60afe390e4aa7a085681fe78795514c5500b57f36d6fc2e2935b577c';
+const INTEGRATION_STORAGE_PINS=[
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03'
+];
+const INTEGRATION_FIXTURE_SHA = '7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02';
 const INTEGRATION_ADAPTER_SHA = '97090a89ad6ad5280e2f8558f906c50fbeb30b3151edcc372b98a03bfd678759';
-const INTEGRATION_LIFECYCLE_SHA = '26eb5f20e90d90d5207f6619502ca393684570e664857e8b2d74cea999b11e73';
-const INTEGRATION_HANDLER_SHA = 'eb390e6719cf5a08aa51cb37bb8a32a3e4d11c9e7715234bbf3ed0a184805399';
+const INTEGRATION_LIFECYCLE_SHA = '761c607e993176c7bbebb8f509f7e9817457311214b642c380d9a49baac6e7e3';
+const INTEGRATION_HANDLER_SHA = '5689dea53e63d359039b338a1e2d6e111fee9dac6102fd1dd71d745a1a4333e2';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
+putenv('WL_INTEGRATION_STORAGE_PINS='.json_encode(INTEGRATION_STORAGE_PINS));
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
 $source_files = [ 'handler' => $owner . '/includes/utils/class-ql-session-handler.php', 'fixture' => $endpoint, 'adapter' => __DIR__ . '/cart-session-owned-handler-fixtures.php' ];
 foreach ( [ 'handler' => INTEGRATION_HANDLER_SHA, 'fixture' => INTEGRATION_FIXTURE_SHA, 'adapter' => INTEGRATION_ADAPTER_SHA ] as $name => $hash ) {

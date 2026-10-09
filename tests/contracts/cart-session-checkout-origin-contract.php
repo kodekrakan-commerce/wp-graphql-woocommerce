@@ -8,24 +8,30 @@ error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0')
 $owner=dirname(__DIR__,2);$fixture=__DIR__.'/cart-session-checkout-origin-fixtures.php';
 // SOURCE_PINS_BEGIN
 const ORIGIN_PINS = [
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'26eb5f20e90d90d5207f6619502ca393684570e664857e8b2d74cea999b11e73',
- 'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'eb390e6719cf5a08aa51cb37bb8a32a3e4d11c9e7715234bbf3ed0a184805399',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'761c607e993176c7bbebb8f509f7e9817457311214b642c380d9a49baac6e7e3',
+ 'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'5689dea53e63d359039b338a1e2d6e111fee9dac6102fd1dd71d745a1a4333e2',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>'0f9254f9760374c906f63742d6d34c453837496d5abcde87f0bcff35c4399b68',
  'WPGraphQL\\WooCommerce\\Mutation\\Checkout'=>'1611016055efc0cb66168726a686f6c791ca88d4e2a0428b83e7cf45e4de38b7',
- 'WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation'=>'85dfb6d943fda461f0ed578e37dc6ccf24e90bbdf42c8054f0e0eed7d3091145',
+ 'WPGraphQL\\WooCommerce\\Data\\Mutation\\Checkout_Mutation'=>'d0724a8e33c9b3711fe36df9d293f4c02fd6ed915996d8e1e1423223cdaec0d6',
  'WPGraphQL\\Registry\\TypeRegistry'=>'f8c3f6af8596a01faa88f09a51637bf0b435ebc86fd3946dcaccdadf45b059cc',
  'WPGraphQL\\Type\\WPMutationType'=>'33bfcaeec264a56c94367a9d49dfa61d1e9f21d24acfe903adca9fc4295207e7',
  'WPGraphQL\\Utils\\InstrumentSchema'=>'6f3bf9d2bd1b49798a0adc22aa843b8f5b74e89f73ebcb91916ea12957ba529c',
  'WP_Hook'=>'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e',
  'WPGraphQL\\Router'=>'97090a89ad6ad5280e2f8558f906c50fbeb30b3151edcc372b98a03bfd678759',
- 'WC_Customer'=>'9a78a1b3daa4f6eca0468b4923962afc44b64b453f330b1d17fd970401a10730',
- 'WC_Cart'=>'9a78a1b3daa4f6eca0468b4923962afc44b64b453f330b1d17fd970401a10730',
- 'WC_Cart_Session'=>'9a78a1b3daa4f6eca0468b4923962afc44b64b453f330b1d17fd970401a10730',
- 'WC_Payment_Gateways'=>'9a78a1b3daa4f6eca0468b4923962afc44b64b453f330b1d17fd970401a10730',
+ 'WC_Customer'=>'3dff18f98cee5187c56c58710acfa9f8bfa0fbf5be0be2bf6d0f334dde491daf',
+ 'WC_Cart'=>'3dff18f98cee5187c56c58710acfa9f8bfa0fbf5be0be2bf6d0f334dde491daf',
+ 'WC_Cart_Session'=>'3dff18f98cee5187c56c58710acfa9f8bfa0fbf5be0be2bf6d0f334dde491daf',
+ 'WC_Payment_Gateways'=>'3dff18f98cee5187c56c58710acfa9f8bfa0fbf5be0be2bf6d0f334dde491daf',
 ];
 // SOURCE_PINS_END
 $wp=rtrim(getenv('WL_WORDPRESS_SOURCE')?:'','/');$gql=rtrim(getenv('WL_WPGRAPHQL_SOURCE')?:'','/');
 $paths=[
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>$owner.'/includes/utils/class-cart-session-checkout-input.php',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>$owner.'/includes/utils/class-cart-session-checkout-identity.php',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>$owner.'/includes/utils/class-cart-session-storage.php',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>$owner.'/includes/utils/class-cart-session-lifecycle.php',
  'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>$owner.'/includes/utils/class-ql-session-handler.php',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>$owner.'/includes/utils/class-cart-session-operation.php',

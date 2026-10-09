@@ -12,7 +12,7 @@ namespace {
     require $mu.'/database/class-owned-scope-error.php';
     require $mu.'/database/class-guarded-wpdb.php';
     require rtrim(getenv('WL_WPGRAPHQL_SOURCE')?:'','/').'/vendor/autoload.php';
-    foreach (['class-cart-session-error.php','class-cart-session-http-boundary.php','class-cart-session-lifecycle.php'] as $name) { require dirname(__DIR__,2).'/includes/utils/'.$name; }
+    foreach (['class-cart-session-checkout-input.php', 'class-cart-session-checkout-identity.php', 'class-cart-session-error.php','class-cart-session-storage.php','class-cart-session-http-boundary.php','class-cart-session-lifecycle.php'] as $name) { require dirname(__DIR__,2).'/includes/utils/'.$name; }
 }
 namespace WPGraphQL\WooCommerce\Utils {
     /** Install-only handler substitute; production helper and driver are genuine. */
@@ -58,7 +58,7 @@ namespace {
     $lifeClass=\WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle::class;
     $driverClass=\WLCommerce\Database\Guarded_WPDB::class;
     $pin=getenv('WL_HANDOFF_LIFECYCLE_SHA'); $fixturePin=getenv('WL_HANDOFF_FIXTURE_SHA');
-    $sources=['WP_Hook'=>getenv('WL_HANDOFF_WP_HOOK_SHA'),$lifeClass=>$pin];
+    $sources=json_decode(getenv('WL_HANDOFF_STORAGE_PINS'),true)+['WP_Hook'=>getenv('WL_HANDOFF_WP_HOOK_SHA'),$lifeClass=>$pin];
     foreach (['WPGraphQL\\Router','WC_Customer','WC_Cart','WC_Cart_Session','WC_Payment_Gateways',\WPGraphQL\WooCommerce\Utils\QL_Session_Handler::class] as $name) { $sources[$name]=$fixturePin; }
     if ('missing-pin'===$case) { unset($sources[$lifeClass]); }
     if ('wrong-pin'===$case) { $sources[$lifeClass]=str_repeat('0',64); }

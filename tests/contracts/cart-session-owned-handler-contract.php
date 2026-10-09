@@ -48,6 +48,7 @@ function owned_start( int $user = 0 ): array { $fixture = owned_fixture( $user )
 function owned_prepare( $handler ): void { $handler->prepare_session_token(); $handler->complete_session_preparation(); }
 function owned_dirty( $handler ): bool { $property = new ReflectionProperty( WC_Session::class, '_dirty' ); return $property->getValue( $handler ); }
 function owned_count( string $kind, int $since = 0 ): int { return HandlerContractBoundary::count( [ $kind ], $since ); }
+function owned_ordinary_key(string $id,int $user):string { $input='';foreach([DB_NAME,'contract_woocommerce_sessions',$id] as $part){$input.=strlen($part).':'.$part;}return 'wl_ordinary_checkout_v1_'.hash('sha256',hash('sha256',$input).':'.$user); }
 function owned_marker( string $kind, string $id ): array {
 	$input=''; foreach([DB_NAME,'contract_woocommerce_sessions',$id] as $part){$input.=strlen($part).':'.$part;} $hash=hash('sha256',$input);
 	$uuid='11111111-1111-4111-8111-111111111111';
@@ -149,7 +150,7 @@ $cases['native cookie absent JWT preserves legacy manager and shutdown path'] = 
 $cases['fresh guest acquires before authoritative absent-row read'] = function () { [ $h,$db ]=owned_fixture(0,'absent'); $h->init(); $h->assert_session_ready(); owned_expect(1===$db->reads && 1===owned_count('scope-begin') && []===$h->get_session_data()); };
 $cases['guest grant and both direct marker absences precede session hydration'] = function () {
 	[ $h,$db ]=owned_start(); $events=array_column(HandlerContractBoundary::$events,'kind'); $marker_indices=array_keys($events,'marker-read',true);
-	owned_expect(2===count($db->marker_reads)&&2===count($marker_indices)&&array_search('scope-begin',$events,true)<$marker_indices[0]&&$marker_indices[1]<array_search('db-read',$events,true));
+	owned_expect(3===count($db->marker_reads)&&3===count($marker_indices)&&str_starts_with($db->marker_reads[2],'wl_ordinary_checkout_v1_')&&array_search('scope-begin',$events,true)<$marker_indices[0]&&$marker_indices[2]<array_search('db-read',$events,true));
 	owned_prepare($h); owned_expect(!$h->has_session_rejection()&&1===$db->reads&&0===$db->writes);
 };
 foreach(['retirement','creation'] as $kind){foreach(['present','missing','renewal'] as $row_state){$cases['canonical '.$kind.' denies guest with '.$row_state.' source before hydration']=function()use($kind,$row_state){
@@ -173,11 +174,11 @@ $cases['canonical retirement does not hide uncertain creation marker'] = functio
 };
 $cases['account branch ignores guest markers and preserves cache hydration'] = function(){
 	[ $h,$db,$id ]=owned_fixture(17);foreach(['retirement','creation'] as $kind){[$key]=owned_marker($kind,$id);HandlerContractBoundary::$markers[$key]='{}';}
-	$h->init();$h->assert_session_ready();[$fence]=owned_order_marker('pending',0);owned_expect([$fence]===$db->marker_reads&&1===owned_count('db-read')&&1===owned_count('account-read')&&!$h->has_session_rejection());
+	$h->init();$h->assert_session_ready();[$fence]=owned_order_marker('pending',0);owned_expect([$fence,owned_ordinary_key($id,17)]===$db->marker_reads&&1===owned_count('db-read')&&1===owned_count('account-read')&&!$h->has_session_rejection());
 };
 $cases['fresh guest marker absences precede token issuance'] = function(){
 	[ $h,$db ]=owned_fixture(0,'absent');$h->init();$h->assert_session_ready();owned_prepare($h);$events=array_column(HandlerContractBoundary::$events,'kind');$markers=array_keys($events,'marker-read',true);
-	owned_expect(2===count($markers)&&$markers[1]<array_search('db-read',$events,true)&&$markers[1]<array_search('token-built',$events,true)&&0===$db->writes);
+	owned_expect(3===count($markers)&&str_starts_with($db->marker_reads[2],'wl_ordinary_checkout_v1_')&&$markers[2]<array_search('db-read',$events,true)&&$markers[2]<array_search('token-built',$events,true)&&0===$db->writes);
 };
 $cases['marker denial formatter failure remains unavailable instead of ordinary invalid'] = function(){
 	[ $h,$db,$id ]=owned_fixture();[$key,$bytes]=owned_marker('creation',$id);HandlerContractBoundary::$markers[$key]=$bytes;HandlerContractBoundary::$throw_translation=true;
@@ -232,7 +233,7 @@ foreach(['valid','absent'] as $credential){foreach([0,91]as $order_id){
 }}
 $cases['completed creation permits later ordinary authenticated admission and cart purchase writes']=function(){
  [$h,$db]=owned_fixture(17,'absent');[$key,$value]=owned_order_marker('complete',91);HandlerContractBoundary::$markers[$key]=$value;
- $h->init();$h->assert_session_ready();owned_expect($h->has_owned_scope()&&[$key]===$db->marker_reads&&1===owned_count('account-read'));
+ $h->init();$h->assert_session_ready();owned_expect($h->has_owned_scope()&&[$key,owned_ordinary_key('17',17)]===$db->marker_reads&&1===owned_count('account-read'));
  owned_prepare($h);$h->set('cart','later-independent-purchase');$h->complete_owned_scope();$h->assert_response_available();
  owned_expect(HandlerContractBoundary::$markers[$key]===$value&&HandlerContractBoundary::$rows['17']['cart']==='later-independent-purchase'&&1===$db->writes);
 };

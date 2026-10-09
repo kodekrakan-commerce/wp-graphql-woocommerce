@@ -73,7 +73,7 @@ namespace {
 	require $gql . '/src/Type/WPMutationType.php';
 	require $gql . '/src/Registry/TypeRegistry.php';
 	require $owner . '/vendor/autoload.php';
-	foreach ( [ 'class-cart-session-error.php', 'class-cart-session-operation.php', 'class-cart-session-storage.php', 'class-session-transaction-manager.php', 'class-cart-session-http-boundary.php', 'class-cart-session-lifecycle.php', 'class-ql-session-handler.php' ] as $file ) { require $owner . '/includes/utils/' . $file; }
+	foreach ( [ 'class-cart-session-checkout-input.php', 'class-cart-session-checkout-identity.php', 'class-cart-session-error.php', 'class-cart-session-operation.php', 'class-cart-session-storage.php', 'class-session-transaction-manager.php', 'class-cart-session-http-boundary.php', 'class-cart-session-lifecycle.php', 'class-ql-session-handler.php' ] as $file ) { require $owner . '/includes/utils/' . $file; }
 
 	require $owner . '/includes/mutation/class-checkout.php';
 	require $owner . '/includes/data/mutation/class-checkout-mutation.php';
