@@ -58,5 +58,38 @@ function ordinary_unsaved_packlink_fixture():array {
 }
 $cases['actual unsaved native shipping pending props verify without save or apply_changes']=function(){[$db,$o,$item,$record]=ordinary_unsaved_packlink_fixture();$commands=$db->commands;\Packlink\WooCommerce\Components\Checkout\Guarded_Checkout_Record::from_array($record)->apply_to_unsaved_order($o);owned_expect($o->get_id()===0&&$item->get_id()===0&&$item->get_data()['method_id']===''&&$commands===$db->commands);};
 $cases['actual unsaved native edit cost drift fails before any order save']=function(){[$db,$o,$item,$record]=ordinary_unsaved_packlink_fixture();$commands=$db->commands;$item->set_total('5');try{\Packlink\WooCommerce\Components\Checkout\Guarded_Checkout_Record::from_array($record)->apply_to_unsaved_order($o);throw new LogicException('Changed native cost accepted');}catch(\Packlink\WooCommerce\Components\Checkout\Guarded_Checkout_Exception $e){}owned_expect($o->get_id()===0&&$commands===$db->commands);};
+// Buy-now first-save proof reads the actual unsaved native pending item props.
+foreach(['valid','duplicate','wrong-uuid'] as $case){$cases['buy-now unsaved selection '.$case]=function()use($case){
+ [$db,$o,$item,$record]=ordinary_unsaved_packlink_fixture();$attempt=$record['operation_uuid'];$record['mode']='buy_now';
+ $native=\Packlink\WooCommerce\Components\Checkout\Guarded_Checkout_Record::from_array($record);$native->apply_to_unsaved_order($o);
+ if($case==='duplicate'){$o->add_meta_data('_wl_packlink_checkout_v1',$record,false);}
+ if($case==='wrong-uuid'){$attempt='22222222-2222-4222-8222-222222222222';}
+ $commands=$db->commands;
+ try{$proof=\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::buy_now_receipt_proof($o,$attempt);owned_expect($case==='valid'&&$proof!==\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::receipt_proof($o));}
+ catch(\WPGraphQL\WooCommerce\Utils\Cart_Session_Error $e){owned_expect($case!=='valid');}
+ owned_expect($o->get_id()===0&&$item->get_id()===0&&$db->commands===$commands);
+};}
+// New buy-now selection binding reuses the same actual native objects/SQL seam.
+function buy_packlink_receipt_fixture(bool $absence=false):array {
+ [$s,$db,$o,$ordinary,$data,$item,$record]=ordinary_packlink_fixture();$attempt='11111111-1111-4111-8111-111111111111';$record['mode']='buy_now';
+ if($absence){$record['shipping']=null;$items=buy_order_prop($o,'items');$items['shipping_lines']=[];save_property($o,'items',$items);$o->set_shipping_total('0');}
+ $record=\Packlink\WooCommerce\Components\Checkout\Guarded_Checkout_Record::from_array($record)->to_array();$GLOBALS['ordinary_native_meta'][3]->meta_value=$record;$o->init_meta_data($GLOBALS['ordinary_native_meta']);
+ $proof=\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::buy_now_receipt_proof($o,$attempt);$db->ledger['wl_login_claim_buy_now_cutover_v1']=['value'=>BUY_ORDER_CUTOVER,'autoload'=>'no'];
+ $r=$s->reserve_buy_now_attempt($attempt,str_repeat('f',64),$proof);$r=$s->advance_buy_now_attempt($r,91,false);$data['cart']=serialize([]);$r=$s->advance_buy_now_attempt($r,91,true,$data,time()+1000);
+ $GLOBALS['ordinary_native_meta']=[(object)['meta_id'=>1,'meta_key'=>'_woonuxt_buy_now_attempt','meta_value'=>$r['owner']],(object)['meta_id'=>2,'meta_key'=>'_woonuxt_buy_now_fingerprint','meta_value'=>$r['fingerprint']],(object)['meta_id'=>3,'meta_key'=>'_woonuxt_deferred_payment','meta_value'=>'yes'],(object)['meta_id'=>4,'meta_key'=>'_wl_packlink_checkout_v1','meta_value'=>$record]];$o->init_meta_data($GLOBALS['ordinary_native_meta']);
+ return [$s,$db,$o,$r,$data,$item,$record];
+}
+function buy_packlink_receipt_check($s,$data):void {(new ReflectionMethod($s,'assert_login_claim_attempts'))->invoke($s,$data,false,17);}
+foreach([false,true] as $absence){$cases['new buy-now canonical proof binds '.($absence?'guarded absence':'expired historical winner')]=function()use($absence){[$s,$db,$o,$r,$data]=buy_packlink_receipt_fixture($absence);$before=$db->ledger;$bare=\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::receipt_proof($o);owned_expect($r['schema']===1&&$r['proof']!==$bare&&$r['proof']===\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::buy_now_receipt_proof($o,$r['attempt'])&&$o->get_meta('_woonuxt_buy_now_attempt',true,'edit')!==$r['attempt']);buy_packlink_receipt_check($s,$data);owned_expect($before===$db->ledger);};}
+foreach(['deleted','duplicate','mode','uuid','meta-id','same-price-service','absence-deleted','order-quote-without-record'] as $bad){$cases['buy-now canonical selection refuses '.$bad.' without write or reprice']=function()use($bad){[$s,$db,$o,$r,$data,$item,$record]=buy_packlink_receipt_fixture($bad==='absence-deleted');switch($bad){
+ case 'deleted':case 'absence-deleted':array_pop($GLOBALS['ordinary_native_meta']);break;
+ case 'duplicate':$copy=clone $GLOBALS['ordinary_native_meta'][3];$copy->meta_id=5;$GLOBALS['ordinary_native_meta'][]=$copy;break;
+ case 'mode':$GLOBALS['ordinary_native_meta'][3]->meta_value['mode']='ordinary';break;
+ case 'uuid':$GLOBALS['ordinary_native_meta'][3]->meta_value['operation_uuid']='22222222-2222-4222-8222-222222222222';break;
+ case 'meta-id':$GLOBALS['ordinary_native_meta'][3]->meta_id=0;break;
+ case 'same-price-service':$record['shipping']['quote']['quote']['winner']['service_id']='12';$q=$record['shipping']['quote'];unset($q['digest']);$record['shipping']['quote']['digest']=\Packlink\WooCommerce\Components\Checkout\Guarded_Shipping_Quote::digest($q);$record['shipping']['carrier_service_id']=12;$item->update_meta_data('_wl_packlink_quote_v1',$record['shipping']['quote']);$GLOBALS['ordinary_native_meta'][3]->meta_value=$record;break;
+ case 'order-quote-without-record':array_pop($GLOBALS['ordinary_native_meta']);$GLOBALS['ordinary_native_meta'][]=(object)['meta_id'=>5,'meta_key'=>'_wl_packlink_quote_v1','meta_value'=>$record['shipping']['quote']];break;
+ }$before=$db->ledger;try{buy_packlink_receipt_check($s,$data);throw new LogicException('Unsafe buy-now selection accepted');}catch(\WPGraphQL\WooCommerce\Utils\Cart_Session_Error|\WPGraphQL\WooCommerce\Utils\Cart_Session_Login_Claim_Preserved|\Packlink\WooCommerce\Components\Checkout\Guarded_Checkout_Exception $e){}owned_expect($before===$db->ledger&&$o->get_customer_id('edit')===17);};}
+$cases['buy-now helper does not change bare ordinary calculation or historical no-record proof']=function(){[$s,$db,$o,$r]=ordinary_receipt_fixture();$bare=\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::receipt_proof($o);owned_expect($bare===\WPGraphQL\WooCommerce\Utils\Cart_Session_Buy_Now::buy_now_receipt_proof($o,$r['operation_uuid']));owned_expect($r['proof']===Cart_Session_Ordinary_Checkout_Receipt::calculation_proof($bare,$o->get_payment_method('edit'),$o->get_cart_hash('edit'),$o->get_customer_note('edit'),null));};
 if(defined('WL_ORDINARY_RECEIPT_BOOTSTRAP_ONLY') && WL_ORDINARY_RECEIPT_BOOTSTRAP_ONLY){return;}
 $fail=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $e){$fail[]=$name;fwrite(STDERR,$name.': '.get_class($e).' '.$e->getMessage().' '.$e->getFile().':'.$e->getLine()."\n");}}echo json_encode(['suite'=>'ordinary-checkout-native-receipt','cases'=>count($cases),'failed'=>$fail,'php'=>PHP_VERSION,'limits'=>'Actual native WC/Admin order/CPT metadata read/shared item proof and ordinary storage; controlled lookup, persisted rows, lifecycle/source admission, SQL/cache. Seeded native paid states do not establish free/COD gateway or provider success; no DB/HTTP acceptance.'])."\n";exit($fail?1:0);

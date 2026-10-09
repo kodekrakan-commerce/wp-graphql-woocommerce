@@ -11,7 +11,7 @@ error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors
 const INTEGRATION_STORAGE_PINS=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03'
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4'
 ];
 const INTEGRATION_FIXTURE_SHA = '7956f380981cd0e028128d4a7b328d173d82fbd60c7daa0361f8336359d05b02';
 const INTEGRATION_ADAPTER_SHA = '97090a89ad6ad5280e2f8558f906c50fbeb30b3151edcc372b98a03bfd678759';

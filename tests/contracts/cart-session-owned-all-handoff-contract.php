@@ -6,7 +6,7 @@ error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0')
 const HANDOFF_STORAGE_PINS=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'1b583133fd55e0be8ae73516d4000dbbb24a43c1bda3fae1ab2c5cafcde9ea03'
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4'
 ];
 const HANDOFF_LIFECYCLE_SHA='b8f6e09cb21844b434d8a7be7211559a305ac62a8f759123a4ec75f226c3e9c6';
 const HANDOFF_FIXTURE_SHA='30a8648650d55acf3218e2538de06611d2b4f113e6d8d7470c5bf1d96c397c90';

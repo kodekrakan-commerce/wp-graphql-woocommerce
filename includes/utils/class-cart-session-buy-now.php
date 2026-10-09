@@ -191,6 +191,42 @@ final class Cart_Session_Buy_Now {
 		return self::digest(self::receipt_order_shape($order,$keys,$keys));
 	}
 
+	/** Same encoder for a new reservation and its historical persisted readback. */
+	private static function buy_now_calculation_proof(string $calculation, ?array $selection): string {
+		return $selection===null ? $calculation : self::digest(['domain'=>'wl_buy_now_packlink_proof_v1','calculation'=>$calculation,'packlink'=>$selection]);
+	}
+	/** Historical selection: no quote expiry, current rates, provider or preparation. */
+	public static function buy_now_receipt_proof(\WC_Order $order,string $attempt): string {
+		if(!preg_match('/\A[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/D',$attempt)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+		$calculation=self::receipt_proof($order);$selection=null;
+		if($order->meta_exists('_wl_packlink_quote_v1')){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+		if(!$order->meta_exists('_wl_packlink_checkout_v1')){
+			foreach($order->get_items('shipping') as $item){if($item->get_method_id('edit')==='packlink_shipping_method'||$item->meta_exists('_wl_packlink_quote_v1')){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}}
+			return $calculation;
+		}
+		$sources=defined('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT')?WOOGRAPHQL_CART_SESSION_SOURCE_COHORT:[];
+		foreach(Cart_Session_Ordinary_Checkout_Receipt::PACKLINK_RECEIPT_SOURCES as $source){
+			$expected=$sources[$source]??null;
+			if(!is_string($expected)||!preg_match('/\A[a-f0-9]{64}\z/D',$expected)||!class_exists($source,false)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+			$file=(new \ReflectionClass($source))->getFileName();if(!$file||!hash_equals($expected,hash_file('sha256',$file))){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+		}
+		$class='Packlink\\WooCommerce\\Components\\Checkout\\Guarded_Checkout_Record';$rows=[];
+		foreach($order->get_meta_data() as $meta){
+			if(!$meta instanceof \WC_Meta_Data||get_class($meta)!=='WC_Meta_Data'){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+			if($meta->key===$class::META_KEY){$rows[]=$meta;}
+			if($order->get_id()>0&&in_array($meta->key,$class::protected_meta_keys(),true)&&(!is_int($meta->id)||$meta->id<=0)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+		}
+		if(count($rows)!==1||!is_array($rows[0]->value)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+		if($order->get_id()>0){$record=$class::read_order($order);if(!$record){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}}
+		else{$record=$class::from_array($rows[0]->value);$record->assert_matches_order($order);}
+		foreach($order->get_items('shipping') as $item){$quoteRows=[];foreach($item->get_meta_data() as $meta){if($meta->key==='_wl_packlink_quote_v1'){$quoteRows[]=$meta;}}
+			if($item->get_method_id('edit')==='packlink_shipping_method'?count($quoteRows)!==1:count($quoteRows)!==0){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+			foreach($quoteRows as $meta){if($order->get_id()>0&&(!is_int($meta->id)||$meta->id<=0)){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}}
+		}
+		$selection=$record->to_array();if($selection['mode']!=='buy_now'||$selection['operation_uuid']!==$attempt){throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
+		return self::buy_now_calculation_proof($calculation,$selection);
+	}
+
 	public function reserve( string $attempt, string $fingerprint, array $shape, array $checkout_data ): void {
 		if ( ! $this->active || $this->record || $this->checkout_data !== null || 'woonuxt_create_buy_now_order' !== $this->name ) { $this->fail(); }
 		$this->lifecycle->qualify_buy_now($this->name); $this->handler->assert_owned_scope();
@@ -251,7 +287,7 @@ final class Cart_Session_Buy_Now {
 		}
 		$keys = [ 'first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone' ];
 		$shape = $this->order_shape( $order, $keys, $keys );
-		if ( ! hash_equals( $this->record['proof'], self::digest( $shape ) ) ) { $this->fail(); }
+		if ( ! hash_equals( $this->record['proof'], self::buy_now_receipt_proof( $order, $this->record['attempt'] ) ) ) { $this->fail(); }
 	}
 	/** Fresh datastore read bypasses the object cache and verifies persisted metadata/items. */
 	public function read_order( array $record ): \WC_Order {

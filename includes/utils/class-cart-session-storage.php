@@ -791,11 +791,15 @@ final class Cart_Session_Storage {
 		foreach($entries as $entry) {
 			$record=$this->read_buy_now_attempt($entry['attempt']);
 			if (!$record || $record['phase']!=='complete') { throw new Cart_Session_Login_Claim_Preserved(); }
-			$order=wc_get_order($record['order_id']); $store=$order ? $order->get_data_store() : null;
+			$order=wc_get_order($record['order_id']);
+            if(!$order||!Cart_Session_Login_Claim::native_order($order)){throw new Cart_Session_Login_Claim_Preserved();}
+            $store=$order->get_data_store();
+            if(!$store||get_class($store)!=='WC_Data_Store'||!Cart_Session_Login_Claim::native_store($store,'WC_Order_Data_Store_CPT')){throw new Cart_Session_Login_Claim_Preserved();}
+            $order->read_meta_data(true);
 			$receipts=$data['wl_checkout_summary_orders'] ?? []; if (is_string($receipts)) { $receipts=@unserialize($receipts,['allowed_classes'=>false]); }
 			if (!$order || !Cart_Session_Login_Claim::native_order($order) || !$store || get_class($store)!=='WC_Data_Store' || !Cart_Session_Login_Claim::native_store($store,'WC_Order_Data_Store_CPT')
 				|| $order->get_customer_id('edit')!==($source ? 0 : $destination) || !Cart_Session_Login_Claim::buy_now_metadata_matches($order,$record)
-				|| !hash_equals($record['proof'],Cart_Session_Buy_Now::receipt_proof($order))
+				|| !hash_equals($record['proof'],Cart_Session_Buy_Now::buy_now_receipt_proof($order,$record['attempt']))
 				|| !is_array($receipts) || !is_string($receipts[$record['order_id']] ?? null) || !hash_equals($receipts[$record['order_id']],hash('sha256',$order->get_order_key('edit')))
 				|| ($source && (!$order->is_paid() || !$order->get_date_paid('edit') || !$order->get_transaction_id('edit')))) { throw new Cart_Session_Login_Claim_Preserved(); }
 		}
