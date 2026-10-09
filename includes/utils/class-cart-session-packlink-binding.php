@@ -15,6 +15,9 @@ final class Cart_Session_Packlink_Binding {
  private const REPOSITORY='Packlink\\WooCommerce\\Components\\Repositories\\Base_Repository';
  private const SHIPPING_SERVICE='Packlink\\BusinessLogic\\ShippingMethod\\ShippingMethodService';
  private const SHOP_SERVICE='Packlink\\WooCommerce\\Components\\ShippingMethod\\Shop_Shipping_Method_Service';
+ private const TRANSFORMER='Packlink\\BusinessLogic\\ShippingMethod\\PackageTransformer';
+ private const MU_TRANSFORMER='WL_Packlink_Smart_Package_Transformer';
+ public const MU_TRANSFORMER_SOURCES=['function:wl_init_smart_package_transformer',self::MU_TRANSFORMER];
  private const ENTITIES=['Logeecom\\Infrastructure\\Configuration\\ConfigEntity','Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingMethod','Packlink\\WooCommerce\\Components\\ShippingMethod\\Shipping_Method_Map'];
  /** Constructor, finite row decoder and nested DTO dependencies, before any read frame. */
  public const SOURCES=[self::class,self::PLUGIN,self::ADAPTER,self::CHECKOUT,self::SURCHARGE,self::DDP,self::CONFIG,self::OFFLINE,
@@ -55,6 +58,7 @@ final class Cart_Session_Packlink_Binding {
   'Packlink\\BusinessLogic\\Brand\\BrandConfigurationService'=>['Packlink\\WooCommerce\\Components\\Bootstrap_Component',162,164],
  ];
  private $lifecycle; private $handler; private $plugin; private $adapter; private $resolver;
+ private string $transformer_class=self::TRANSFORMER;
  private $handlers=[]; private $graph=[]; private $delegates=[]; private $registry; private $repo_map=[];
  private $cod_repositories=[]; private $repos=[]; private $dto_map=[]; private $installed=false; private $failed=false;
  private $shipping_repository; private $shop_repository; private $shipping_graph=[]; private $config_repository; private $system_id; private $read_frame=false; private $translation; private $configuration; private $shipping_service; private $shop_service;
@@ -64,6 +68,24 @@ final class Cart_Session_Packlink_Binding {
  private function refuse(?\Throwable $error=null): never {$this->failed=true;$this->handler->fail_checkout_order($error);}
  private function source(string $class): void {$this->lifecycle->qualify_packlink_source($class);}
  private function exact($object,string $class): void {if(!is_object($object)||get_class($object)!==$class){$this->refuse();}$this->source($class);}
+ /** Fixed MU declaration/alias only; never materialize its singleton while binding. */
+ private function assert_mu_transformer(): void {
+  foreach(self::MU_TRANSFORMER_SOURCES as $source){$this->source($source);}$this->source(self::TRANSFORMER);
+  $function=new \ReflectionFunction('wl_init_smart_package_transformer');$class=new \ReflectionClass(self::MU_TRANSFORMER);
+  if(!class_exists('WL\\Packlink\\Smart_Package_Transformer',false)){$this->refuse();}$alias=new \ReflectionClass('WL\\Packlink\\Smart_Package_Transformer');
+  if($class->getName()!==self::MU_TRANSFORMER||$alias->getName()!==self::MU_TRANSFORMER||$class->getParentClass()?->getName()!==self::TRANSFORMER
+   ||$class->getFileName()!==$function->getFileName()||$alias->getFileName()!==$function->getFileName()){$this->refuse();}
+ }
+ private function capture_delegate(string $key,\Closure $delegate,string $scope,int $start,int $end): void {
+  $r=new \ReflectionFunction($delegate);$declaring=$r->getClosureScopeClass();
+  if($r->getClosureThis()!==null||$r->getStaticVariables()!==[]||$r->getNumberOfParameters()!==0){$this->refuse();}
+  if($declaring&&$declaring->getName()===$scope&&$r->getFileName()===(new \ReflectionClass($scope))->getFileName()&&$r->getStartLine()===$start&&$r->getEndLine()===$end){$this->source($scope);}
+  elseif($key===self::TRANSFORMER&&$declaring===null&&$r->getStartLine()===61&&$r->getEndLine()===63){
+   $this->assert_mu_transformer();if($r->getFileName()!==(new \ReflectionFunction('wl_init_smart_package_transformer'))->getFileName()){$this->refuse();}$this->transformer_class=self::MU_TRANSFORMER;
+  }else{$this->refuse();}
+  $this->delegates[$key]=$delegate;
+ }
+ public function transformer_class(): string {if(!$this->installed||$this->failed){$this->refuse();}return $this->transformer_class;}
  private function remember($object,string $class,array $fields): void {
   $this->exact($object,$class);$values=[];foreach($fields as $field){$values[$field]=self::field($class,$object,$field);}
   $this->graph[]=[$object,$class,$values];
@@ -123,9 +145,7 @@ final class Cart_Session_Packlink_Binding {
    $this->registry=self::field(self::SERVICE_REGISTER,null,'instance');$this->exact($this->registry,self::SERVICE_REGISTER);
    $services=self::field(self::SERVICE_REGISTER,$this->registry,'services');
    foreach(self::DELEGATES as $key=>[$scope,$start,$end]){$this->source($scope);$delegate=$services[$key]??null;
-    if(!$delegate instanceof \Closure){$this->refuse();}$r=new \ReflectionFunction($delegate);$declaring=$r->getClosureScopeClass();
-    if(!$declaring||$declaring->getName()!==$scope||$r->getFileName()!==(new \ReflectionClass($scope))->getFileName()||$r->getStartLine()!==$start||$r->getEndLine()!==$end||$r->getClosureThis()!==null||$r->getStaticVariables()!==[]||$r->getNumberOfParameters()!==0){$this->refuse();}
-    $this->delegates[$key]=$delegate;
+    if(!$delegate instanceof \Closure){$this->refuse();}$this->capture_delegate($key,$delegate,$scope,$start,$end);
    }
    $this->source('function:get_current_blog_id');$this->system_id=\get_current_blog_id();
    $this->config_repository=self::field(self::CONFIG,$config,'repository');
@@ -167,7 +187,7 @@ final class Cart_Session_Packlink_Binding {
   if(\get_current_blog_id()!==$this->system_id){$this->refuse();}
   $config_repo=self::field(self::CONFIG,$this->configuration,'repository');if($config_repo!==$this->config_repository&&!($this->read_frame&&$this->config_repository===null)){$this->refuse();}if($config_repo!==null){$this->assert_repository(self::ENTITIES[0],$config_repo);}
   if(self::field(self::SERVICE_REGISTER,null,'instance')!==$this->registry){$this->refuse();}$services=self::field(self::SERVICE_REGISTER,$this->registry,'services');
-  foreach($this->delegates as $key=>$delegate){$this->source(self::DELEGATES[$key][0]);if(($services[$key]??null)!==$delegate){$this->refuse();}}
+  foreach($this->delegates as $key=>$delegate){if($key===self::TRANSFORMER&&$this->transformer_class===self::MU_TRANSFORMER){$this->assert_mu_transformer();}else{$this->source(self::DELEGATES[$key][0]);}if(($services[$key]??null)!==$delegate){$this->refuse();}}
   if(self::field(self::CONFIG,null,'instance')!==$this->configuration||self::field(self::SHIPPING_SERVICE,null,'instance')!==$this->shipping_service||self::field(self::SHOP_SERVICE,null,'instance')!==$this->shop_service){$this->refuse();}
   foreach([[self::SHIPPING_SERVICE,$this->shipping_service,'shippingMethodRepository',$this->shipping_repository,self::ENTITIES[1]],[self::SHOP_SERVICE,$this->shop_service,'repository',$this->shop_repository,self::ENTITIES[2]]] as [$class,$service,$field,$old,$entity]){
    $now=self::field($class,$service,$field);if($now!==$old&&!($this->read_frame&&$old===null)){$this->refuse();}if($now!==null){$this->assert_repository($entity,$now);}

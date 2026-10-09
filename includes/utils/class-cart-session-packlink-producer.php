@@ -58,12 +58,13 @@ final class Cart_Session_Packlink_Producer {
  private $lifecycle; private $binding; private array $invocation; private $configuration; private array $registration; private array $products=[]; private array $shortcodes=[];
  private string $phase='bound'; private bool $failed=false; private ?string $pending_service=null;
  private $transformer; private $system_service; private $system; private ?array $system_values=null; private $old_system; private ?array $old_system_values=null;
+ private string $transformer_class=self::TRANSFORMER; private array $parcel_values=[];
  private $selected_model; private ?array $selected_model_values=null; private array $methods=[]; private array $method_values=[]; private ?array $quote=null; private ?array $packages=null; private $package; private ?array $package_values=null;
  private $proxy; private $client; private $provider; private $params; private ?array $param_values=null; private ?array $query=null; private ?array $http=null; private $response; private ?array $connection_options=null;
  private array $seen_proxies=[]; private int $requests=0; private bool $retry=false; private array $logger=[]; private array $logger_values=[]; private $postal_map;
  public function __construct(Cart_Session_Lifecycle $lifecycle,Cart_Session_Packlink_Binding $binding,array $invocation,?array $scratch) {
   $this->lifecycle=$lifecycle;$this->binding=$binding;$this->invocation=$invocation;$this->old_system=$scratch['system_info']??null;
-  $this->sources();$this->binding->assert();$this->configuration=$binding->configuration();
+  $this->sources();$this->binding->assert();$this->transformer_class=$binding->transformer_class();$this->configuration=$binding->configuration();
   if($this->old_system!==null){$this->exact($this->old_system,self::SYSTEM);$this->old_system_values=$this->copy($this->old_system->toArray());}
   $this->registration=[$this->configuration->getAuthorizationToken(),$this->configuration->getIntegrationId()];
   foreach($this->registration as $value){if(!self::opaque($value)){$this->refuse();}}
@@ -78,6 +79,17 @@ final class Cart_Session_Packlink_Producer {
  private function at(array $phases): void {if(!in_array($this->phase,$phases,true)){$this->refuse();}}
  private function copy(array $data): array {return Cart_Session_Checkout_Input::copy($data);}
  private function package_values($package): array {$this->exact($package,self::PACKAGE);return $this->copy(['weight'=>$package->weight,'width'=>$package->width,'height'=>$package->height,'length'=>$package->length]);}
+ private function assert_transformer(): void {
+  if($this->transformer_class!==$this->binding->transformer_class()){$this->refuse();}
+  if($this->transformer!==null){$this->exact($this->transformer,$this->transformer_class);
+   if(self::field($this->transformer_class,null,'instance')!==$this->transformer||self::field(self::TRANSFORMER,$this->transformer,'configuration')!==$this->configuration){$this->refuse();}
+  }
+ }
+ private function capture_parcels(array $packages): void {
+  if($packages===[]||!array_is_list($packages)){$this->refuse();}$this->packages=$packages;$this->parcel_values=[];
+  foreach($packages as $key=>$package){$values=$this->package_values($package);foreach($values as $value){if(!is_scalar($value)){$this->refuse();}}$this->parcel_values[$key]=[$package,$values];}
+ }
+ private function assert_parcels(): void {if($this->packages!==null){if(count($this->packages)!==count($this->parcel_values)){$this->refuse();}foreach($this->packages as $key=>$package){if([$package,$this->package_values($package)]!==($this->parcel_values[$key]??null)){$this->refuse();}}}}
  private function model_values($method): array {
   $this->exact($method,'Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingMethod');
   foreach([['getShippingServices','Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingService'],['getPricingPolicies','Packlink\\BusinessLogic\\ShippingMethod\\Models\\ShippingPricePolicy']] as [$getter,$class]){
@@ -142,7 +154,7 @@ final class Cart_Session_Packlink_Producer {
   if($this->old_system!==null&&$this->copy($this->old_system->toArray())!==$this->old_system_values){$this->refuse();}
   if($this->selected_model!==null&&$this->model_values($this->selected_model)!==$this->selected_model_values){$this->refuse();}
   foreach($this->methods as $key=>$method){if($this->model_values($method)!==$this->method_values[$key]){$this->refuse();}}
-  if($this->transformer!==null&&(self::field(self::TRANSFORMER,null,'instance')!==$this->transformer||self::field(self::TRANSFORMER,$this->transformer,'configuration')!==$this->configuration)){$this->refuse();}
+  $this->assert_transformer();$this->assert_parcels();
   if($this->system!==null&&$this->system->toArray()!==$this->system_values){$this->refuse();}
   if($this->package!==null&&$this->package_values($this->package)!==$this->package_values){$this->refuse();}
   if($this->proxy!==null){$this->proxy_graph();if($this->http_options()!==$this->connection_options){$this->refuse();}}
@@ -204,16 +216,16 @@ final class Cart_Session_Packlink_Producer {
     $this->exact($facts['system_info'],self::SYSTEM);if($facts['system_info']=== $this->old_system&&$this->old_system!==null){$this->refuse();}$this->system=$facts['system_info'];$this->system_values=$this->copy($this->system->toArray());$this->quotes($facts['quotes']);$this->phase='quoted';break;
    case 'quote.enter':
     $this->keys($facts,['methods','from_country','from_zip','to_country','to_zip','packages','total_price','system_id']);$this->at(['methods']);
-    if($facts['methods']!==$this->methods||!is_array($facts['packages'])||count($facts['packages'])!==1||$facts['system_id']!=='woocommerce'||!is_numeric($facts['total_price'])||!is_finite((float)$facts['total_price'])||$facts['total_price']<0){$this->refuse();}
+    if($facts['methods']!==$this->methods||!is_array($facts['packages'])||$facts['system_id']!=='woocommerce'||!is_numeric($facts['total_price'])||!is_finite((float)$facts['total_price'])||$facts['total_price']<0){$this->refuse();}
     foreach(['from_country','from_zip','to_country','to_zip'] as $key){if(!is_string($facts[$key])||$facts[$key]===''){$this->refuse();}}
-    foreach($facts['packages'] as $p){$this->package_values($p);}$this->quote=$facts;$this->packages=$facts['packages'];$this->phase='transformer_resolution';break;
+    $this->capture_parcels($facts['packages']);$this->quote=$facts;$this->phase='transformer_resolution';break;
    case 'service.before':
     $this->keys($facts,['service']);if($this->pending_service!==null||!isset(self::SERVICES[$facts['service']])){$this->refuse();}
     $expected=match($this->phase){'transformer_resolution'=>self::TRANSFORMER,'system_resolution'=>'Packlink\\BusinessLogic\\SystemInformation\\SystemInfoService','proxy_resolution'=>'Packlink\\BusinessLogic\\Http\\Interfaces\\Proxy',default=>null};
     if($facts['service']!==$expected){$this->refuse();}$this->pending_service=$expected;break;
    case 'service.after':
-    $this->keys($facts,['service','object']);if($this->pending_service===null||$facts['service']!==$this->pending_service){$this->refuse();}$this->exact($facts['object'],self::SERVICES[$this->pending_service]);
-    if($this->phase==='transformer_resolution'){$this->transformer=$facts['object'];if(self::field(self::TRANSFORMER,null,'instance')!==$this->transformer||self::field(self::TRANSFORMER,$this->transformer,'configuration')!==$this->configuration){$this->refuse();}$this->phase='transformer';}
+    $this->keys($facts,['service','object']);if($this->pending_service===null||$facts['service']!==$this->pending_service){$this->refuse();}$this->exact($facts['object'],$this->pending_service===self::TRANSFORMER?$this->transformer_class:self::SERVICES[$this->pending_service]);
+    if($this->phase==='transformer_resolution'){$this->transformer=$facts['object'];$this->assert_transformer();$this->phase='transformer';}
     elseif($this->phase==='system_resolution'){$this->system_service=$facts['object'];$this->phase='system';}
     else{foreach($this->seen_proxies as $old){if($old===$facts['object']){$this->refuse();}}$this->proxy=$facts['object'];$this->seen_proxies[]=$this->proxy;$this->client=self::field(self::PROXY,$this->proxy,'client');$this->provider=self::field(self::PROXY,$this->proxy,'dataProvider');$this->connection_options=$this->http_options();$this->proxy_graph();$this->phase='proxy';}
     $this->pending_service=null;break;

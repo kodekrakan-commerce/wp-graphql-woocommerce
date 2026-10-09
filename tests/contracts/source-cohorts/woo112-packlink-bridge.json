@@ -945,12 +945,12 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Binding": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-binding.php",
-      "sha256": "538ce7d3e6b4d2993904cfc56a2cd711aa8396abf56a251506305bfc8a300263"
+      "sha256": "f2b3d44d71edf07002b4ac5bc9ff39cd26dc367e02795e54ec410e1f88b8d66d"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Producer": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-packlink-producer.php",
-      "sha256": "d3adb7c4f13ba8b256dd63784c29268914dcf7365023ed17c0ca43131630bbc7"
+      "sha256": "575bdde395ea7d7ac4a80a65819a17b43cbc5004ccd19aefe053171459bf2399"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Packlink_Scope": {
       "owner": "woo",
@@ -1551,6 +1551,16 @@
       "owner": "mu",
       "path": "wl-island-pickup-only.php",
       "sha256": "df06294f7bb1cbdf15c24668103030f7bda23c82d7337cfc6d68a2f183e18599"
+    },
+    "function:wl_init_smart_package_transformer": {
+      "owner": "mu",
+      "path": "wl-packlink-smart-packaging.php",
+      "sha256": "8fdec521f47a88eb8bccb649badce300695e71772771e5805b0987c929f79397"
+    },
+    "WL_Packlink_Smart_Package_Transformer": {
+      "owner": "mu",
+      "path": "wl-packlink-smart-packaging.php",
+      "sha256": "8fdec521f47a88eb8bccb649badce300695e71772771e5805b0987c929f79397"
     }
   },
   "registration_only_callback_scope": "Exact native registrations may exist in the permanent Packlink cohort. All eight hooks remain forbidden before foreign callback execution during configuration and protected pricing; these descriptors grant no execution authority.",
@@ -1824,5 +1834,6 @@
       "nonstreaming": true
     }
   ],
-  "guarded_callback_scope": "Exact Packlink guarded checkout/rate/fee registrations and native method-map/core-option callbacks. Existing Binding/Scope/origin/state rules remain required. Shared island filtering requires the finite original-local-pickup subset policy, source-qualified option/destination dependencies and unchanged original rate data/metadata and surrounding state. Descriptors alone do not establish native pricing or order acceptance."
+  "guarded_callback_scope": "Exact Packlink guarded checkout/rate/fee registrations and native method-map/core-option callbacks. Existing Binding/Scope/origin/state rules remain required. Shared island filtering requires the finite original-local-pickup subset policy, source-qualified option/destination dependencies and unchanged original rate data/metadata and surrounding state. Descriptors alone do not establish native pricing or order acceptance.",
+  "smart_packaging_scope": "Exact native or fixed shared MU PackageTransformer factory selection only; MU initialization function and concrete class pin registration without invoking its factory. Pricing still requires the native observer/source chain, selected receiver/singleton/configuration, original per-item parcel identity/values and returned native Package-to-request/quote binding."
 }
