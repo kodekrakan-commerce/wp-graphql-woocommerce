@@ -138,6 +138,7 @@ final class Cart_Session_Lifecycle {
 		'woocommerce_order_is_paid', 'woocommerce_order_needs_payment', 'woocommerce_valid_order_statuses_for_payment', 'woocommerce_order_is_paid_statuses',
 		'woocommerce_order_get_payment_method', 'woocommerce_order_get_status', 'woocommerce_order_get_transaction_id',
 		'woocommerce_default_order_status', 'wc_order_statuses',
+		'woocommerce_order_get_discount_total','woocommerce_order_get_discount_tax','woocommerce_order_get_shipping_total','woocommerce_order_get_shipping_tax','woocommerce_order_get_cart_tax','woocommerce_order_get_total_tax','woocommerce_order_get_total_discount','woocommerce_order_get_subtotal','woocommerce_order_get_tax_totals',
 		'woocommerce_order_get_total', 'woocommerce_order_get_currency', 'woocommerce_order_get_customer_id', 'woocommerce_order_get_order_key',
 		'woocommerce_order_get__woonuxt_deferred_payment', 'woocommerce_order_get__stripe_source_id', 'woocommerce_order_get__stripe_intent_id',
 		'added_order_meta', 'updated_order_meta', 'deleted_order_meta', 'woocommerce_data_store_wp_post_read_meta', 'woocommerce_data_store_wp_order_item_read_meta',
@@ -164,6 +165,9 @@ final class Cart_Session_Lifecycle {
 	private $sources;
 	private $receivers = [];
 	private $frozen;
+    private $dispatch_baseline;
+    private $dispatch_bindings;
+    private $dispatch_binding_baseline;
 	private $empty_hooks = [];
 	private $empty_hook_baseline;
 	private $creation_context;
@@ -266,6 +270,7 @@ final class Cart_Session_Lifecycle {
         add_action('woocommerce_before_get_rates_for_package',[$this,'guard_pending_rates'],PHP_INT_MIN,2);
         add_filter('woocommerce_cart_shipping_packages',[$this,'guard_pending_shipping_packages_entry'],PHP_INT_MIN,1);
         add_filter('woocommerce_cart_shipping_packages',[$this,'guard_pending_shipping_packages'],PHP_INT_MAX,1);
+        foreach(self::COHORT_HOOKS as $hook){if($this->local_dispatch_hook($hook)&&!isset(self::OWN_CALLBACKS[$hook])){add_filter($hook,[$this,'guard_dispatch_tail'],PHP_INT_MAX,1);}}
 		$this->arm_terminals();
 		add_action( 'shutdown', [ $this, 'abort_at_shutdown' ], PHP_INT_MIN, 0 );
 		$this->cohort( false );
@@ -308,6 +313,7 @@ final class Cart_Session_Lifecycle {
 	private function owned_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
 		if (($hook==='woocommerce_before_calculate_totals'&&$callback===[$this,'guard_pending_totals']&&$priority===PHP_INT_MIN&&$arguments===1)||($hook==='woocommerce_before_get_rates_for_package'&&$callback===[$this,'guard_pending_rates']&&$priority===PHP_INT_MIN&&$arguments===2)||($hook==='woocommerce_cart_shipping_packages'&&$callback===[$this,'guard_pending_shipping_packages_entry']&&$priority===PHP_INT_MIN&&$arguments===1)) {return true;}
         if ($hook==='woocommerce_persistent_cart_enabled' && method_exists($this->handler,'is_persistent_cart_callback') && $this->handler->is_persistent_cart_callback($callback)) { $this->qualified_source(QL_Session_Handler::class,$digests); return $priority===10 && $arguments===1; }
+        if($this->local_dispatch_hook($hook)&&!isset(self::OWN_CALLBACKS[$hook])&&$callback===[$this,'guard_dispatch_tail']){return $priority===PHP_INT_MAX&&$arguments===1;}
 		if ( 'all' === $hook && [ $this, 'guard_sanitizer_dispatch' ] === $callback ) {
 			return PHP_INT_MIN === $priority && 1 === $arguments;
 		}
@@ -336,7 +342,7 @@ final class Cart_Session_Lifecycle {
 	}
 
 	/** Explicit installation records pin location, signature, effects and receiver. */
-	private function qualified_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null ): bool {
+	private function qualified_callback( string $hook, $callback, int $priority, int $arguments, ?array &$digests = null, ?array &$descriptor = null ): bool {
 		if ( 'woocommerce_before_order_object_save' === $hook && PHP_INT_MIN === $priority ) { return false; }
 		foreach ( $this->manifest as $index => $record ) {
 			if ( ! is_array( $record ) || ( $record['hook'] ?? null ) !== $hook
@@ -379,6 +385,7 @@ final class Cart_Session_Lifecycle {
 				$binding = [ $callback, $receiver ];
 				if ( isset( $this->receivers[ $index ] ) && $this->receivers[ $index ] !== $binding ) { continue; }
 				$this->receivers[ $index ] = $binding;
+                $descriptor=['index'=>$index,'record'=>$record,'reflection'=>$reflection,'binding'=>$binding];
 				return true;
 			} catch ( \Throwable $error ) { $this->reject(); }
 		}
@@ -447,10 +454,11 @@ final class Cart_Session_Lifecycle {
 
 	/** Compare registry objects AND their ordered callback/priority/argument entries. */
 	private function cohort( bool $freeze ): void {
+        if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure();}
 		$digests = [];
 		$this->qualified_source( 'WP_Hook', $digests );
 		$empty_state = $this->empty_hook_state();
-		$current = [];
+		$current = []; $bindings=[];
 		foreach ( $this->cohort_hooks() as $hook ) {
 			$registry = $GLOBALS['wp_filter'][ $hook ] ?? null;
 			$entries = [];
@@ -460,8 +468,11 @@ final class Cart_Session_Lifecycle {
 					if ( ! is_int( $priority ) ) { $this->reject(); }
 					foreach ( $callbacks as $id => $entry ) {
 						$callback = $entry['function'] ?? null; $arguments = $entry['accepted_args'] ?? null;
-						if ( ! is_int( $arguments ) || ( ! $this->owned_callback( $hook, $callback, (int) $priority, $arguments, $digests )
-							&& ! $this->qualified_callback( $hook, $callback, (int) $priority, $arguments, $digests ) ) ) { $this->reject(); }
+                        $descriptor=null;
+                        if(!is_int($arguments)){$this->reject();}
+                        $own=$this->owned_callback($hook,$callback,(int)$priority,$arguments,$digests);
+                        if(!$own&&!$this->qualified_callback($hook,$callback,(int)$priority,$arguments,$digests,$descriptor)){$this->reject();}
+                        $bindings[$hook][]=['own'=>$own,'descriptor'=>$descriptor];
 						$entries[] = [ (int) $priority, $id, $arguments, $callback ];
 					}
 				}
@@ -470,11 +481,105 @@ final class Cart_Session_Lifecycle {
 		}
 		if ( null !== $this->frozen && $this->frozen !== $current ) { $this->reject(); }
 		if ( null === $this->empty_hook_baseline ) { $this->empty_hook_baseline = $empty_state; }
-		if ( $freeze ) { $this->frozen = $current; }
+		if ( $freeze ) {
+            $baseline=$this->dispatch_structure();
+            if($this->dispatch_baseline!==null&&$this->dispatch_baseline!==$baseline){$this->reject();}
+            $this->frozen = $current;
+            if($this->dispatch_baseline===null){$this->dispatch_baseline=$baseline;$this->dispatch_bindings=$bindings;$this->dispatch_binding_baseline=$bindings;}
+        }
 	}
 
-	private function require_tail( string $hook, string $method ): void {
-		$this->cohort( false );
+    /** Closed read/metadata dispatch set; dynamic getters remain complete observations. */
+    private const LOCAL_DISPATCH_HOOKS = [
+        'woocommerce_get_cart_contents','woocommerce_cart_get_fees','woocommerce_cart_hash','woocommerce_currency','woocommerce_price_num_decimals',
+        'woocommerce_shipping_rate_id','woocommerce_shipping_rate_method_id','woocommerce_shipping_rate_instance_id','woocommerce_shipping_rate_label','woocommerce_shipping_rate_cost','woocommerce_shipping_rate_taxes',
+        'woocommerce_data_stores','woocommerce_product_class','woocommerce_order_class','woocommerce_get_order_item_classname',
+        'woocommerce_product_data_store','woocommerce_product-variation_data_store','woocommerce_product-variable_data_store','woocommerce_coupon_data_store','woocommerce_order_data_store',
+        'woocommerce_order-item_data_store','woocommerce_order-item-product_data_store','woocommerce_order-item-fee_data_store','woocommerce_order-item-shipping_data_store','woocommerce_order-item-tax_data_store','woocommerce_order-item-coupon_data_store',
+        'get_post_metadata','get_order_item_metadata','woocommerce_data_store_wp_post_read_meta','woocommerce_data_store_wp_order_item_read_meta',
+        'get_object_subtype_post','add_post_metadata','update_post_metadata_by_mid','delete_post_metadata_by_mid','get_post_metadata_by_mid',
+        'add_post_meta','added_post_meta','update_post_meta','updated_post_meta','update_postmeta','updated_postmeta','delete_post_meta','deleted_post_meta','delete_postmeta','deleted_postmeta',
+        'added_order_meta','updated_order_meta','deleted_order_meta',
+    ];
+    private function local_dispatch_hook(string $hook): bool {
+        return in_array($hook,self::LOCAL_DISPATCH_HOOKS,true)
+            || (str_starts_with($hook,'woocommerce_order_get_')&&in_array($hook,self::COHORT_HOOKS,true));
+    }
+    /** Pure structural observation: no source reflection, callbacks or autoload. */
+    private function dispatch_structure(): array {
+        $empty=$this->empty_hook_state();$registry=[];
+        foreach($this->cohort_hooks() as $hook){
+            $present=array_key_exists($hook,$GLOBALS['wp_filter']);$object=$GLOBALS['wp_filter'][$hook]??null;
+            if($present&&(!$object instanceof \WP_Hook||get_class($object)!=='WP_Hook')){$this->reject();}
+            $registry[$hook]=[$present,$object,$object?$object->callbacks:[]];
+        }
+        return [$registry,$empty,$this->manifest,$this->sources,$this->receivers,$this->empty_hooks];
+    }
+    private function assert_dispatch_structure(): void {
+        if($this->dispatch_baseline===null||$this->dispatch_bindings!==$this->dispatch_binding_baseline||$this->dispatch_baseline!==$this->dispatch_structure()){$this->reject();}
+        foreach($this->dispatch_bindings as $bindings){foreach($bindings as $binding){
+            if($binding['own']){continue;}$descriptor=$binding['descriptor'];$record=$descriptor['record'];
+            if(($this->receivers[$descriptor['index']]??null)!==$descriptor['binding']){$this->reject();}
+            if(array_key_exists('requires_absent_post_keys',$record)){
+                if(!is_array($_POST??null)){$this->reject();}
+                foreach($record['requires_absent_post_keys'] as $key){if(array_key_exists($key,$_POST)){$this->reject();}}
+            }
+        }}
+    }
+    /** Only native targets already enumerated by the owning scope are eligible. */
+    private function dispatch_targets(string $hook,$selection): array {
+        if($hook==='woocommerce_data_stores'){return ['WC_Data_Store'];}
+        $protected=$this->handler->get_buy_now()!==null||$this->handler->get_ordinary_checkout()!==null||$this->login_claim_reads;
+        $claim=$this->login_claim_reads;$ordinary=$this->handler->get_ordinary_checkout()!==null;
+        $stores=['woocommerce_product_data_store'=>'WC_Product_Data_Store_CPT','woocommerce_product-variation_data_store'=>'WC_Product_Variation_Data_Store_CPT','woocommerce_product-variable_data_store'=>'WC_Product_Variable_Data_Store_CPT','woocommerce_coupon_data_store'=>'WC_Coupon_Data_Store_CPT','woocommerce_order_data_store'=>'WC_Order_Data_Store_CPT',
+            'woocommerce_order-item_data_store'=>'WC_Order_Item_Data_Store','woocommerce_order-item-product_data_store'=>'WC_Order_Item_Product_Data_Store','woocommerce_order-item-fee_data_store'=>'WC_Order_Item_Fee_Data_Store','woocommerce_order-item-shipping_data_store'=>'WC_Order_Item_Shipping_Data_Store','woocommerce_order-item-tax_data_store'=>'WC_Order_Item_Tax_Data_Store','woocommerce_order-item-coupon_data_store'=>'WC_Order_Item_Coupon_Data_Store'];
+        if(isset($stores[$hook])&&((str_starts_with($hook,'woocommerce_order-item')&&$protected)||$claim||($ordinary&&in_array($hook,['woocommerce_order_data_store','woocommerce_coupon_data_store'],true)))){return [$stores[$hook]];}
+        $classes=[];
+        if($claim&&$hook==='woocommerce_product_class'){$classes=['WC_Product_Simple','WC_Product_Variation','WC_Product_Variable','WC_Product_Grouped','WC_Product_External'];}
+        if(($claim||$ordinary)&&$hook==='woocommerce_order_class'){$classes=['WC_Order','Automattic\\WooCommerce\\Admin\\Overrides\\Order'];}
+        if($protected&&$hook==='woocommerce_get_order_item_classname'){$classes=['WC_Order_Item_Product','WC_Order_Item_Fee','WC_Order_Item_Shipping','WC_Order_Item_Tax'];if($ordinary){$classes[]='WC_Order_Item_Coupon';}}
+        $name=is_string($selection)?ltrim($selection,'\\'):null;
+        return in_array($name,$classes,true)?[$name]:[];
+    }
+    /** Each MIN/MAX observation has its own map. Nothing survives a callback/return. */
+    private function dispatch_observation(string $hook,$selection=null): void {
+        if(!$this->local_dispatch_hook($hook)||$this->frozen===null||$this->dispatch_baseline===null||$this->dispatch_bindings===null){$this->cohort(false);return;}
+        $this->assert_dispatch_structure();
+        if(!array_key_exists($hook,$this->dispatch_bindings)){$this->cohort(false);return;}
+        // Preserve only the original dormant selector predicates. Their MIN/MAX
+        // still compare every frozen registry/predicate; they never resolve code.
+        if($this->dormant_login_claim_selector($hook)||($hook==='woocommerce_data_stores'&&$this->dormant_protected_data_store_selector())){return;}
+        $bindings=$this->dispatch_bindings[$hook]??[];
+        $selector=$hook==='woocommerce_data_stores'||$hook==='woocommerce_product_class'||$hook==='woocommerce_order_class'||$hook==='woocommerce_get_order_item_classname'||str_ends_with($hook,'_data_store');
+        $foreign=array_filter($bindings,static fn($binding)=>!$binding['own']);
+        if(!$foreign&&!$selector){return;} // Frozen own-only passive read: no constructor/callback.
+        foreach(['WP_Hook',self::class,QL_Session_Handler::class] as $source){if(!isset($this->sources[$source])){$this->cohort(false);return;}}
+        $targets=$this->dispatch_targets($hook,$selection);$reflections=[];
+        // Missing finite dependency keeps the complete path, never invents a pin.
+        foreach($targets as $target){if(!isset($this->sources[$target])){$this->cohort(false);return;}}
+        foreach($targets as $target){
+            try{$reflection=$this->source_reflection($target);}catch(\Throwable $error){$this->reject();}$queue=[$reflection];
+            while($queue){$current=array_shift($queue);$name=$current->getName();
+                if(isset($reflections[$name])){continue;}if(!isset($this->sources[$name])){$this->cohort(false);return;}
+                $reflections[$name]=$current;if($parent=$current->getParentClass()){$queue[]=$parent;}foreach($current->getTraits() as $trait){$queue[]=$trait;}
+            }
+        }
+        // Target autoload may reenter/change source/registries. Reobserve before hashing.
+        $this->assert_dispatch_structure();$digests=[];
+        foreach(['WP_Hook',self::class,QL_Session_Handler::class] as $source){$this->qualified_source($source,$digests);}
+        foreach($foreign as $binding){$descriptor=$binding['descriptor'];$file=$descriptor['reflection']->getFileName();$expected=$descriptor['record']['sha256'];
+            if(!$file||!$this->dispatch_hash_matches($expected,$file,$digests)){$this->reject();}
+        }
+        foreach($reflections as $name=>$reflection){if(!$this->dispatch_hash_matches($this->sources[$name],$reflection->getFileName(),$digests)){$this->reject();}}
+        $this->assert_dispatch_structure();
+    }
+    private function dispatch_hash_matches($expected,$file,array &$digests): bool {
+        try{$actual=$this->source_digest($file,$digests);return is_string($expected)&&preg_match('/\A[a-f0-9]{64}\z/D',$expected)&&is_string($actual)&&hash_equals($expected,$actual);}catch(\Throwable $error){return false;}
+    }
+    public function guard_dispatch_tail($value){$this->require_tail(current_filter(),'guard_dispatch_tail',$value);return $value;}
+
+	private function require_tail( string $hook, string $method, $selection=null ): void {
+		$this->dispatch_observation($hook,$selection);
 		$registry = $GLOBALS['wp_filter'][ $hook ] ?? null;
 		$entries = $registry instanceof \WP_Hook ? ( $registry->callbacks[ PHP_INT_MAX ] ?? [] ) : [];
 		$last = $entries ? end( $entries ) : null;
@@ -513,8 +618,7 @@ final class Cart_Session_Lifecycle {
 
 	/** Reject a changed specific-hook cohort before its non-owner callbacks run. */
 	public function guard_cohort_entry( $value ) {
-		if ($this->dormant_login_claim_selector(current_filter()) || (current_filter()==='woocommerce_data_stores' && $this->dormant_protected_data_store_selector())) { return $value; }
-		$this->cohort( false );
+		$this->dispatch_observation(current_filter(),$value);
 		// Router prepares headers outside its execution catch. Stop before cache
 		// or auth header callbacks can touch a failed native database connection.
 		if ( 'graphql_response_headers_to_send' === current_filter() ) {
@@ -525,18 +629,20 @@ final class Cart_Session_Lifecycle {
 
 	/** Native all dispatch checks declared empty dependencies without creating their hooks. */
 	public function guard_sanitizer_dispatch( $hook ): void {
-		if ( is_string( $hook ) && in_array( $hook, $this->empty_hooks, true ) ) {
-			if ($hook==='graphql_resolve_revision_meta_from_parent' && false===$this->login_claim_reads && null===$this->handler->get_ordinary_checkout()) { $this->empty_hook_state(); }
-			else { $this->cohort( false ); }
-		}
-		if ( is_string( $hook ) && str_starts_with( $hook, 'sanitize_post_meta_' ) ) {
-			$this->cohort( false );
-			if ( ! in_array( $hook, $this->cohort_hooks(), true ) ) {
-				$registry = $GLOBALS['wp_filter'][ $hook ] ?? null;
-				if ( null !== $registry && ( ! $registry instanceof \WP_Hook || \WP_Hook::class !== get_class( $registry ) || $registry->callbacks ) ) { $this->reject(); }
-			}
-		}
-	}
+        if(!is_string($hook)){return;}
+        if(in_array($hook,$this->empty_hooks,true)){
+            if($this->frozen!==null&&$this->dispatch_baseline!==null){$this->assert_dispatch_structure();}else{$this->cohort(false);}return;
+        }
+        if(str_starts_with($hook,'sanitize_post_meta_')){
+            $registry=$GLOBALS['wp_filter'][$hook]??null;
+            if($this->frozen!==null&&$this->dispatch_baseline!==null&&(!$registry||($registry instanceof \WP_Hook&&get_class($registry)==='WP_Hook'&&$registry->callbacks===[]))){
+                $this->assert_dispatch_structure();return;
+            }
+            $this->cohort(false);
+            if(!in_array($hook,$this->cohort_hooks(),true)&&$registry!==null){$this->reject();}
+        }
+        if(str_starts_with($hook,'woocommerce_order_get_')&&!$this->local_dispatch_hook($hook)){$this->cohort(false);}
+    }
 
 	public function guard_created_objects(): void {
 		if ( null !== $this->cart_session && ! $this->terminal && ! $this->handler->is_auth_detached() ) { $this->assert_objects(); }
@@ -623,8 +729,8 @@ final class Cart_Session_Lifecycle {
 		'order-item-fee'=>'WC_Order_Item_Fee_Data_Store', 'order-item-shipping'=>'WC_Order_Item_Shipping_Data_Store', 'order-item-tax'=>'WC_Order_Item_Tax_Data_Store' ];
 	/** Refuse a foreign constructor at the last native selector, before it executes. */
 	public function guard_buy_now_data_stores( $stores ) {
+		$this->require_tail( 'woocommerce_data_stores', 'guard_buy_now_data_stores',$stores );
 		if ($this->dormant_protected_data_store_selector()) { return $stores; }
-		$this->require_tail( 'woocommerce_data_stores', 'guard_buy_now_data_stores' );
 		if ( $this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads ) {
 			if ( ! is_array( $stores ) ) { $this->handler->fail_buy_now(); }
 			foreach ( self::BUY_NOW_ITEM_STORES as $type=>$class ) { if ( ( $stores[$type] ?? null ) !== $class ) { $this->handler->fail_buy_now(); } }
@@ -634,7 +740,7 @@ final class Cart_Session_Lifecycle {
 		return $stores;
 	}
 	public function guard_buy_now_item_store( $store ) {
-		$hook = \current_filter(); $this->require_tail( $hook, 'guard_buy_now_item_store' );
+		$hook = \current_filter(); $this->require_tail( $hook, 'guard_buy_now_item_store',$store );
 		if ( ($this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads) ) {
 			$expected = self::BUY_NOW_ITEM_STORES[ substr( $hook, 12, -11 ) ] ?? null;
 			if ($this->handler->get_ordinary_checkout() && $hook==='woocommerce_order-item-coupon_data_store') { $expected='WC_Order_Item_Coupon_Data_Store'; }
@@ -648,7 +754,7 @@ final class Cart_Session_Lifecycle {
 		return $check;
 	}
 	public function guard_buy_now_item_classname( $class, $type, $id ) {
-		$this->require_tail( 'woocommerce_get_order_item_classname', 'guard_buy_now_item_classname' );
+		$this->require_tail( 'woocommerce_get_order_item_classname', 'guard_buy_now_item_classname',$class );
 		if ( ($this->handler->get_buy_now() || $this->handler->get_ordinary_checkout() || $this->login_claim_reads) ) {
 			$expected = [ 'line_item'=>'WC_Order_Item_Product', 'product'=>'WC_Order_Item_Product', 'fee'=>'WC_Order_Item_Fee', 'shipping'=>'WC_Order_Item_Shipping', 'tax'=>'WC_Order_Item_Tax' ][$type] ?? null;
 			if ($this->handler->get_ordinary_checkout() && $type==='coupon') { $expected='WC_Order_Item_Coupon'; }
@@ -658,24 +764,24 @@ final class Cart_Session_Lifecycle {
 	}
 
 	public function guard_login_claim_store($store) {
-		$hook=current_filter(); if ($this->dormant_login_claim_selector($hook)) { return $store; } $this->require_tail($hook,'guard_login_claim_store');
+		$hook=current_filter();$this->require_tail($hook,'guard_login_claim_store',$store);if ($this->dormant_login_claim_selector($hook)) { return $store; }
 		$expected=['woocommerce_product_data_store'=>'WC_Product_Data_Store_CPT','woocommerce_product-variation_data_store'=>'WC_Product_Variation_Data_Store_CPT','woocommerce_product-variable_data_store'=>'WC_Product_Variable_Data_Store_CPT','woocommerce_coupon_data_store'=>'WC_Coupon_Data_Store_CPT','woocommerce_order_data_store'=>'WC_Order_Data_Store_CPT'][$hook] ?? null;
 		if (($this->login_claim_reads || ($this->handler->get_ordinary_checkout() && in_array($hook,['woocommerce_order_data_store','woocommerce_coupon_data_store'],true))) && $store!==$expected) { $this->reject(); } return $store;
 	}
 	public function guard_login_claim_product_class($class,$type,$post_type,$id) {
+		$this->require_tail('woocommerce_product_class','guard_login_claim_product_class',$class);
 		if ($this->dormant_login_claim_selector('woocommerce_product_class')) { return $class; }
-		$this->require_tail('woocommerce_product_class','guard_login_claim_product_class');
 		$expected=['simple'=>'WC_Product_Simple','variation'=>'WC_Product_Variation','variable'=>'WC_Product_Variable','grouped'=>'WC_Product_Grouped','external'=>'WC_Product_External'][$type] ?? null;
 		if ($this->login_claim_reads && ($expected===null || $class!==$expected)) { $this->reject(); } return $class;
 	}
 	public function guard_login_claim_order_class($class,$type,$id) {
+		$this->require_tail('woocommerce_order_class','guard_login_claim_order_class',$class);
 		if ($this->dormant_login_claim_selector('woocommerce_order_class')) { return $class; }
-		$this->require_tail('woocommerce_order_class','guard_login_claim_order_class');
 		if (($this->login_claim_reads || $this->handler->get_ordinary_checkout()) && (!is_string($class) || !in_array(ltrim($class,'\\'),['WC_Order',\Automattic\WooCommerce\Admin\Overrides\Order::class],true))) { $this->reject(); } return $class;
 	}
 	public function guard_login_claim_post_metadata($check) {
+		$this->require_tail('get_post_metadata','guard_login_claim_post_metadata',$check);
 		if ($this->dormant_login_claim_selector('get_post_metadata')) { return $check; }
-		$this->require_tail('get_post_metadata','guard_login_claim_post_metadata');
 		if (($this->login_claim_reads || $this->handler->get_ordinary_checkout()) && $check!==null) { $this->reject(); } return $check;
 	}
 

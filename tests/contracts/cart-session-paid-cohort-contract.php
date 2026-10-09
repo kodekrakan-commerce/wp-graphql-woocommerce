@@ -50,7 +50,7 @@ function cohort_fixture($variant='valid',$sanitizers=[],$absent_sanitizers=[],$i
  if(defined('WL_NATIVE_PENDING_CART')){cohort_set($c,'fees_api',new WC_Cart_Fees());$c->cart_contents=['selected'=>['quantity'=>1]];$GLOBALS['wp_actions']['wp_loaded']=1;$GLOBALS['wp_actions']['woocommerce_load_cart_from_session']=1;}
  $cs=new WC_Cart_Session($c);$customer=new WC_Customer();$GLOBALS['paid_cohort_wc']=(object)['session'=>$h,'customer'=>$customer,'cart'=>$c];
  foreach(['cart'=>$c,'cart_session'=>$cs,'customer'=>$customer]as $k=>$v){cohort_set($l,$k,$v);}
- $sources=[];foreach(['WPGraphQL\\Router','WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler','WC_Payment_Gateways','WP_Hook','WC_Data','WC_Meta_Data','WC_Data_Store_WP','WC_Customer','WC_Cart','WC_Cart_Session']as $class){$sources[$class]=hash_file('sha256',(new ReflectionClass($class))->getFileName());}
+ $sources=[];foreach([\WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle::class,'WPGraphQL\\Router','WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler','WC_Payment_Gateways','WP_Hook','WC_Data','WC_Meta_Data','WC_Data_Store_WP','WC_Customer','WC_Cart','WC_Cart_Session']as $class){$sources[$class]=hash_file('sha256',(new ReflectionClass($class))->getFileName());}
  foreach(['wc_get_is_paid_statuses','add_metadata','update_metadata_by_mid','delete_metadata_by_mid','woonuxt_defer_stripe_checkout'] as $fn){$sources['function:'.$fn]=hash_file('sha256',(new ReflectionFunction($fn))->getFileName());}
  if($variant==='wrong-source'){$sources['function:woonuxt_defer_stripe_checkout']=str_repeat('0',64);}cohort_set($l,'sources',$sources);
  $hook='graphql_woocommerce_checkout_payment_result';$manifest=[];
