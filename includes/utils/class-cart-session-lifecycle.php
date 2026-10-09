@@ -587,7 +587,7 @@ final class Cart_Session_Lifecycle {
 	public function assert_buy_now_objects(): void { $this->assert_objects(); }
 	public function qualify_ordinary_checkout(): void {
 		$this->assert_objects(); $this->assert_checkout_origin_boundary(); $this->qualify_buy_now_item_sources();
-		foreach ([Cart_Session_Ordinary_Checkout::class,Cart_Session_Ordinary_Checkout_Receipt::class,Cart_Session_Login_Claim::class,Cart_Session_Buy_Now::class,Cart_Session_Storage::class,
+		foreach ([Cart_Session_Checkout_Input::class,Cart_Session_Ordinary_Checkout::class,Cart_Session_Ordinary_Checkout_Receipt::class,Cart_Session_Login_Claim::class,Cart_Session_Buy_Now::class,Cart_Session_Storage::class,
 			'WC_Coupon','WC_Legacy_Coupon','WC_Coupon_Data_Store_CPT','WC_Order_Item_Coupon','WC_Order_Item_Coupon_Data_Store','WC_Checkout','WC_Order','Automattic\\WooCommerce\\Admin\\Overrides\\Order','Automattic\\WooCommerce\\Admin\\Overrides\\OrderTraits','WC_Abstract_Order','WC_Data','WC_Meta_Data','WC_Shipping_Rate','WC_Shipping','WC_Data_Store','WC_Order_Data_Store_CPT','Abstract_WC_Order_Data_Store_CPT','WC_Order_Data_Store_Interface','function:wc_get_order','function:get_woocommerce_currency','function:wc_format_decimal','function:wc_get_price_decimals'] as $source) { $this->qualified_source($source); }
 	}
 	public function flush_ordinary_checkout_cart(): void {
@@ -598,7 +598,7 @@ final class Cart_Session_Lifecycle {
 		if ( ! in_array( $entry, [ 'woonuxt_quote_buy_now', 'woonuxt_create_buy_now_order', 'woonuxt_resume_buy_now_order' ], true ) ) { $this->reject(); }
 		$this->assert_objects(); $this->assert_checkout_origin_boundary();
 		$this->qualify_buy_now_item_sources();
-		foreach ( [ Cart_Session_Buy_Now::class, Cart_Session_Storage::class, 'WC_Data', 'WC_Cart_Fees', 'WC_Shipping', 'WC_Checkout', 'WC_Order', 'WC_Abstract_Order', 'WC_Data_Store', 'WC_Order_Data_Store_CPT', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Meta_Data', 'function:' . $entry ] as $class ) { $this->qualified_source( $class ); }
+		foreach ( [ Cart_Session_Checkout_Input::class, Cart_Session_Buy_Now::class, Cart_Session_Storage::class, 'WC_Data', 'WC_Cart_Fees', 'WC_Shipping', 'WC_Checkout', 'WC_Order', 'WC_Abstract_Order', 'WC_Data_Store', 'WC_Order_Data_Store_CPT', 'Abstract_WC_Order_Data_Store_CPT', 'WC_Meta_Data', 'function:' . $entry ] as $class ) { $this->qualified_source( $class ); }
 	}
 	/** Exact Woo11.2 projection receivers and factories, including native metadata readers. */
 	public function qualify_buy_now_item_sources(): void {
@@ -817,7 +817,7 @@ final class Cart_Session_Lifecycle {
 			$this->qualified_source( 'WC_Data_Store' ); $this->qualified_source( 'WC_Order_Data_Store_CPT' );
 		}
 		$scope = $this->handler->get_buy_now();
-		if ( $scope ) { $scope->capture_order( $order ); } elseif ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->capture($order,$data); } else { $this->handler->capture_checkout_order( $order, $data ); }
+		if ( $scope ) { $scope->capture_order( $order, $data ); } elseif ($ordinary=$this->handler->get_ordinary_checkout()) { $ordinary->capture($order,$data); } else { $this->handler->capture_checkout_order( $order, $data ); }
 	}
 	public function bind_checkout_order( $id, $order ): void {
 		$this->require_tail( 'woocommerce_new_order', 'bind_checkout_order' ); $scope = $this->handler->get_buy_now();

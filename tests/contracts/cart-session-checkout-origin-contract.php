@@ -8,7 +8,7 @@ error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0')
 $owner=dirname(__DIR__,2);$fixture=__DIR__.'/cart-session-checkout-origin-fixtures.php';
 // SOURCE_PINS_BEGIN
 const ORIGIN_PINS = [
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'7b788b36d3edf3c1a1b68c5bdc257625cc560b8f36e40fafbc6523c0cf59be6f',
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Lifecycle'=>'26eb5f20e90d90d5207f6619502ca393684570e664857e8b2d74cea999b11e73',
  'WPGraphQL\\WooCommerce\\Utils\\QL_Session_Handler'=>'eb390e6719cf5a08aa51cb37bb8a32a3e4d11c9e7715234bbf3ed0a184805399',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation'=>'0f9254f9760374c906f63742d6d34c453837496d5abcde87f0bcff35c4399b68',
  'WPGraphQL\\WooCommerce\\Mutation\\Checkout'=>'1611016055efc0cb66168726a686f6c791ca88d4e2a0428b83e7cf45e4de38b7',

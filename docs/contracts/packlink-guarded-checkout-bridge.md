@@ -33,7 +33,7 @@ The actual native-object identity contract passes 30 cases: captured receiver/st
 
 Use the existing source environment inputs WL_WORDPRESS_SOURCE, WL_WOOCOMMERCE_SOURCE, WL_WPGRAPHQL_SOURCE, WL_MU_PLUGINS_SOURCE, WL_SETTINGS_SOURCE, WL_HEADLESS_LOGIN_SOURCE and exact immutable WL_PACKLINK_SOURCE at `5566edb`. Run `php tests/contracts/cart-session-ordinary-checkout-identity-contract.php` and `php tests/contracts/cart-session-login-claim-selectors-contract.php`; affected existing contracts are checkout-origin, owned-all-handoff, lifecycle-integration (`--cli-only` for source-only controls), owned-handler, source-digest, paid-cohort, login-claim-cold-coupon, login-claim-storage, ordinary-checkout-storage/receipt and buy-now-storage/native-first-save. All source/fixture pins are committed runner inputs; no runtime admission manifest is regenerated.
 
-Product file SHA256 manifest (baseline `7639c0a`; installer copies only these seven files):
+Historical ordinary `05d4434` manifest (baseline `7639c0a`; those seven files were the first ordinary installation):
 
 | File | SHA256 |
 | --- | --- |
@@ -44,3 +44,25 @@ Product file SHA256 manifest (baseline `7639c0a`; installer copies only these se
 | `includes/utils/class-cart-session-operation.php` | `0f9254f9760374c906f63742d6d34c453837496d5abcde87f0bcff35c4399b68` |
 | `includes/utils/class-ql-session-handler.php` | `eb390e6719cf5a08aa51cb37bb8a32a3e4d11c9e7715234bbf3ed0a184805399` |
 | `includes/utils/class-cart-session-ordinary-checkout.php` | `bddd3976a037d9050e8fc61fdb40f341749805595896624fcbe33206b42f7037` |
+
+
+## Exact native input and terminal receipt correction
+
+This independently stageable follow-up retains the selected-Packlink/provider hold. It does not load the dormant binding/scope drafts or admit Packlink callbacks. The buy-now caller must be paired with Settings `4905ca2`: `includes/buy-now-checkout.php` passes the exact final `$data` as the required fourth `reserve($attempt, $fingerprint, $shape, $data)` argument immediately before native `create_order($data)`. No reconstruction, optional argument or empty-array sentinel supplies that input. The private finite copy preserves array key order and scalar types, rejects references/recursive arrays, objects/resources and nonfinite values without invoking application serialization, and precedes durable reservation. Both ordinary and buy-now first-save capture compare the actual native data array strictly with this copy.
+
+Native `WC_Session` serializes each array value within its raw DATA map. The ordinary terminal now validates the receipt value after bounded `unserialize(..., ['allowed_classes'=>false])`, then checks the finite positive integer order IDs, lowercase SHA256 values, capacity and canonical serialization. It passes the original raw DATA through to the existing atomic completion operation. This fixes the native failure after successful order creation/receipt binding without normalizing the session bytes, replaying creation/payment or deleting a pending order.
+
+Host PHP8.4 source-component checks: buy-now first-save26, ordinary identity42 (including actual nested `serialize(receipts)` completion, raw-byte preservation, object/malformed/trailing/invalid-entry negatives), native item39/item-selector45; all sixteen prior affected source contracts pass, including source-digest22, login selectors110, ordinary storage18/receipt34 and buy-now storage20/data17/origin23. The order fixtures use genuine Woo classes with controlled insert/lifecycle/SQL boundaries; they do not establish native DB/HTTP/provider acceptance. Root owns PHP8.2 and native integration. Callback admission is unchanged; the observed shipping-label `sanitize_text_field` callback and empty nested filter remain root's separately reviewed installed cohort.
+
+Changed product manifest relative to `05d4434` (pair with Settings `4905ca2`; copy only these five Woo files):
+
+| File | SHA256 |
+| --- | --- |
+| `includes/class-wp-graphql-woocommerce.php` | `af29907dbf0429385601c2e9946f77a853fee6084b7d08975ac252eeb6cba7f0` |
+| `includes/utils/class-cart-session-checkout-input.php` | `6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761` |
+| `includes/utils/class-cart-session-buy-now.php` | `d1ca0f5767ef3779e0e634beedbe1dc0893bf39404bcdf6e68578f7ebb1a6e3c` |
+| `includes/utils/class-cart-session-lifecycle.php` | `26eb5f20e90d90d5207f6619502ca393684570e664857e8b2d74cea999b11e73` |
+| `includes/utils/class-cart-session-ordinary-checkout.php` | `68695cc6cc24dfacbaa5608c15b3a3eba0cf71542947de4162f406e290cbaf86` |
+
+
+The positive joint bridge is still pending its consequential architecture seams: early pending-order recovery before totals/address/provider work requires durable identity evidence; fresh native producer services are constructed on each delegate call and require a finite capture/use boundary. An unrelated preflight object cannot attest those later receivers. Automatic integration registration within a quote must not be inferred from shipping-provider authority. Preserve all canonical pending/complete fences and receipts while these next contracts are settled.

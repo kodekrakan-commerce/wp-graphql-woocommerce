@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__,2).'/includes/utils/class-cart-session-checkout-input.php';
 /** Genuine WC_Order/CPT wrapper/meta/item projection and ordinary storage.
  * Native insert/item completion, factory lookup, lifecycle/source admission and
  * cart/session are controlled. No native DB/HTTP/gateway acceptance. */
@@ -16,12 +17,12 @@ final class OrdinaryIdentityCart {
 }
 final class OrdinaryIdentityWC {public $session;public $cart;public $customer;public $checkout;public array $packages=[];function shipping(){return $this;}function get_packages(){return $this->packages;}}
 function get_woocommerce_currency(){return 'EUR';}
-function identity_fixture(string $total='5'):array {
+function identity_fixture(string $total='5',bool $capture=true):array {
  [$storage,$db,$persisted,$old,$data]=ordinary_receipt_fixture(false,'stripe','pending',$total);$h=WC()->session;$site=new OrdinaryIdentityWC();$site->session=$h;$site->cart=$cart=new OrdinaryIdentityCart();$cart->total=$total;$site->customer=(object)['native_customer'=>17];$site->checkout=(object)['native_checkout'=>true];HandlerContractBoundary::$woocommerce=$site;
  save_property($h,'owned_storage',$storage);$h->set('cart',[1]);$h->set('chosen_shipping_methods',[]);
  $scope=new Cart_Session_Ordinary_Checkout($h,$storage,$h->get_owned_lifecycle());save_property($h,'ordinary_checkout',$scope);
  $args=['payment_method'=>'stripe','order_comments'=>'native-note'];$scope->prepare($args);$scope->reserve(['cart'=>[1]]);
- $order=clone $persisted;$order->set_id(0);$order->init_meta_data([]);$order->apply_changes();$scope->capture($order,$args);
+ $order=clone $persisted;$order->set_id(0);$order->init_meta_data([]);$order->apply_changes();if($capture){$scope->capture($order,$args);}
  $GLOBALS['ordinary_clone_readback']=true;return [$scope,$h,$storage,$db,$order,$cart,$args];
 }
 /** Controlled native-insert acknowledgment followed by actual owner CAS/meta proof. */
@@ -29,7 +30,13 @@ function identity_bind($scope,$db,$order,bool $after=true):array {
  $scope->saving($order,$order->get_data_store());$order->set_id(91);$rows=[];foreach($order->get_meta_data() as $i=>$meta){$rows[]=(object)['meta_id'=>$i+1,'meta_key'=>$meta->key,'meta_value'=>$meta->value];}$order->init_meta_data($rows);$order->apply_changes();$GLOBALS['ordinary_native_meta']=$rows;$GLOBALS['ordinary_native_order']=$order;
  $scope->bind(91,$order);if($after){$scope->saved($order,$order->get_data_store());}return $rows;
 }
+final class OrdinaryReceiptMagicObject {function __wakeup(){++$GLOBALS['receipt_unserialize_calls'];}}
 $cases=[];
+foreach(['extra','method','note','key_order'] as $change){$cases['native ordinary create input '.$change.' rejects before first save']=function()use($change){
+ [$scope,$h,$storage,$db,$order,$cart,$data]=identity_fixture('5',false);$before=$db->ledger;
+ switch($change){case 'extra':$data['unexpected']='';break;case 'method':$data['payment_method']='cod';break;case 'note':$data['order_comments']='changed';break;case 'key_order':$data=array_reverse($data,true);break;}
+ owned_error(fn()=>$scope->capture($order,$data));owned_expect($db->ledger===$before&&$order->get_id()===0);owned_error(fn()=>$h->assert_session_ready());
+};}
 $cases['canonical zero fence and protected UUID exist before controlled native insert']=function(){[$s,$h,$storage,$db,$o]=identity_fixture();$r=$storage->read_ordinary_checkout_attempt();owned_expect($r['phase']==='pending'&&$r['order_id']===0&&$o->get_id()===0&&$o->get_meta('_wl_checkout_operation_uuid',true,'edit')===$r['operation_uuid']);};
 $cases['bound ID alone without after-save evidence cannot supply created order']=function(){[$s,$h,$storage,$db,$o]=identity_fixture();identity_bind($s,$db,$o,false);owned_error(fn()=>$s->created(91));owned_expect($storage->read_ordinary_checkout_attempt()['order_id']===91);};
 $cases['completed source save and distinct native readback retain original receiver']=function(){[$s,$h,$storage,$db,$o]=identity_fixture();identity_bind($s,$db,$o);owned_expect($s->created(91)===$o&&$s->fresh_readback()!==$o&&$storage->read_ordinary_checkout_attempt()['phase']==='pending');};
@@ -50,5 +57,16 @@ $cases['non-Stripe payable prepare holds before reservation']=function(){[$s,$h,
 $cases['selected Packlink rate holds before reservation until operation adapter exists']=function(){[$s,$h,$storage,$db,$o,$cart,$args]=identity_fixture();$rate=new WC_Shipping_Rate('packlink_shipping_method:7','Carrier',4,[],'packlink_shipping_method',7);WC()->packages=[0=>['rates'=>[$rate->get_id()=>$rate]]];$h->set('chosen_shipping_methods',[$rate->get_id()]);$fresh=new Cart_Session_Ordinary_Checkout($h,$storage,$h->get_owned_lifecycle());save_property($h,'ordinary_checkout',$fresh);$commands=$db->commands;owned_error(fn()=>$fresh->prepare($args));owned_expect($commands===$db->commands);};
 $cases['free completion requires fresh paid native state and exactly one save acknowledgment']=function(){[$s,$h,$storage,$db,$o,$cart]=identity_fixture('0');identity_bind($s,$db,$o);$s->created(91);$s->begin_phase('free',$o);$o->set_status('completed');$o->set_date_paid(time());$s->saving($o,$o->get_data_store());$o->apply_changes();$s->saved($o,$o->get_data_store());$s->finish_payment($o,['result'=>'success','redirect'=>'']);$cart->empty=true;$h->set('wl_checkout_summary_orders',[91=>hash('sha256',$o->get_order_key('edit'))]);$s->succeeded($o,['result'=>'success','redirect'=>'']);$s->complete(['wl_checkout_summary_orders'=>[91=>hash('sha256',$o->get_order_key('edit'))]],time()+1000);owned_expect($s->completed());};
 $cases['native swallowed free save cannot reuse initial saved acknowledgment']=function(){[$s,$h,$storage,$db,$o]=identity_fixture('0');identity_bind($s,$db,$o);$s->created(91);$s->begin_phase('free',$o);add_action('woocommerce_before_order_object_save',[$s,'saving'],PHP_INT_MIN,2);add_action('woocommerce_before_order_object_save',static function(){throw new Exception('Controlled post-guard native payment-save failure.');},10,0);owned_expect($o->payment_complete()===true);owned_error(fn()=>$s->finish_payment($o,['result'=>'success','redirect'=>'']));owned_expect($storage->read_ordinary_checkout_attempt()['phase']==='pending');};
+$cases['actual serialized native receipt value completes while preserving raw session bytes']=function(){
+ [$s,$h,$storage,$db,$o,$cart]=identity_fixture();identity_bind($s,$db,$o);identity_deferred($s,$h,$o);$s->succeeded($o,['result'=>'pending','redirect'=>'']);$cart->empty=true;
+ $data=['wl_checkout_summary_orders'=>serialize([91=>hash('sha256',$o->get_order_key('edit'))])];$s->complete($data,time()+1000);
+ owned_expect($s->completed()&&$storage->read_ordinary_checkout_attempt()['phase']==='complete'&&$db->rows['17']['bytes']===serialize($data));
+};
+foreach(['malformed','trailing','object','nested_object','invalid_id','invalid_hash','capacity'] as $bad){$cases['raw native receipt '.$bad.' rejects before terminal commit']=function()use($bad){
+ [$s,$h,$storage,$db,$o,$cart]=identity_fixture();identity_bind($s,$db,$o);identity_deferred($s,$h,$o);$s->succeeded($o,['result'=>'pending','redirect'=>'']);$cart->empty=true;
+ $GLOBALS['receipt_unserialize_calls']=0;$object=new OrdinaryReceiptMagicObject();
+ $raw=match($bad){'malformed'=>'a:1:{broken','trailing'=>serialize([91=>hash('sha256',$o->get_order_key('edit'))]).'extra','object'=>serialize($object),'nested_object'=>serialize([91=>hash('sha256',$o->get_order_key('edit')),92=>$object]),'invalid_id'=>serialize([0=>hash('sha256',$o->get_order_key('edit'))]),'invalid_hash'=>serialize([91=>hash('sha256',$o->get_order_key('edit')),92=>'invalid']),'capacity'=>serialize(array_fill(80,11,hash('sha256',$o->get_order_key('edit'))))};
+ $before=$db->ledger;$rows=$db->rows;owned_error(fn()=>$s->complete(['wl_checkout_summary_orders'=>$raw],time()+1000));owned_expect($db->ledger===$before&&$db->rows===$rows&&$GLOBALS['receipt_unserialize_calls']===0);
+};}
 $cases['post-response receipt drift cannot commit complete fence']=function(){[$s,$h,$storage,$db,$o,$cart]=identity_fixture();identity_bind($s,$db,$o);identity_deferred($s,$h,$o);$s->succeeded($o,['result'=>'pending','redirect'=>'']);$cart->empty=true;$commands=$db->commands;owned_error(fn()=>$s->complete([],time()+1000));owned_expect($commands===$db->commands&&$storage->read_ordinary_checkout_attempt()['phase']==='pending');};
 $fail=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $e){$fail[]=$name;fwrite(STDERR,$name.': '.get_class($e).' '.$e->getMessage().' '.$e->getFile().':'.$e->getLine()."\n");}}echo json_encode(['suite'=>'ordinary-checkout-native-identity','cases'=>count($cases),'failed'=>$fail,'php'=>PHP_VERSION,'limits'=>'Actual WC_Order/CPT wrapper/meta/read/shared item proof/storage; controlled native insert/item completion/factory/cart/lifecycle/SQL/cache. Two negatives invoke native swallowed save; positive native creation/free/gateway/HTTP require root integration.'])."\n";exit($fail?1:0);

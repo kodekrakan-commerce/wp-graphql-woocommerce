@@ -17,6 +17,7 @@ final class Cart_Session_Buy_Now {
 	private $saved = false;
 	private $save_started = false;
 	private $expected;
+	private $checkout_data;
 
 	public function __construct( QL_Session_Handler $handler, Cart_Session_Storage $storage, Cart_Session_Lifecycle $lifecycle, string $name ) {
 		$this->handler = $handler; $this->storage = $storage; $this->lifecycle = $lifecycle; $this->name = $name;
@@ -190,13 +191,22 @@ final class Cart_Session_Buy_Now {
 		return self::digest(self::receipt_order_shape($order,$keys,$keys));
 	}
 
-	public function reserve( string $attempt, string $fingerprint, array $shape ): void {
-		if ( ! $this->active || $this->record || 'woonuxt_create_buy_now_order' !== $this->name ) { $this->fail(); }
+	public function reserve( string $attempt, string $fingerprint, array $shape, array $checkout_data ): void {
+		if ( ! $this->active || $this->record || $this->checkout_data !== null || 'woonuxt_create_buy_now_order' !== $this->name ) { $this->fail(); }
+		$this->lifecycle->qualify_buy_now($this->name); $this->handler->assert_owned_scope();
+		try {$copied=Cart_Session_Checkout_Input::copy($checkout_data);} catch(\Throwable $error) {$this->fail();}
+		if (($copied['payment_method']??null)!=='stripe' || !is_array($copied['shipping_method']??null) || !array_is_list($copied['shipping_method']) || count($copied['shipping_method'])!==1 || !is_string($copied['shipping_method'][0])) {$this->fail();}
+		foreach(['billing','shipping'] as $type){foreach($shape[$type]??[] as $field=>$value){if(($copied[$type.'_'.$field]??null)!==$value){$this->fail();}}}
+		$this->checkout_data=$copied;
 		$this->expected = $shape; $this->record = $this->storage->reserve_buy_now_attempt( $attempt, $fingerprint, self::digest( $shape ) );
 	}
-	public function capture_order( $order ): void {
+	public function frozen_checkout_input(): array {
+		if (!$this->active || !$this->record || $this->checkout_data===null) {$this->fail();}
+		return $this->checkout_data;
+	}
+	public function capture_order( $order, array $data ): void {
 		if ( ! $this->protects_order() ) { $this->fail(); }
-		if ( ! $this->active || $this->order || ! $order instanceof \WC_Order || 'WC_Order' !== get_class( $order ) || 0 !== $order->get_id()
+		if ( ! $this->active || $this->order || $this->checkout_data === null || $data !== $this->checkout_data || ! $order instanceof \WC_Order || 'WC_Order' !== get_class( $order ) || 0 !== $order->get_id()
 			|| $this->order_shape( $order, array_keys( $this->expected['billing'] ), array_keys( $this->expected['shipping'] ) ) !== $this->expected ) { $this->fail(); }
 		$this->order = $order; $this->store = $order->get_data_store();
 		$this->lifecycle->qualify_checkout_pending_status();

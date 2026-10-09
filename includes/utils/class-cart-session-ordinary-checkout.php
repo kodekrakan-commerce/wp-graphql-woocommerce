@@ -5,7 +5,7 @@ namespace WPGraphQL\WooCommerce\Utils;
 final class Cart_Session_Ordinary_Checkout {
  private $handler; private $storage; private $lifecycle;
  private $cart; private $customer; private $checkout; private $owner;
- private $record; private $proof; private $fingerprint; private $order; private $store;
+ private $checkout_data; private $record; private $proof; private $fingerprint; private $order; private $store;
  private $phase='preparing'; private $saving=false; private $saved=false;
  private $save_count=0; private $phase_save_count=0; private $success=false; private $outcome; private $failed=false;
  public function __construct(QL_Session_Handler $handler,Cart_Session_Storage $storage,Cart_Session_Lifecycle $lifecycle) {
@@ -23,7 +23,8 @@ final class Cart_Session_Ordinary_Checkout {
  private static function digest(array $value): string {return hash('sha256',json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES));}
  /** Independent native cart projection before reservation or WC_Checkout creation. */
  public function prepare(array $data): void {
-  $this->boundary();if($this->phase!=='preparing'||$this->proof!==null){$this->fail();}
+  $this->boundary();if($this->phase!=='preparing'||$this->proof!==null||$this->checkout_data!==null){$this->fail();}
+  try {$this->checkout_data=Cart_Session_Checkout_Input::copy($data);} catch(\Throwable $error) {$this->fail($error);}
   if(!is_finite((float)$this->cart->get_total('edit'))||(float)$this->cart->get_total('edit')<0||((float)$this->cart->get_total('edit')>0 && ($data['payment_method']??null)!=='stripe')){$this->fail();}
   $keys=['first_name','last_name','company','address_1','address_2','city','state','postcode','country','email','phone'];
   $addresses=[];foreach(['billing','shipping'] as $type){foreach($keys as $field){$addresses[$type][$field]=(string)($data[$type.'_'.$field]??'');}}
@@ -63,8 +64,9 @@ final class Cart_Session_Ordinary_Checkout {
  }
  public function assert_creating_checkout($checkout): void {$this->boundary();if($this->phase!=='creating'||$this->order||$checkout!==$this->checkout){$this->fail();}}
 
+ public function frozen_checkout_input(): array {if($this->checkout_data===null){$this->fail();}return $this->checkout_data;}
  public function capture(\WC_Order $order,array $data): void {
-  $this->boundary();if($this->phase!=='creating'||!$this->record||$this->order||$order->get_id()!==0||get_class($order)!=='WC_Order'){$this->fail();}
+  $this->boundary();if($this->phase!=='creating'||!$this->record||$this->order||$data!==$this->checkout_data||$order->get_id()!==0||get_class($order)!=='WC_Order'){$this->fail();}
   foreach(['_wl_checkout_operation_uuid'=>$this->record['operation_uuid'],'_wl_ordinary_checkout_fingerprint'=>$this->record['fingerprint'],'_wl_ordinary_checkout_proof'=>$this->record['proof']] as $key=>$value){if($order->meta_exists($key)){$this->fail();}$order->add_meta_data($key,$value,true);}
   $this->order=$order;$this->store=$order->get_data_store();$this->assert_order($order,false);
   // Native CPT creation otherwise leaves this source's edit status blank.
@@ -108,15 +110,29 @@ final class Cart_Session_Ordinary_Checkout {
   elseif($this->phase==='free'){if(($result['result']??null)!=='success'||!$this->saved||$this->save_count!==$this->phase_save_count+1||(float)$fresh->get_total('edit')!==0.0||$fresh->needs_payment()||!$fresh->is_paid()||!$fresh->get_date_paid('edit')||$fresh->get_status('edit')!==$order->get_status('edit')){$this->fail();}}
   else{$this->fail();}$this->phase='returned';
  }
+ /** WC_Session stores each array value serialized inside its raw DATA map. */
+ private function receipts($raw): array {
+  $encoded=null;
+  if(is_string($raw)){$encoded=$raw;
+   if(strlen($raw)>4096){$this->fail();}$decoded=@unserialize($raw,['allowed_classes'=>false]);
+   if(!is_array($decoded)){$this->fail();}$raw=$decoded;
+  }
+  if(!is_array($raw)||count($raw)>10){$this->fail();}
+  foreach($raw as $id=>$hash){
+   if(!is_int($id)||$id<=0||!is_string($hash)||!preg_match('/\A[a-f0-9]{64}\z/D',$hash)||\ReflectionReference::fromArrayElement($raw,$id)!==null){$this->fail();}
+  }
+  if($encoded!==null&&serialize($raw)!==$encoded){$this->fail();}
+  return $raw;
+ }
  public function succeeded(\WC_Order $order,array $result): void {
   $this->created($order->get_id());if($this->phase!=='returned'||$this->success||$order!==$this->order){$this->fail();}$fresh=$this->fresh_readback();
   if(($result['result']??null)==='pending'){$this->assert_deferred($fresh);}elseif(($result['result']??null)!=='success'||!$fresh->is_paid()||$fresh->needs_payment()){$this->fail();}
-  $receipts=$this->handler->get('wl_checkout_summary_orders',[]);if(!is_array($receipts)||($receipts[$order->get_id()]??null)!==hash('sha256',$fresh->get_order_key('edit'))){$this->fail();}$this->success=true;$this->outcome=$result['result'];
+  $receipts=$this->receipts($this->handler->get('wl_checkout_summary_orders',[]));if(($receipts[$order->get_id()]??null)!==hash('sha256',$fresh->get_order_key('edit'))){$this->fail();}$this->success=true;$this->outcome=$result['result'];
  }
  public function complete(array $data,int $expiry): void {
   $this->boundary();if(!$this->success||$this->phase!=='returned'){$this->fail();}$fresh=$this->fresh_readback();
   if($this->outcome==='pending'){$this->assert_deferred($fresh);}elseif(!$fresh->is_paid()||$fresh->needs_payment()){$this->fail();}
-  $receipts=$data['wl_checkout_summary_orders']??null;if(!is_array($receipts)||count($receipts)>10||($receipts[$this->record['order_id']]??null)!==hash('sha256',$fresh->get_order_key('edit'))){$this->fail();}
+  $receipts=$this->receipts($data['wl_checkout_summary_orders']??null);if(($receipts[$this->record['order_id']]??null)!==hash('sha256',$fresh->get_order_key('edit'))){$this->fail();}
   if(!$this->cart->is_empty()){return;} // Non-retired deferral remains pending; never authorizes another order.
   $this->record=$this->storage->advance_ordinary_checkout($this->record,$this->record['order_id'],true,$data,$expiry);$this->phase='complete';
  }
