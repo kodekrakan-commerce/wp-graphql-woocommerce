@@ -4,7 +4,7 @@ This is the source-only implementation of the approved 2026-10-08 guest-cart app
 
 ## Public interface and failure guarantee
 
-`prepareGuestCartClaim(input:{accountRevision:String!})` returns `claimToken` (canonical 43-character base64url encoding of 32 random bytes), echoed `accountRevision`, and `expiresAt:Int` epoch seconds. Preparation requires an already admitted native guest credential and existing persisted guest row, flushes the legitimate cart, binds exact serialized DATA/expiry, and does not retire the guest. Expiry is at most ten minutes and never later than the original admitted credential expiry.
+`prepareGuestCartClaim(input:{accountRevision:String!})` returns `claimToken` (canonical 43-character base64url encoding of 32 random bytes), echoed `accountRevision`, and `expiresAt:Int` epoch seconds. Preparation requires an already admitted native guest credential, flushes and persists the legitimate cart (including an empty native snapshot), then binds exact serialized DATA/expiry without retiring the guest. An empty read alone does not create the snapshot. Expiry is at most ten minutes and never later than the original admitted credential expiry.
 
 Password `LoginInput` accepts optional `guestCartClaim` and `accountRevision`, both or neither. The final filtered native Login factory/resolver/input is captured once. OAuth start accepts an optional `guestCartClaim` reference, validates it and revision using a checked claim scope, and stores it inside the existing browser-bound one-use flow. The callback document and `OAuthProviderResponseInput` do not gain a claim bearer. The reference is exposed only from the consumed flow after native exchange and identity resolution.
 

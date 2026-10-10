@@ -13,6 +13,7 @@ namespace WPGraphQL\WooCommerce\Utils {
     final class Cart_Session_Lifecycle {
         public bool $terminal = false;
         public function qualify_ordinary_checkout(): void { \HandlerContractBoundary::event('controlled-ordinary-source-boundary'); }
+        public function preflight_shipping_configuration(): void { \HandlerContractBoundary::event('controlled-shipping-configuration-boundary'); }
         /** This component explicitly has no active Pack bootstrap or positive adapter authority. */
         public function begin_packlink_scope(string $mode,?string $uuid,?array $input,bool $scratch=false): ?Cart_Session_Packlink_Scope { \HandlerContractBoundary::event('controlled-packlink-bootstrap-absent');return null; }
         public function packlink_scope(): ?Cart_Session_Packlink_Scope {return null;}

@@ -970,7 +970,10 @@ class QL_Session_Handler extends WC_Session_Handler {
 		if ($this->admitted_user_id !== 0 || !$this->_has_token || !is_int($this->login_claim_credential_expiry) || $this->login_claim_credential_expiry <= time()) { throw new Cart_Session_Error(Cart_Session_Error::INVALID); }
 		Cart_Session_Login_Claim::revision($input['accountRevision'] ?? null);
         $this->begin_hydration_prelude('claim');try{$this->end_hydration_prelude();}catch(\Throwable $error){$this->fail_checkout_order($error);}
-		$this->owned_lifecycle->flush_login_claim_cart(); $this->save_data();
+		$this->owned_lifecycle->flush_login_claim_cart();
+		// WooCommerce clears empty cart fields, but a claim still needs a persisted source snapshot.
+		$this->mark_dirty();
+		$this->save_data();
 		$result=$this->owned_storage->prepare_login_claim($input['accountRevision'],$this->login_claim_credential_expiry,(int)get_current_blog_id());
 		$this->owned_operation->finish_claim_preparation(); return $result;
 	}
