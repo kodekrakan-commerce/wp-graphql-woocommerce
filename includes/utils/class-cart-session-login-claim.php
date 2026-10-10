@@ -18,6 +18,16 @@ final class Cart_Session_Login_Claim {
 			|| !$handler instanceof QL_Session_Handler || get_class($handler) !== QL_Session_Handler::class) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
 		$handler->authenticated_login_claim();
 	}
+	/** Only the native password-claim caller may clear the flag recreated by wp_login. */
+	public static function complete_authenticated_login(\WP_User $user,int $original_user,int $site): void {
+		$caller=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,2)[1] ?? [];
+		$handler=\WC()->session;
+		if (($caller['class'] ?? null)!==\WPGraphQL\Login\Auth\Auth::class || ($caller['function'] ?? null)!=='login_after_flow'
+			|| get_class($user)!=='WP_User' || !is_int($user->ID) || $original_user<=0 || $user->ID!==$original_user
+			|| get_current_user_id()!==$original_user || $site<=0 || (int)get_current_blog_id()!==$site
+			|| !$handler instanceof QL_Session_Handler || get_class($handler)!==QL_Session_Handler::class) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
+		$handler->complete_authenticated_login_claim($original_user,$site);
+	}
 	public static function validate_provider_start(string $token,string $revision): void {
 		self::revision($revision);
 		$sources=defined('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT') ? WOOGRAPHQL_CART_SESSION_SOURCE_COHORT : [];

@@ -984,6 +984,20 @@ class QL_Session_Handler extends WC_Session_Handler {
 		try { $this->owned_storage->claim_login_cart($frame['claim']['token'],$frame['claim']['revision'],$frame['user']->ID,(int)get_current_blog_id()); }
 		finally { $this->owned_lifecycle->end_login_claim_reads(); }
 	}
+	public function complete_authenticated_login_claim(int $user,int $site): void {
+		$caller=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,2)[1] ?? [];
+		try {
+			if (($caller['class'] ?? null)!==Cart_Session_Login_Claim::class || ($caller['function'] ?? null)!=='complete_authenticated_login'
+				|| !$this->graphql_mode || $this->graphql_options || !$this->auth_detached || !$this->owned_finalized || $this->owned_discarded
+				|| $this->session_failure!==null || !$this->owned_storage || !$this->owned_lifecycle || $this->admitted_user_id!==0
+				|| $user<=0 || get_current_user_id()!==$user || (int)get_current_blog_id()!==$site) { throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE); }
+			$this->qualify_login_claim_boundary();
+			$this->owned_storage->complete_authenticated_login_claim($user,$site);
+		} catch (\Throwable $error) {
+			$this->latch_owned_failure();
+			throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);
+		}
+	}
 
 	public function detach_for_auth() {
 		$this->assert_session_ready();

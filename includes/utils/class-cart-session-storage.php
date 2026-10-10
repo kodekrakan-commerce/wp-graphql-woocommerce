@@ -829,6 +829,37 @@ final class Cart_Session_Storage {
 		// release receipt because the driver intentionally recognizes one handle.
 		$this->handle=$destination->handle; $this->state='released'; $this->assert_response_available();
 	}
+	/** Post-login flag cleanup; the native gate has already completed the durable claim. */
+	public function complete_authenticated_login_claim(int $user,int $site): void {
+		$destination=null;
+		try {
+			$caller=debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS,2)[1] ?? [];
+			if (($caller['class'] ?? null)!==QL_Session_Handler::class || ($caller['function'] ?? null)!=='complete_authenticated_login_claim'
+				|| $this->state!=='released' || $this->user_id!==0 || $user<=0 || get_current_user_id()!==$user
+				|| $site<=0 || (int)get_current_blog_id()!==$site) { $this->fail(); }
+			$this->assert_response_available();
+			$destination=new self((string)$user,$this->table,$user);
+			$destination->handle=$this->driver->begin_owned_scope([$this->tuple_hash((string)$user)],5);
+			$destination->state='active'; $destination->assert_owned();
+			$destination->require_login_claim_cutover($site); $destination->qualify_login_claim_tables();
+			$flag='_woocommerce_load_saved_cart_after_login'; $meta=$destination->login_meta_snapshot($site);
+			if (isset($meta[$flag]) && $meta[$flag]['value']!=='1') { $destination->fail(); }
+			if (isset($meta[$flag])) {
+				$destination->transfer_command('START TRANSACTION',[],0);
+				$destination->transfer_command('DELETE FROM %i WHERE umeta_id = %d AND user_id = %d AND BINARY meta_value = BINARY %s AND meta_key = %s',[$this->driver->usermeta,$meta[$flag]['id'],$user,'1',$flag],1);
+				$destination->transfer_command('COMMIT',[],0);
+			}
+			unset($meta[$flag]);
+			if ($destination->login_meta_snapshot($site)!==$meta) { $destination->fail(); }
+			$destination->evict_key($user,'user_meta');
+			$destination->seal(); $destination->release(); $this->adopt_login_claim_response_scope($destination);
+		} catch (\Throwable $error) {
+			// The cart claim is already committed; cleanup failure never means preservation.
+			$this->failed=true;
+			if ($destination) { $destination->transfer_failure(); }
+			$this->fail();
+		}
+	}
 	/** Separate login merge; never relax the fresh-account checkout transfer primitive. */
 	public function claim_login_cart(string $token,string $revision,int $user,int $site): void {
 		$destination=null; $transaction=false; $commit_attempted=false;

@@ -1,4 +1,11 @@
 <?php
+namespace WPGraphQL\WooCommerce\Utils {
+ /** Controlled native handler caller; actual post-login storage remains under test. */
+ final class QL_Session_Handler {
+  function complete_authenticated_login_claim($storage,int $user,int $site):void {$storage->complete_authenticated_login_claim($user,$site);}
+ }
+}
+namespace {
 require_once dirname(__DIR__,2).'/includes/utils/class-cart-session-checkout-input.php';
 require_once dirname(__DIR__,2).'/includes/utils/class-cart-session-checkout-identity.php';
 /** Real storage and claim helper; controlled SQL/locks/cache, no DB or site bootstrap. */
@@ -8,6 +15,7 @@ define('ABSPATH',__DIR__.'/');define('DB_NAME','offline_login_claim');define('WC
 require $mu.'/database/interface-owned-scope-driver.php';require $gql.'/vendor/autoload.php';require __DIR__.'/cart-session-storage-fixtures.php';require $wc.'/src/Caching/CacheNameSpaceTrait.php';require $wc.'/includes/class-wc-cache-helper.php';
 require dirname(__DIR__,2).'/includes/utils/class-cart-session-error.php';require dirname(__DIR__,2).'/includes/utils/class-cart-session-login-claim.php';require dirname(__DIR__,2).'/includes/utils/class-cart-session-storage.php';
 function get_current_blog_id(){return 1;}
+function get_current_user_id(){return $GLOBALS['claim_current_user'] ?? 0;}
 const CLAIM_REV='11111111-1111-4111-8111-111111111111';
 const CLAIM_READY='{"schema":1,"kind":"login_claim_buy_now_cutover","site":1,"inventory_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ready":true}';
 define('WOOGRAPHQL_LOGIN_CLAIM_CUTOVER_SHA256',hash('sha256',CLAIM_READY));
@@ -39,7 +47,7 @@ final class LoginClaimDatabase implements \WLCommerce\Database\Owned_Scope_Drive
    case 'session-cas':if(($this->pending['rows'][$a[3]] ?? null)!==['bytes'=>$a[4],'expiry'=>$a[5]]){$result=0;break;}$this->pending['rows'][$a[3]]=['bytes'=>$a[1],'expiry'=>$a[2]];break;
    case 'meta-insert':$id=count($this->pending['meta'])+1;$this->pending['meta'][$id]=['umeta_id'=>$id,'user_id'=>$a[1],'meta_key'=>$a[2],'meta_value'=>$a[3]];break;
    case 'meta-cas':$r=$this->pending['meta'][$a[2]] ?? null;if(!$r||$r['user_id']!==$a[3]||$r['meta_value']!==$a[4]){$result=0;break;}$result=$r['meta_value']===$a[1]?0:1;$this->pending['meta'][$a[2]]['meta_value']=$a[1];break;
-   case 'meta-delete':$r=$this->pending['meta'][$a[1]] ?? null;if(!$r||$r['user_id']!==$a[2]||$r['meta_value']!==$a[3]){$result=0;break;}unset($this->pending['meta'][$a[1]]);break;
+   case 'meta-delete':$r=$this->pending['meta'][$a[1]] ?? null;if(!$r||$r['user_id']!==$a[2]||$r['meta_value']!==$a[3]||(isset($a[4])&&$r['meta_key']!==$a[4])){$result=0;break;}unset($this->pending['meta'][$a[1]]);break;
   }
   if($this->fault===$label&&$this->effect){throw new RuntimeException('Unknown write acknowledgement');}return $result;
  }
@@ -49,7 +57,13 @@ function claim_hash($id):string {$in='';foreach([DB_NAME,'wp_woocommerce_session
 function claim_fixture():array {storage_fixture();$GLOBALS['wpdb']=$db=new LoginClaimDatabase;$db->ledger['wl_login_claim_buy_now_cutover_v1']=['value'=>CLAIM_READY,'autoload'=>'no'];$id=str_repeat('a',32);$db->rows[$id]=['bytes'=>serialize(['cart'=>serialize([]),'customer'=>'guest-only','shipping_for_package_0'=>'guest-cache']),'expiry'=>time()+1000];$s=new Cart_Session_Storage($id,'wp_woocommerce_sessions');$s->acquire();$p=$s->prepare_login_claim(CLAIM_REV,time()+900,1);$s->seal();$s->release();return [$s,$db,$id,$p];}
 function claim_snapshot($db):array{return [$db->rows,$db->ledger,$db->meta];}
 function claim_error(callable $f,string $code):void {try{$f();}catch(\GraphQL\Error\ProvidesExtensions $e){storage_expect($e->getExtensions()===['code'=>$code]);return;}throw new RuntimeException('Missing typed refusal');}
+function claim_complete($s,int $user=17,int $site=1):void {(new \WPGraphQL\WooCommerce\Utils\QL_Session_Handler)->complete_authenticated_login_claim($s,$user,$site);}
+function claimed_fixture():array {[$s,$db,$id,$p]=claim_fixture();$s->claim_login_cart($p['claimToken'],CLAIM_REV,17,1);$GLOBALS['claim_current_user']=17;return [$s,$db,$id,$p];}
 $cases=[];
+foreach([false,true] as $present){$cases['post-login cleanup '.($present?'native flag':'verified absence').' preserves all committed cart and ledger bytes']=function()use($present){[$s,$db]=claimed_fixture();$before=claim_snapshot($db);if($present){$db->meta[2]=['umeta_id'=>2,'user_id'=>17,'meta_key'=>'_woocommerce_load_saved_cart_after_login','meta_value'=>'1'];}$commands=count($db->commands);claim_complete($s);$s->assert_response_available();storage_expect(claim_snapshot($db)===$before&&count($db->grants)===4&&$db->grants[3]===[claim_hash('17')]&&array_slice($db->commands,$commands)===($present?['start','meta-delete','commit']:[]));};}
+foreach(['duplicate','unexpected','current-user','site','dirty-receipt','outside-caller'] as $case){$cases['post-login '.$case.' is unavailable before any cleanup writes']=function()use($case){[$s,$db]=claimed_fixture();$db->meta[2]=['umeta_id'=>2,'user_id'=>17,'meta_key'=>'_woocommerce_load_saved_cart_after_login','meta_value'=>'1'];if($case==='duplicate'){$db->meta[3]=$db->meta[2];$db->meta[3]['umeta_id']=3;}if($case==='unexpected'){$db->meta[2]['meta_value']='yes';}if($case==='current-user'){$GLOBALS['claim_current_user']=18;}if($case==='dirty-receipt'){$db->failed=true;}$before=claim_snapshot($db);$commands=$db->commands;claim_error(fn()=>$case==='outside-caller'?$s->complete_authenticated_login_claim(17,1):claim_complete($s,17,$case==='site'?2:1),'WL_CART_SESSION_UNAVAILABLE');storage_expect($before===claim_snapshot($db)&&$commands===$db->commands);};}
+foreach(['meta-delete','commit'] as $phase){$cases['post-login unknown '.$phase.' retains committed claim and never signals preservation']=function()use($phase){[$s,$db]=claimed_fixture();$db->meta[2]=['umeta_id'=>2,'user_id'=>17,'meta_key'=>'_woocommerce_load_saved_cart_after_login','meta_value'=>'1'];$before=[$db->rows,$db->ledger];$db->fault=$phase;$db->effect=true;claim_error(fn()=>claim_complete($s),'WL_CART_SESSION_UNAVAILABLE');storage_expect([$db->rows,$db->ledger]===$before);};}
+$cases['post-login metadata drift on verification is unavailable']=function(){[$s,$db]=claimed_fixture();$db->meta[2]=['umeta_id'=>2,'user_id'=>17,'meta_key'=>'_woocommerce_load_saved_cart_after_login','meta_value'=>'1'];$seen=0;$db->on_read=function($db)use(&$seen){$q=end($db->prepared);if(str_contains($q[0],'SELECT umeta_id')&&++$seen===2){$db->meta[2]=['umeta_id'=>2,'user_id'=>17,'meta_key'=>'_woocommerce_load_saved_cart_after_login','meta_value'=>'1'];}};claim_error(fn()=>claim_complete($s),'WL_CART_SESSION_UNAVAILABLE');};
 $cases['preparation token binds exact persisted native DATA expiry revision without retirement']=function(){[$s,$db,$id,$p]=claim_fixture();storage_expect(strlen($p['claimToken'])===43&&$p['accountRevision']===CLAIM_REV&&$p['expiresAt']<=time()+600&&!isset($db->ledger['wl_cart_retired_v1_'.claim_hash($id)]));$s->assert_response_available();};
 $cases['empty carts commit session persistent meta claim and retirement atomically']=function(){[$s,$db,$id,$p]=claim_fixture();$s->claim_login_cart($p['claimToken'],CLAIM_REV,17,1);$s->assert_response_available();$account=unserialize($db->rows['17']['bytes']);storage_expect(unserialize($account['cart'])===[]&&!isset($account['customer'])&&!isset($account['shipping_for_package_0']));$key='wl_guest_cart_claim_v1_'.hash('sha256',$p['claimToken']);storage_expect(json_decode($db->ledger[$key]['value'],true)['phase']==='claimed'&&isset($db->ledger['wl_cart_retired_v1_'.claim_hash($id)]));storage_expect(count($db->grants)===3&&$db->grants[2]===array_values(array_unique($db->grants[2]))&&$db->grants[2]===($sort=(function($v){sort($v,SORT_STRING);return $v;})($db->grants[2])));};
 $cases['destination profile unrelated session exact and calculated caches removed']=function(){[$s,$db,$id,$p]=claim_fixture();$db->rows['17']=['bytes'=>serialize(['cart'=>serialize([]),'customer'=>'account-profile','unrelated'=>['kept'=>true],'cart_totals'=>'stale','shipping_for_package_0'=>'stale']),'expiry'=>time()+200];$s->claim_login_cart($p['claimToken'],CLAIM_REV,17,1);$data=unserialize($db->rows['17']['bytes']);storage_expect($data['customer']==='account-profile'&&$data['unrelated']===['kept'=>true]&&!isset($data['cart_totals'],$data['shipping_for_package_0']));};
@@ -75,3 +89,4 @@ foreach(['source','destination'] as $side){foreach([0,91] as $orderId){$cases['s
  $before=claim_snapshot($db);claim_error(fn()=>$s->claim_login_cart($p['claimToken'],CLAIM_REV,17,1),'WL_GUEST_CART_CLAIM_PRESERVED');storage_expect($before===claim_snapshot($db));
 };}}
 $fail=[];foreach($cases as $name=>$f){try{$f();}catch(Throwable $e){$fail[]=$name;fwrite(STDERR,$name.': '.get_class($e).' '.$e->getMessage().' '.$e->getFile().':'.$e->getLine()."\n");}}echo json_encode(['suite'=>'login-claim-storage','cases'=>count($cases),'failed'=>$fail,'php'=>PHP_VERSION,'limits'=>'Actual storage/helper/capability/cache helper; controlled SQL/locks/cache. No DB/native HTTP acceptance.'])."\n";exit($fail?1:0);
+}
