@@ -843,9 +843,17 @@ final class Cart_Session_Lifecycle {
 
     /** Called solely by the captured native GraphQL construction callback. */
     public function defer_cart_hydration(): void {
-        $this->assert_objects();$this->qualified_source(\WPGraphQL\WooCommerce\WooCommerce::class);
+        $this->cohort(false);$this->qualified_source(\WPGraphQL\WooCommerce\WooCommerce::class);
         $frame=null;foreach(debug_backtrace(DEBUG_BACKTRACE_PROVIDE_OBJECT,32) as $f){if(($f['class']??null)===\WPGraphQL\WooCommerce\WooCommerce::class&&($f['function']??null)==='initialize_session_and_cart'){$frame=$f;}}
         if(!$frame||$this->cart_hydration!==null||current_filter()!=='init_graphql_request'){$this->reject();}
+        try{$this->assert_objects();}
+        catch(Cart_Session_Error $error){
+            if(['code'=>Cart_Session_Error::INVALID]!==$error->getExtensions()){throw $error;}
+            // WC construction precedes Router's execution catch. Keep a rejected
+            // credential unhydrated for the existing request/field guards;
+            // unavailable storage must still fail at this boundary.
+            $this->handler->assert_response_available();return;
+        }
         $this->qualified_source(Cart_Session_Hydration::class);$this->qualified_source('WC_Shipping');
         $this->cart_hydration=new Cart_Session_Hydration($this,$this->handler,$this->cart,$this->cart_session,$this->customer);
     }

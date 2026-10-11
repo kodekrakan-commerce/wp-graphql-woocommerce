@@ -6,18 +6,22 @@
  * Configure WL_WORDPRESS_SOURCE, WL_WOOCOMMERCE_SOURCE, WL_WPGRAPHQL_SOURCE,
  * WL_MU_PLUGINS_SOURCE. Native subprocesses permit real emit/exit/shutdown.
  * --cli-only skips the localhost server; it does not claim HTTP header proof.
+ * Bootstrap cases use actual WooGraphQL construction/hydration with controlled
+ * wc_load_cart/WC objects; current owner pins replace historical composed pins.
  */
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
 const INTEGRATION_STORAGE_PINS=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Input'=>'6e2649ef432fe8391566743386a40139a8235ac69cc08aff5421f232a1dd1761',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
- 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'f3d2586fe265147699c0fa68516b0f201b150ad2a4764973dbdd1a2c9f39eeb4'
+ 'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'cbe69f48b7a91ea25e5652de887a9522aa92cf00350d588cd88e384e80ef3401'
 ];
-const INTEGRATION_FIXTURE_SHA = 'c50b6ca40e74ec1d5611f21aee4f34779c7e2065783ee33adb200a880f13b1eb';
-const INTEGRATION_ADAPTER_SHA = 'e4df9c28db47763cc9805ad3421a835bafc601a4d71af475ff598cf0ebdca24c';
-const INTEGRATION_LIFECYCLE_SHA = 'e57a901b9a0f7de3d61d2c0d25fd9febbe6eb839bf97366ed5bb14266902385c';
-const INTEGRATION_HANDLER_SHA = '382e3e07a9d32bfe95187e4b8fe3baf1ab04756e36f8dffffda60c6945406a75';
+const INTEGRATION_FIXTURE_SHA = '14d19d3b7e45828bbe723cf2065ecd87f955b8f36aefe3d6194d3370235315f4';
+const INTEGRATION_ADAPTER_SHA = 'fb623f0e4125bfb21efea49a2912c5924ad372e4a58d54b9a91e5cd72b3cdca6';
+const INTEGRATION_LIFECYCLE_SHA = '3d5c17aab9c583e1b5d836e803324e0d5b22439c1efc226798c2dcc62d33f593';
+const INTEGRATION_HANDLER_SHA = '4a0c068b73f7b14d72a1a4bf97b66def75ecf6953c654f3c499386b034323d0f';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
+const INTEGRATION_WOOCOMMERCE_SHA = 'ad4acfcb6874eb31980b1993a0c98d433de495c69723a22726c651dcc2f9f1fd';
+const INTEGRATION_HYDRATION_SHA = '07f9678d24ad9e39337df06299ca1f9a3c0c6b6deea1e99701587abe762b49ac';
 putenv('WL_INTEGRATION_STORAGE_PINS='.json_encode(INTEGRATION_STORAGE_PINS));
 $owner = dirname( __DIR__, 2 ); $endpoint = __DIR__ . '/cart-session-lifecycle-integration-fixture.php';
 $source_files = [ 'handler' => $owner . '/includes/utils/class-ql-session-handler.php', 'fixture' => $endpoint, 'adapter' => __DIR__ . '/cart-session-owned-handler-fixtures.php' ];
@@ -28,6 +32,10 @@ foreach ( [ 'WL_WORDPRESS_SOURCE' => '/wp-includes/plugin.php', 'WL_WOOCOMMERCE_
 	if ( ! is_file( rtrim( getenv( $input ) ?: '', '/' ) . $file ) ) { fwrite( STDERR, "Configure genuine integration source environment inputs.\n" ); exit( 2 ); }
 }
 foreach ( [ 'operation' => 'class-cart-session-operation.php', 'lifecycle' => 'class-cart-session-lifecycle.php', 'HTTP' => 'class-cart-session-http-boundary.php', 'storage' => 'class-cart-session-storage.php' ] as $name => $file ) { $source_files[$name] = $owner . '/includes/utils/' . $file; }
+$source_files['WooCommerce'] = $owner . '/includes/class-woocommerce.php'; $source_files['hydration'] = $owner . '/includes/utils/class-cart-session-hydration.php';
+foreach (['WooCommerce'=>INTEGRATION_WOOCOMMERCE_SHA,'hydration'=>INTEGRATION_HYDRATION_SHA] as $name=>$hash) {
+    if (!hash_equals($hash,hash_file('sha256',$source_files[$name]))) { fwrite(STDERR,"Reviewed construction source differs.\n"); exit(2); }
+}
 $wp = rtrim( getenv( 'WL_WORDPRESS_SOURCE' ), '/' ); $gql = rtrim( getenv( 'WL_WPGRAPHQL_SOURCE' ), '/' );
 $source_files['WP_Hook'] = $wp . '/wp-includes/class-wp-hook.php'; $source_files['plugin.php'] = $wp . '/wp-includes/plugin.php';
 $source_files['InstrumentSchema'] = $gql . '/src/Utils/InstrumentSchema.php'; $source_files['WPMutationType'] = $gql . '/src/Type/WPMutationType.php'; $source_files['AppContext'] = $gql . '/src/AppContext.php';
@@ -35,9 +43,10 @@ $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Execu
 if ( ! hash_equals( INTEGRATION_RESULT_SHA, hash_file( 'sha256', $source_files['ExecutionResult'] ) ) ) { fwrite( STDERR, "Reviewed native ExecutionResult source differs.\n" ); exit( 2 ); }
 $source_before = array_map( fn( $file ) => hash_file( 'sha256', $file ), $source_files );
 putenv( 'WL_INTEGRATION_FIXTURE_SHA=' . INTEGRATION_FIXTURE_SHA ); putenv( 'WL_INTEGRATION_ADAPTER_SHA=' . INTEGRATION_ADAPTER_SHA ); putenv( 'WL_INTEGRATION_HANDLER_SHA=' . INTEGRATION_HANDLER_SHA );
-putenv('WL_INTEGRATION_OPERATION_SHA=4920ed4aa9af9e61f1dc1ac4d0225467b527e75d33930e5fa47af979e7d0eddc');
+putenv('WL_INTEGRATION_OPERATION_SHA=3ac1f0a1714559d420c22843a08521c726f9edd8c7e1ae641c48e3bc4885185e');
 putenv( 'WL_INTEGRATION_RESULT_SHA=' . INTEGRATION_RESULT_SHA );
 putenv( 'WL_INTEGRATION_LIFECYCLE_SHA=' . INTEGRATION_LIFECYCLE_SHA );
+putenv('WL_INTEGRATION_WOOCOMMERCE_SHA='.INTEGRATION_WOOCOMMERCE_SHA); putenv('WL_INTEGRATION_HYDRATION_SHA='.INTEGRATION_HYDRATION_SHA);
 if ( ! hash_equals( INTEGRATION_LIFECYCLE_SHA, hash_file( 'sha256', $source_files['lifecycle'] ) ) ) { fwrite( STDERR, "Fixed lifecycle source differs.\n" ); exit( 2 ); }
 $total = 0; $failures = 0;
 function integration_expect( $condition ) { if ( ! $condition ) { throw new RuntimeException( 'Sanitized composed integration assertion failed.' ); } }
@@ -82,6 +91,44 @@ foreach ( ['guest','token'] as $credential ) {
             integration_expect(!in_array('begin',$state['calls'],true) && 0===$state['session_reads'] && 0===$state['marker_reads'] && 0===$state['writes']);
         });
     }
+}
+foreach (['malformed','expired','retirement','creation'] as $credential) {
+    integration_case('actual GraphQL construction defers rejected '.$credential.' to request and field guards',function() use($credential) {
+        [$response,$state]=integration_child('bootstrap-'.$credential);
+        integration_expect(true===$response['returned'] && null===$response['bootstrap_code']);
+        integration_expect('WL_CART_SESSION_INVALID'===$response['request_code'] && 'WL_CART_SESSION_INVALID'===$response['field_code']);
+        integration_expect(false===$response['hydration_present'] && false===$response['token_prepared'] && true===$response['cart_header_preserved'] && 0===$response['actor']);
+        integration_bootstrap_no_effects($state);
+        integration_expect(0===$state['session_reads'] && (in_array($credential,['retirement','creation'],true)?2:0)===$state['marker_reads']);
+        integration_expect(false===$state['cart_session_enabled'] && !in_array('callback.bootstrap_cart',$state['events'],true));
+    });
+}
+foreach (['malformed-source','malformed-callback','malformed-key','malformed-caller','malformed-filter','malformed-occupied','retirement-storage','creation-replacement','valid-transition'] as $fault) {
+    integration_case('actual GraphQL construction fails closed for '.$fault,function() use($fault) {
+        [$response,$state]=integration_child('bootstrap-'.$fault);
+        integration_expect(false===$response['returned'] && ('valid-transition'===$fault?'WL_CART_SESSION_TRANSITION_INVALID':'WL_CART_SESSION_UNAVAILABLE')===$response['bootstrap_code']);
+        integration_expect(null===$response['request_code'] && null===$response['field_code'] && false===$response['token_prepared']);
+        integration_expect(('malformed-occupied'===$fault)===$response['hydration_present'] && true===$response['cart_header_preserved'] && 0===$response['actor']);
+        integration_bootstrap_no_effects($state);
+        // Transition rejection follows valid admission/read; sticky INVALID is
+        // intentionally never replaced by a later transition rejection.
+        integration_expect(!in_array('unadmitted.callback',$state['events'],true) && ('valid-transition'===$fault?1:0)===$state['session_reads']);
+        if ('valid-transition'===$fault) { integration_expect(true===$state['cart_session_enabled'] && 3===$state['marker_reads']); }
+    });
+}
+foreach (['guest','token','account'] as $credential) {
+    integration_case('actual GraphQL construction preserves deferred valid '.$credential.' hydration',function() use($credential) {
+        [$response,$state]=integration_child('bootstrap-valid-'.$credential);
+        integration_expect(true===$response['returned'] && null===$response['bootstrap_code'] && null===$response['request_code'] && null===$response['field_code']);
+        integration_expect(true===$response['hydration_present'] && 'deferred'===$response['hydration_state'] && true===$response['cart_header_preserved']);
+        integration_expect(('account'===$credential?17:0)===$response['actor'] && true===$state['cart_session_enabled'] && false===$state['rejection']);
+        integration_bootstrap_no_effects($state);
+    });
+}
+function integration_bootstrap_no_effects($state) {
+    integration_expect(true===$state['creation_order'] && true===$state['terminal'] && 0===$state['writes'] && true===$state['row_preserved'] && true===$state['markers_preserved']);
+    integration_expect(1===count(array_filter($state['events'],fn($event)=>'controlled.wc_load_cart'===$event)));
+    foreach(['cart.set_session','cart.persistent','cart.cookies','cart.calculate','db-write','timestamp-write','cache-write','cookie-emitted','token-built'] as $event){integration_expect(!in_array($event,$state['events'],true));}
 }
 integration_case( 'unadmitted synthetic cart callback cannot produce data, token or flush', function () {
 	[ $response, $state ] = integration_child( 'ordinary-success' );

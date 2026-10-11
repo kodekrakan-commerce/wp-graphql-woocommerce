@@ -7,6 +7,8 @@
  * No site bootstrap, native SQL, durable orders, payment or installed-state proof.
  * Controlled read-only Query response cases test real prepared tokens and terminal
  * cleanup; they do not admit native cart/customer mutations or substitute for them.
+ * Bootstrap cases invoke the actual WooGraphQL construction callback through
+ * init_graphql_request, with a controlled wc_load_cart factory and WC objects.
  */
 namespace WPGraphQL\WooCommerce\Data\Mutation {
 	final class Checkout_Mutation { public static function is_registration_required() { return false; } }
@@ -75,6 +77,8 @@ namespace {
 	}
 	final class WC_Cart {
 		public $session;
+		// Only the placeholder snapshot consumed by the actual hydration constructor.
+		public $cart_contents=[], $removed_cart_contents=[], $applied_coupons=[], $coupon_applied_count=[], $cart_session_data=[], $shipping_methods=[], $has_calculated_shipping=false, $totals=[], $cart_context='shortcode', $default_totals=[];
 		public function __construct() { $this->session = new WC_Cart_Session( $this ); add_action( 'woocommerce_add_to_cart', [ $this, 'calculate_totals' ], 20, 0 ); }
 		public function calculate_totals() { integration_event( 'cart.calculate' ); }
 	}
@@ -98,6 +102,31 @@ namespace {
 			do_action( 'woocommerce_set_cart_cookies', true );
 		}
 	}
+	final class WC_Shipping {}
+	final class WC_Product_Factory {}
+	/** Controlled WC singleton/factory; no native WooCommerce bootstrap claim. */
+	final class Integration_WC {
+		public $session=null, $customer=null, $cart=null, $product_factory;
+		private $shipping;
+		public function __construct() { $this->product_factory=new WC_Product_Factory(); $this->shipping=new WC_Shipping(); }
+		public function shipping() { return $this->shipping; }
+	}
+	function wc_load_cart(): void {
+		integration_event('controlled.wc_load_cart');
+		WC()->session=$GLOBALS['integration_bootstrap_handler']; WC()->session->init();
+		WC()->customer=new WC_Customer(); WC()->cart=new WC_Cart();
+		$case=$GLOBALS['integration_current_case']; $life=WC()->session->get_owned_lifecycle();
+		// Faults are injected after controlled construction, at the real defer entry.
+		if (str_ends_with($case,'-callback')) { add_filter('graphql_mutation_input','integration_unadmitted_callback'); }
+		if (str_ends_with($case,'-storage')) { $GLOBALS['integration_db']->report_failed=true; }
+		if (str_ends_with($case,'-replacement')) { $GLOBALS['wpdb']=new HandlerContractDatabase(); }
+		if (str_ends_with($case,'-transition')) { WC()->session->reject_cart_operation(); }
+		if (str_ends_with($case,'-occupied')) { (new ReflectionProperty($life,'cart_hydration'))->setValue($life,(new ReflectionClass(\WPGraphQL\WooCommerce\Utils\Cart_Session_Hydration::class))->newInstanceWithoutConstructor()); }
+	}
+	function integration_unadmitted_callback($value) { integration_event('unadmitted.callback'); return $value; }
+	function integration_bootstrap_wrong_caller(): void { wc_load_cart(); WC()->session->get_owned_lifecycle()->defer_cart_hydration(); }
+	$case = 'cli' === PHP_SAPI ? ( $argv[1] ?? '' ) : ( $_GET['case'] ?? '' );
+	$bootstrap_case = str_starts_with($case,'bootstrap-');
 	$owner = dirname( __DIR__, 2 );
 	$wp = rtrim( getenv( 'WL_WORDPRESS_SOURCE' ) ?: '', '/' );
 	$wc = rtrim( getenv( 'WL_WOOCOMMERCE_SOURCE' ) ?: '', '/' );
@@ -110,7 +139,7 @@ namespace {
 	require __DIR__ . '/cart-session-owned-handler-fixtures.php';
 	define( 'ABSPATH', __DIR__ . '/' ); define( 'COOKIEHASH', 'synthetic-owned-contract' ); define( 'DB_NAME', 'offline_synthetic_contract' );
 	define( 'WC_SESSION_CACHE_GROUP', 'woocommerce_sessions' ); define( 'MINUTE_IN_SECONDS', 60 );
-	define( 'GRAPHQL_WOOCOMMERCE_SECRET_KEY', str_repeat( 'k', 32 ) );
+	define( 'GRAPHQL_WOOCOMMERCE_SECRET_KEY', 'bootstrap-malformed-key'===$case ? 'short' : str_repeat( 'k', 32 ) );
 	foreach ( [ '/vendor/autoload.php', '/includes/abstracts/abstract-wc-session.php', '/includes/class-wc-session-handler.php', '/src/Caching/CacheNameSpaceTrait.php', '/includes/class-wc-cache-helper.php' ] as $file ) { require $wc . $file; }
 	require $gql . '/vendor/autoload.php';
 	require $gql . '/src/AppContext.php';
@@ -118,6 +147,7 @@ namespace {
 	require $gql . '/src/Type/WPMutationType.php';
 	require $owner . '/vendor/autoload.php';
 	foreach ( [ 'class-cart-session-checkout-input.php', 'class-cart-session-checkout-identity.php', 'class-cart-session-error.php', 'class-cart-session-operation.php', 'class-cart-session-storage.php', 'class-session-transaction-manager.php', 'class-cart-session-http-boundary.php', 'class-cart-session-lifecycle.php', 'class-ql-session-handler.php' ] as $file ) { require $owner . '/includes/utils/' . $file; }
+	if ($bootstrap_case) { require $owner.'/includes/class-woocommerce.php'; require $owner.'/includes/utils/class-cart-session-hydration.php'; }
 
 	use WPGraphQL\WooCommerce\Utils\QL_Session_Handler;
 	use WPGraphQL\WooCommerce\Vendor\Firebase\JWT\JWT;
@@ -130,7 +160,6 @@ namespace {
 		public function __construct( $name, $callback ) { $this->mutation_name = in_array($name,['login','logout','refreshToken'],true) ? ucfirst($name) : $name; $this->config = [ 'mutateAndGetPayload' => $callback ]; }
 		public function resolver() { return $this->get_resolver(); }
 	}
-	$case = 'cli' === PHP_SAPI ? ( $argv[1] ?? '' ) : ( $_GET['case'] ?? '' );
 	$refresh_case = str_starts_with($case,'refresh-');
 	if ($refresh_case) { require __DIR__.'/cart-session-native-refresh-fixtures.php'; }
 	$native_result_case = str_starts_with( $case, 'native-rejection' );
@@ -142,10 +171,11 @@ namespace {
 	$GLOBALS['integration_discarded_serialize_calls'] = 0;
 	HandlerContractBoundary::$user = 0; HandlerContractBoundary::$graphql = true;
 	HandlerContractBoundary::$cache = [ WC_SESSION_CACHE_GROUP . ':wc_' . WC_SESSION_CACHE_GROUP . '_cache_prefix' => 'fixed-prefix' ];
-	HandlerContractBoundary::$woocommerce = (object) [ 'session' => null, 'customer' => null, 'cart' => null ];
+	HandlerContractBoundary::$woocommerce = $bootstrap_case ? new Integration_WC() : (object) [ 'session' => null, 'customer' => null, 'cart' => null ];
 	$GLOBALS['wpdb'] = $db = new HandlerContractDatabase(); $_SERVER['REQUEST_METHOD'] = 'POST';
 	$id = str_repeat( 'a', 32 ); HandlerContractBoundary::$rows[ $id ] = [ 'cart' => 'authoritative-synthetic' ];
 	$marker_case = 1 === preg_match( '/\Amarker-(retirement|creation)-(present|missing|replacement|uncertain)\z/D', $case, $marker_parts );
+	if ($bootstrap_case && preg_match('/\Abootstrap-(retirement|creation)(?:-(storage|replacement))?\z/D',$case,$bootstrap_marker)) { $marker_case=true; $marker_parts=['',$bootstrap_marker[1],'present']; }
 	$GLOBALS['integration_marker_case'] = $marker_case;
 	if ( $marker_case ) {
 		$tuple = ''; foreach ( [ DB_NAME, 'contract_woocommerce_sessions', $id ] as $part ) { $tuple .= strlen( $part ) . ':' . $part; } $hash = hash( 'sha256', $tuple );
@@ -160,8 +190,13 @@ namespace {
 		HandlerContractBoundary::$markers['wl_cart_retired_v1_'.$hash]=json_encode(['schema'=>1,'kind'=>'checkout_guest_retirement','source_tuple_sha256'=>$hash,'destination_tuple_sha256'=>str_repeat('c',64),'operation_uuid'=>'11111111-1111-4111-8111-111111111111'],JSON_THROW_ON_ERROR);
 	}
 	$original_row = HandlerContractBoundary::$rows[$id] ?? null; $original_markers = HandlerContractBoundary::$markers;
-	$token = JWT::encode( [ 'iss' => get_bloginfo( 'url' ), 'iat' => time()-2, 'nbf' => time()-2, 'exp' => time()+172800, 'data' => [ 'customer_id' => $id ] ], GRAPHQL_WOOCOMMERCE_SECRET_KEY, 'HS256' );
+	// Fixture signing must succeed even when the handler's configured key is invalid.
+	$token = JWT::encode( [ 'iss' => get_bloginfo( 'url' ), 'iat' => time()-2, 'nbf' => time()-2, 'exp' => time()+172800, 'data' => [ 'customer_id' => $id ] ], str_repeat('k',32), 'HS256' );
 	$_SERVER['HTTP_WOOCOMMERCE_SESSION'] = 'Session ' . $token;
+	if ($bootstrap_case && str_starts_with($case,'bootstrap-malformed')) { $_SERVER['HTTP_WOOCOMMERCE_SESSION']='Session invalid'; }
+	if ('bootstrap-expired'===$case) { $_SERVER['HTTP_WOOCOMMERCE_SESSION']='Session '.JWT::encode(['iss'=>get_bloginfo('url'),'iat'=>time()-3600,'nbf'=>time()-3600,'exp'=>time()-60,'data'=>['customer_id'=>$id]],GRAPHQL_WOOCOMMERCE_SECRET_KEY,'HS256'); }
+	if ('bootstrap-valid-guest'===$case) { unset($_SERVER['HTTP_WOOCOMMERCE_SESSION']); }
+	if ('bootstrap-valid-account'===$case) { HandlerContractBoundary::$user=17; HandlerContractBoundary::$rows['17']=['cart'=>'account-placeholder']; $_SERVER['HTTP_WOOCOMMERCE_SESSION']='Session '.JWT::encode(['iss'=>get_bloginfo('url'),'iat'=>time()-2,'nbf'=>time()-2,'exp'=>time()+172800,'data'=>['customer_id'=>'17']],GRAPHQL_WOOCOMMERCE_SECRET_KEY,'HS256'); }
 	$fixture_hash = getenv( 'WL_INTEGRATION_FIXTURE_SHA' );
 	$source_cohort = [
 		'WP_Hook' => 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e',
@@ -174,6 +209,9 @@ namespace {
 		\GraphQL\Executor\ExecutionResult::class => 'native-rejection-source' === $case ? str_repeat( '0', 64 ) : getenv( 'WL_INTEGRATION_RESULT_SHA' ),
 	];
 	$source_cohort += json_decode(getenv('WL_INTEGRATION_STORAGE_PINS'),true);
+	if ($bootstrap_case) {
+		$source_cohort += [\WPGraphQL\WooCommerce\WooCommerce::class=>'bootstrap-malformed-source'===$case ? str_repeat('0',64) : getenv('WL_INTEGRATION_WOOCOMMERCE_SHA'), \WPGraphQL\WooCommerce\Utils\Cart_Session_Hydration::class=>getenv('WL_INTEGRATION_HYDRATION_SHA'),'WC_Shipping'=>$fixture_hash];
+	}
 	if ($refresh_case) { $source_cohort += refresh_source_fault($case,$GLOBALS['refresh_sources']); }
 	define('WOOGRAPHQL_CART_SESSION_SOURCE_COHORT',$source_cohort);
 	$callback_cohort = [[ 'hook'=>'graphql_mutation_input','kind'=>'function','function'=>'integration_trusted_input','priority'=>10,'accepted_args'=>4,'stable_registry'=>true,'nonstreaming'=>true,'sha256'=>$fixture_hash ]];
@@ -222,6 +260,25 @@ namespace {
 		$handler->get_owned_lifecycle()->cleanup();
 		while ( ob_get_level() ) { ob_end_clean(); } restore_exception_handler();
 		echo json_encode( [ 'ready'=>$ready, 'code'=>$code ] ); exit;
+	}
+	if ($bootstrap_case) {
+		$GLOBALS['integration_bootstrap_handler']=$handler; $GLOBALS['integration_current_case']=$case; $GLOBALS['integration_db']=$db;
+		$hook='bootstrap-malformed-filter'===$case ? 'wrong_graphql_request' : 'init_graphql_request';
+		$callback='bootstrap-malformed-caller'===$case ? 'integration_bootstrap_wrong_caller' : [\WPGraphQL\WooCommerce\WooCommerce::class,'initialize_session_and_cart'];
+		$header_before=$_SERVER['HTTP_WOOCOMMERCE_SESSION']??null;
+		add_action($hook,$callback); $bootstrap_code=null; $returned=false; $request_code=null; $field_code=null;
+		try { do_action($hook); $returned=true; } catch (\GraphQL\Error\UserError $error) { $bootstrap_code=$error->getExtensions()['code']??null; }
+		$life=$handler->get_owned_lifecycle(); $hydration=(new ReflectionProperty($life,'cart_hydration'))->getValue($life);
+		if ($returned && $handler->has_session_rejection()) {
+			try { do_action('do_graphql_request'); } catch (\GraphQL\Error\UserError $error) { $request_code=$error->getExtensions()['code']??null; }
+			$schema=BuildSchema::build('type Query { cart: String }');
+			$schema->getQueryType()->getField('cart')->resolveFn=static function(){integration_event('callback.bootstrap_cart');return 'must-not-publish';};
+			InstrumentSchema::instrument_resolvers($schema->getQueryType(),'Query');
+			$context=(new ReflectionClass(\WPGraphQL\AppContext::class))->newInstanceWithoutConstructor();
+			$result=GraphQL::executeQuery($schema,'{ cart }',null,$context)->toArray(); $field_code=$result['errors'][0]['extensions']['code']??null;
+		}
+		$out=['returned'=>$returned,'bootstrap_code'=>$bootstrap_code,'request_code'=>$request_code,'field_code'=>$field_code,'hydration_present'=>null!==$hydration,'hydration_state'=>$hydration && !str_ends_with($case,'-occupied') ? (new ReflectionProperty($hydration,'state'))->getValue($hydration) : null,'token_prepared'=>(new ReflectionProperty($handler,'token_prepared'))->getValue($handler),'actor'=>get_current_user_id(),'cart_header_preserved'=>($_SERVER['HTTP_WOOCOMMERCE_SESSION']??null)===$header_before];
+		$life->cleanup(); while(ob_get_level()){ob_end_clean();} restore_exception_handler(); echo json_encode($out); exit;
 	}
 	$handler->init(); if ( ! $marker_case && 'refresh-invalid-cart'!==$case ) { $handler->assert_session_ready(); }
 	WC()->customer = new WC_Customer(); $cart = new WC_Cart(); WC()->cart = $cart;
