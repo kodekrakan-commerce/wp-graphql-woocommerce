@@ -358,6 +358,16 @@ final class Cart_Session_Storage {
 		}
 	}
 
+	/** Passive evidence only: never assert live ownership or touch a connection. */
+	public function has_aborted_owned_scope(): bool {
+		if ( 'aborted' !== $this->state || ! $this->failed || ! is_object( $this->handle )
+			|| ! $this->driver instanceof Owned_Scope_Driver ) { return false; }
+		try {
+			$failure = $this->driver->get_failure_state( $this->handle );
+			return 'failed' === ( $failure['state'] ?? null ) && true === ( $failure['failed'] ?? null );
+		} catch ( \Throwable $error ) { return false; }
+	}
+
 	/** Trusted-caller storage primitive, dormant until T2 supplies one-use authority. */
 	private function tuple_hash( $identity ) {
 		$input = '';

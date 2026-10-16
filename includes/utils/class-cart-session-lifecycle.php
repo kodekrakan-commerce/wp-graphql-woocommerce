@@ -177,6 +177,7 @@ final class Cart_Session_Lifecycle {
 	private $auth_error;
 	private $auth_status;
 	private $manifest = [];
+	private $abort_shutdown_callbacks;
 	private $sources;
 	private $receivers = [];
 	private $frozen;
@@ -379,7 +380,61 @@ final class Cart_Session_Lifecycle {
 			if ( ! $method->isPublic() || $method->isStatic() ) { $this->reject(); }
 			$driver->qualify_stable_callback( 'all', $callback, $expected );
 			if ( ( $GLOBALS['wpdb'] ?? null ) !== $driver ) { $this->reject(); }
+			$this->capture_abort_shutdown_callbacks();
 		} catch ( \Throwable $error ) { $this->reject(); }
+	}
+
+	/** Optional finite maintenance policy, captured before any owned acquisition. */
+	private function capture_abort_shutdown_callbacks(): void {
+		$class = 'Automattic\\WooCommerce\\Internal\\BatchProcessing\\BatchProcessingController';
+		$captured = [];
+		foreach ( $this->manifest as $index => $record ) {
+			if ( ! is_array( $record ) || ! array_key_exists( 'skip_after_owned_abort', $record ) ) { continue; }
+			if ( true !== $record['skip_after_owned_abort'] || 'shutdown' !== ( $record['hook'] ?? null )
+				|| 10 !== ( $record['priority'] ?? null ) || 1 !== ( $record['accepted_args'] ?? null )
+				|| 'closure' !== ( $record['kind'] ?? null ) || $class !== ( $record['scope'] ?? null )
+				|| $class !== ( $record['receiver_class'] ?? null ) || [] !== $captured ) { $this->reject(); }
+			foreach ( $this->manifest as $other_index => $other ) {
+				if ( $other_index === $index || ! is_array( $other ) ) { continue; }
+				$identity = [ 'hook', 'priority', 'accepted_args', 'kind', 'start', 'end', 'scope', 'receiver_class' ];
+				foreach ( $identity as $key ) { if ( ( $other[$key] ?? null ) !== ( $record[$key] ?? null ) ) { continue 2; } }
+				$this->reject();
+			}
+			$this->qualified_source( $class );
+			if ( ( $this->sources[$class] ?? null ) !== ( $record['sha256'] ?? null ) ) { $this->reject(); }
+			$registry = $GLOBALS['wp_filter']['shutdown'] ?? null;
+			if ( ! $registry instanceof \WP_Hook || \WP_Hook::class !== get_class( $registry ) ) { $this->reject(); }
+			$matches = 0;
+			foreach ( $registry->callbacks[10] ?? [] as $id => $entry ) {
+				$callback = $entry['function'] ?? null;
+				if ( ! $callback instanceof \Closure || 1 !== ( $entry['accepted_args'] ?? null ) ) { continue; }
+				$reflection = new \ReflectionFunction( $callback );
+				$receiver = $reflection->getClosureThis();
+				if ( $reflection->getStartLine() !== ( $record['start'] ?? null ) || $reflection->getEndLine() !== ( $record['end'] ?? null )
+					|| ( $reflection->getClosureScopeClass() ? $reflection->getClosureScopeClass()->getName() : null ) !== $class
+					|| ! is_object( $receiver ) || get_class( $receiver ) !== $class ) { continue; }
+				if ( ++$matches > 1 || $reflection->isStatic() || 0 !== $reflection->getNumberOfParameters() ) { $this->reject(); }
+				$descriptor = null;
+				$digests = null;
+				if ( ! $this->qualified_callback( 'shutdown', $callback, 10, 1, $digests, $descriptor ) || $index !== $descriptor['index'] ) { $this->reject(); }
+				$captured[] = [ $index, $record, $registry, $id, $entry, $descriptor['binding'] ];
+			}
+			if ( 1 !== count( $captured ) ) { $this->reject(); }
+		}
+		if ( null !== $this->abort_shutdown_callbacks && $this->abort_shutdown_callbacks !== $captured ) { $this->reject(); }
+		$this->abort_shutdown_callbacks = $captured;
+	}
+
+	/** Never discover or adopt callbacks on failure; drift leaves the guard closed. */
+	private function retire_aborted_shutdown_callbacks(): void {
+		if ( ! $this->abort_shutdown_callbacks || ! $this->handler->has_aborted_owned_scope() ) { return; }
+		foreach ( $this->abort_shutdown_callbacks as [ $index, $record, $registry, $id, $entry, $binding ] ) {
+			$class = $record['receiver_class'];
+			if ( ( $this->manifest[$index] ?? null ) !== $record || ( $this->sources[$class] ?? null ) !== $record['sha256']
+				|| ( $this->receivers[$index] ?? null ) !== $binding || ( $GLOBALS['wp_filter']['shutdown'] ?? null ) !== $registry
+				|| ( $registry->callbacks[10][$id] ?? null ) !== $entry ) { continue; }
+			if ( remove_action( 'shutdown', $entry['function'], 10 ) ) { $this->retire_frozen_writer( 'shutdown', $registry, 10, $id, $entry ); }
+		}
 	}
 
 	/** Reappend only owned terminals before dispatch, then bind the ordered cohort. */
@@ -1590,7 +1645,10 @@ final class Cart_Session_Lifecycle {
 	/** Must run before any accepted account callback; old authority is discarded. */
 	public function cleanup(): void {
 		$this->close_writers();
-		try { $this->handler->discard_owned_scope(); }
+		try {
+			$this->handler->discard_owned_scope();
+			$this->retire_aborted_shutdown_callbacks();
+		}
 		finally { $this->terminal = true; }
 	}
 

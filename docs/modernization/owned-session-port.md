@@ -164,3 +164,51 @@ wrong parameter source and late admitted-callback additions. Its application
 schema is controlled; the owning M8 record separately establishes native HTTP
 introspection and fresh frontend consumption. This source checkpoint alone is
 not production/new-store release clearance.
+
+### Reviewed maintenance after an owned abort (2026-10-16)
+
+An explicit callback record may opt the native WooCommerce
+`Automattic\WooCommerce\Internal\BatchProcessing\BatchProcessingController`
+shutdown closure into `skip_after_owned_abort: true`. This finite policy accepts
+only a bound, zero-parameter closure at shutdown priority10/accepted_args1, with
+the usual exact location, receiver, source hash, stable-registry and nonstreaming
+checks. The same externally reviewed source pin must also appear in the source
+cohort. Conflicting declarations, duplicate native receivers, malformed opt-ins
+and unavailable callbacks reject before acquisition. No callback or source is
+discovered and trusted from runtime inventory.
+
+The lifecycle captures that exact registry object, entry, closure, receiver and
+manifest record during driver qualification, before storage acquisition. After
+discard, it retires only the unchanged captured entry when the original storage
+successfully aborted and the original opaque handle passively reports driver
+state `failed` with `failed === true`. This evidence check issues no SQL, live
+ownership assertion, connection probe or reconnect and never consults a replaced
+global driver. Missing or refused evidence leaves the callback registered. Clean
+release, retirement and no-owned paths preserve native maintenance; unrelated
+shutdown callbacks remain registered. The failed driver continues to reject SQL.
+Profiles without this explicit opt-in retain their existing behavior.
+
+The focused abort-shutdown contract uses actual handler/storage/lifecycle,
+WordPress dispatcher, native Woo constructor/shutdown closure and guarded driver.
+An explicit reflection seam supplies a synthetic grant without a connection;
+logger and Action Scheduler lookup are controlled boundaries. Its37cases pass on
+host PHP8.4.11 with zero skips, including ambiguous declarations, replaced
+receiver/registry/entry/profile/source, original-handle refusal and continued SQL
+rejection. Native PHP8.2.34 also passes the37abort controls,57lifecycle controls
+and52composed CLI controls against frozen source bytes. These remain component
+evidence with the stated seams.
+
+A separate isolated native HTTP check sent one deliberately invalid cart query,
+without checkout, payment or a new order. The normal lifecycle acquired and
+aborted its real database scope; the captured maintenance callback was absent at
+shutdown. A post-shutdown diagnostic `SELECT 1` remained refused with the query
+count unchanged and the driver still failed. No new PHP error-log bytes appeared;
+a retained notice does not establish arbitrary clean-shutdown compatibility.
+All57non-options tables and schema remained exact; only two routine numeric
+cache/outage expiries advanced, with their row IDs/autoload unchanged. Order15,
+cart, stock, local mail and cutover stayed exact. Temporary source/profile/config
+were restored and owned services stopped. The M8 owner retains complete receipts
+and SQL snapshots under `qualification/m8-v87-20261016/fresh-shutdown-*.json`.
+This verifies the named abort shutdown path with explicit fresh-profile opt-in,
+not Composer consumption, all other profiles, or the original request's primary
+failure. The original stack and failed journey remain preserved.

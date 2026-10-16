@@ -1175,6 +1175,13 @@ class QL_Session_Handler extends WC_Session_Handler {
 		return $this->owned_lifecycle;
 	}
 
+	/** Cleanup may inspect only the original storage's passive abort evidence. */
+	public function has_aborted_owned_scope(): bool {
+		return $this->graphql_mode && ! $this->graphql_options && ! $this->owned_finalized
+			&& $this->owned_discarded && $this->owned_storage instanceof Cart_Session_Storage
+			&& $this->owned_storage->has_aborted_owned_scope();
+	}
+
 	public function is_cart_operation_callback( $hook, $callback, $priority, $arguments ): bool {
 		if ( null === $this->owned_operation || ! is_int( $priority ) || ! is_int( $arguments ) ) { return false; }
         if($hook==='graphql_pre_resolve_field'&&$priority===PHP_INT_MAX&&$arguments===9&&$callback===[$this->owned_operation,'pre_resolve']){return true;}
