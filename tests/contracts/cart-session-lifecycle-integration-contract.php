@@ -15,9 +15,9 @@ const INTEGRATION_STORAGE_PINS=[
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Checkout_Identity'=>'29f3ac171647ad42874a177c17eb56faabc232cee98ce07930c4d1cdc88d8b18',
  'WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Storage'=>'cbe69f48b7a91ea25e5652de887a9522aa92cf00350d588cd88e384e80ef3401'
 ];
-const INTEGRATION_FIXTURE_SHA = '14d19d3b7e45828bbe723cf2065ecd87f955b8f36aefe3d6194d3370235315f4';
+const INTEGRATION_FIXTURE_SHA = 'fdf064ee2c01a7d1958c1139ea91bb97a8d93e33befcc9c2c77d51069abaada2';
 const INTEGRATION_ADAPTER_SHA = 'fb623f0e4125bfb21efea49a2912c5924ad372e4a58d54b9a91e5cd72b3cdca6';
-const INTEGRATION_LIFECYCLE_SHA = '3d5c17aab9c583e1b5d836e803324e0d5b22439c1efc226798c2dcc62d33f593';
+const INTEGRATION_LIFECYCLE_SHA = '669126f90d785466565b27368208f7cb464468d26bc7e0c280e9be837c0b2d9d';
 const INTEGRATION_HANDLER_SHA = '4a0c068b73f7b14d72a1a4bf97b66def75ecf6953c654f3c499386b034323d0f';
 const INTEGRATION_RESULT_SHA = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 const INTEGRATION_WOOCOMMERCE_SHA = 'ad4acfcb6874eb31980b1993a0c98d433de495c69723a22726c651dcc2f9f1fd';
@@ -37,6 +37,10 @@ foreach (['WooCommerce'=>INTEGRATION_WOOCOMMERCE_SHA,'hydration'=>INTEGRATION_HY
     if (!hash_equals($hash,hash_file('sha256',$source_files[$name]))) { fwrite(STDERR,"Reviewed construction source differs.\n"); exit(2); }
 }
 $wp = rtrim( getenv( 'WL_WORDPRESS_SOURCE' ), '/' ); $gql = rtrim( getenv( 'WL_WPGRAPHQL_SOURCE' ), '/' );
+$source_files['WPGraphQL'] = $gql . '/src/WPGraphQL.php';
+$source_files['OperationParams'] = $gql . '/vendor/webonyx/graphql-php/src/Server/OperationParams.php';
+if ( ! hash_equals( 'c0b9e23bf6b125fce8a338a1848d6763b373a6a5291412b0cfe63a00414fc52b', hash_file( 'sha256', $source_files['OperationParams'] ) ) ) { fwrite( STDERR, "Reviewed native request parameters differ.\n" ); exit( 2 ); }
+if ( ! hash_equals( '4190187a6b46b630089014c7da77f4965374ce5153f052e6f963f9d3cd00c71a', hash_file( 'sha256', $source_files['WPGraphQL'] ) ) ) { fwrite( STDERR, "Reviewed native schema getter differs.\n" ); exit( 2 ); }
 $source_files['WP_Hook'] = $wp . '/wp-includes/class-wp-hook.php'; $source_files['plugin.php'] = $wp . '/wp-includes/plugin.php';
 $source_files['InstrumentSchema'] = $gql . '/src/Utils/InstrumentSchema.php'; $source_files['WPMutationType'] = $gql . '/src/Type/WPMutationType.php'; $source_files['AppContext'] = $gql . '/src/AppContext.php';
 $source_files['ExecutionResult'] = $gql . '/vendor/webonyx/graphql-php/src/Executor/ExecutionResult.php';

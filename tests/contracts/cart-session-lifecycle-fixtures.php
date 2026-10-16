@@ -47,6 +47,11 @@ namespace {
 	require $wp . '/wp-includes/plugin.php';
 	require $wp . '/wp-includes/class-wp-error.php';
 	require $gql . '/vendor/autoload.php';
+	// Genuine getter, with schema construction outside this controlled boundary.
+	require $gql . '/src/WPGraphQL.php';
+	( new \ReflectionProperty( 'WPGraphQL', 'instance' ) )->setValue( null, ( new \ReflectionClass( 'WPGraphQL' ) )->newInstanceWithoutConstructor() );
+	$request_params = \GraphQL\Server\OperationParams::create( [ 'query' => 'query Controlled { __typename }' ] );
+	( new \ReflectionProperty( 'WPGraphQL', 'schema' ) )->setValue( null, new \stdClass() );
 	require $mu . '/database/class-owned-scope-error.php';
 	require $owner . '/includes/utils/class-cart-session-error.php';
 	require $owner . '/includes/utils/class-cart-session-operation.php';
@@ -202,7 +207,7 @@ namespace {
 	}
 	define( 'WOOGRAPHQL_CART_SESSION_CALLBACK_COHORT', $manifest );
 	$fixture_hash = getenv( 'WL_LIFECYCLE_FIXTURE_SHA' );
-	$sources = [ 'WP_Hook' => 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e' ];
+	$sources = [ 'WPGraphQL' => '4190187a6b46b630089014c7da77f4965374ce5153f052e6f963f9d3cd00c71a', \GraphQL\Server\OperationParams::class => 'c0b9e23bf6b125fce8a338a1848d6763b373a6a5291412b0cfe63a00414fc52b', 'WP_Hook' => 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e' ];
 	$sources['GraphQL\\Executor\\ExecutionResult'] = '899f37cf608b43eddba734604ba301e178b02f7bf12edf0b8b920b4053435fd9';
 	foreach ( [ 'WPGraphQL\\Router', 'WC_Customer', 'WC_Cart', 'WC_Cart_Session', 'WC_Payment_Gateways', QL_Session_Handler::class ] as $class ) { $sources[ $class ] = $fixture_hash; }
 	if ( 'source-wrong' === $case ) { $sources['WC_Customer'] = str_repeat( '0', 64 ); }
@@ -234,7 +239,7 @@ namespace {
 	if ( 'second-cart-coupon-receiver' === $case ) { new WC_Cart(); }
 	if ( 'rearmed-max' === $case ) { add_filter( 'graphql_process_http_request_response', 'lifecycle_known_response', PHP_INT_MAX, 1 ); }
 	if ( 'auth-detached' === $case ) { $handler->detached = true; $handler->owned = false; }
-	do_action( 'do_graphql_request' );
+	do_action( 'do_graphql_request', $request_params->query, $request_params->operation, $request_params->variables, $request_params );
 	if ( str_starts_with( $case, 'headless-cookie-' ) ) {
 		$headless = rtrim( getenv( 'WL_HEADLESS_LOGIN_SOURCE' ) ?: '', '/' );
 		$file = $headless . '/src/Auth/AuthCookie.php';

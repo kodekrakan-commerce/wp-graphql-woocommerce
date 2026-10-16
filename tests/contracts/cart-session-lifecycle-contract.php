@@ -7,7 +7,7 @@
  * Set WL_WORDPRESS_SOURCE, WL_WPGRAPHQL_SOURCE, WL_MU_PLUGINS_SOURCE. PHP8.2+.
  */
 error_reporting( E_ALL ); ini_set( 'display_errors', '0' ); ini_set( 'log_errors', '0' );
-const LIFECYCLE_FIXTURE_SHA = '10eba42b0d0c583c38c556f2bbfbd48629f192707010799285589c8afe5817dc';
+const LIFECYCLE_FIXTURE_SHA = 'cef3fc04a7d1dcbcb3c6a977f4a537e61c83bff3351c9f808e6c552bbdac6091';
 const LIFECYCLE_WP_HOOK_SHA = 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e';
 $endpoint = __DIR__ . '/cart-session-lifecycle-fixtures.php';
 $owner = dirname( __DIR__, 2 );
@@ -15,6 +15,8 @@ $wp = rtrim( getenv( 'WL_WORDPRESS_SOURCE' ) ?: '', '/' );
 $gql = rtrim( getenv( 'WL_WPGRAPHQL_SOURCE' ) ?: '', '/' );
 $mu = rtrim( getenv( 'WL_MU_PLUGINS_SOURCE' ) ?: '', '/' );
 if ( ! is_file( $wp . '/wp-includes/plugin.php' ) || ! is_file( $gql . '/vendor/autoload.php' ) || ! is_file( $mu . '/database/class-owned-scope-error.php' )
+	|| ! hash_equals( '4190187a6b46b630089014c7da77f4965374ce5153f052e6f963f9d3cd00c71a', hash_file( 'sha256', $gql . '/src/WPGraphQL.php' ) )
+	|| ! hash_equals( 'c0b9e23bf6b125fce8a338a1848d6763b373a6a5291412b0cfe63a00414fc52b', hash_file( 'sha256', $gql . '/vendor/webonyx/graphql-php/src/Server/OperationParams.php' ) )
 	|| ! hash_equals( LIFECYCLE_FIXTURE_SHA, hash_file( 'sha256', $endpoint ) )
 	|| ! hash_equals( LIFECYCLE_WP_HOOK_SHA, hash_file( 'sha256', $wp . '/wp-includes/class-wp-hook.php' ) ) ) {
 	fwrite( STDERR, "Configure genuine source inputs; the reviewed fixture/WP_Hook hashes must match.\n" ); exit( 2 );

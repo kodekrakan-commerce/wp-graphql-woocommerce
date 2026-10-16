@@ -307,7 +307,7 @@ final class Cart_Session_Lifecycle {
 		add_filter( 'woocommerce_cart_session_initialize', [ $this, 'capture_cart_session' ], PHP_INT_MAX, 2 );
 		add_filter( 'woocommerce_cart_ready_to_calc_shipping', [ $this, 'buy_now_shipping_ready' ], PHP_INT_MAX, 1 );
 		add_action( 'woocommerce_before_customer_object_save', [ $this, 'buy_now_customer_saving' ], PHP_INT_MAX, 1 );
-		add_action( 'do_graphql_request', [ $this, 'guard_request' ], PHP_INT_MIN, 0 );
+		add_action( 'do_graphql_request', [ $this, 'guard_request' ], PHP_INT_MIN, 4 );
 		add_action( 'wp_loaded', [ $this, 'guard_created_objects' ], PHP_INT_MIN, 0 );
 		add_action( 'woocommerce_init', [ $this, 'guard_created_objects' ], PHP_INT_MAX, 0 );
 		add_filter( 'graphql_authentication_error_status_code', [ $this, 'capture_auth_error' ], PHP_INT_MAX, 2 );
@@ -744,9 +744,16 @@ final class Cart_Session_Lifecycle {
 	}
 
 	/** This entry runs before resolvers, but all-hook stability is qualified separately. */
-	public function guard_request(): void {
+	public function guard_request( ?string $query = null, ?string $operation = null, ?array $variables = null, $params = null ): void {
 		$this->cohort( false );
 		if ( null === $this->frozen ) {
+			$this->qualified_source( 'WPGraphQL' );
+			$this->qualified_source( \GraphQL\Server\OperationParams::class );
+			if ( ! $params instanceof \GraphQL\Server\OperationParams || \GraphQL\Server\OperationParams::class !== get_class( $params ) ) { $this->reject(); }
+			// The native priority-10 classification must precede this early schema creation too.
+			\WPGraphQL::instance()->introspection_check( $query, $operation, $variables, $params );
+			// Schema/settings initialization can register native callbacks; finish it before freezing.
+			\WPGraphQL::get_schema();
 			$this->qualified_source( 'WC_Payment_Gateways' );
 			// Native gateway constructors register callbacks; load them before freezing the registry.
 			$gateways = \WC_Payment_Gateways::instance();

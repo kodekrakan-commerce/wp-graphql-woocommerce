@@ -142,3 +142,25 @@ the focused host run passes513cases. The independent source-contract review
 found no actionable defects in the digest change or its new controls.
 These are source-component results, not installed WordPress/DB/HTTP acceptance
 or proof of a checkout latency cause. Parent owns native PHP8.2 binding/timing.
+
+### Fresh schema bootstrap and introspection (2026-10-16)
+
+Before freezing the callback registry, the request guard now completes native
+WPGraphQL introspection classification and schema initialization, then the existing
+gateway initialization. A fresh HPOS settings schema can load WordPress admin
+filters and its already-admitted new-user pointer callback; registering it after
+freeze correctly failed closed. Calling the schema getter before native
+introspection classification instead omitted eagerly registered variation types
+from introspection, so the guard receives the native four request arguments and
+classifies them before the early getter. The normal native classifier remains.
+
+The integration profile must additionally pin `GraphQL\Server\OperationParams`
+to the exact selected defining source. First initialization rejects absent or
+subclass parameter objects. Independent source/callback qualification and late
+registry-drift rejection are unchanged; no new callback is admitted by this fix.
+The focused seventeen-case native-forwarding regression passes on PHP8.4 and
+PHP8.2, including introspection aliases, ordinary string literals, stale flags,
+wrong parameter source and late admitted-callback additions. Its application
+schema is controlled; the owning M8 record separately establishes native HTTP
+introspection and fresh frontend consumption. This source checkpoint alone is
+not production/new-store release clearance.

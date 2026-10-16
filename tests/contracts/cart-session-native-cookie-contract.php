@@ -4,7 +4,7 @@
  * settings and Woo objects are controlled substitutes. CLI only: no bootstrap,
  * SQL, HTTP or credential delivery proof. */
 error_reporting(E_ALL); ini_set('display_errors','0'); ini_set('log_errors','0');
-const COOKIE_CALLER_FIXTURE_SHA = 'e50b7c5865f4a660c5a269d35ab753d6942751a79709588e35b616cfdc19e7d9';
+const COOKIE_CALLER_FIXTURE_SHA = 'cef3fc04a7d1dcbcb3c6a977f4a537e61c83bff3351c9f808e6c552bbdac6091';
 const HEADLESS_COOKIE_SOURCE_SHA = '46e9dcd140183c147649804ad72900d335dd7c9c4af255a97c1827a80ad4a10a';
 $fixture=__DIR__.'/cart-session-lifecycle-fixtures.php';
 if(!hash_equals(COOKIE_CALLER_FIXTURE_SHA,hash_file('sha256',$fixture))){fwrite(STDERR,"Controlled native-caller fixture differs.\n");exit(2);}

@@ -142,6 +142,11 @@ namespace {
 	define( 'GRAPHQL_WOOCOMMERCE_SECRET_KEY', 'bootstrap-malformed-key'===$case ? 'short' : str_repeat( 'k', 32 ) );
 	foreach ( [ '/vendor/autoload.php', '/includes/abstracts/abstract-wc-session.php', '/includes/class-wc-session-handler.php', '/src/Caching/CacheNameSpaceTrait.php', '/includes/class-wc-cache-helper.php' ] as $file ) { require $wc . $file; }
 	require $gql . '/vendor/autoload.php';
+	// Genuine getter, with schema construction outside this controlled boundary.
+	require $gql . '/src/WPGraphQL.php';
+	( new \ReflectionProperty( 'WPGraphQL', 'instance' ) )->setValue( null, ( new \ReflectionClass( 'WPGraphQL' ) )->newInstanceWithoutConstructor() );
+	$request_params = \GraphQL\Server\OperationParams::create( [ 'query' => 'query Controlled { __typename }' ] );
+	( new \ReflectionProperty( 'WPGraphQL', 'schema' ) )->setValue( null, new \stdClass() );
 	require $gql . '/src/AppContext.php';
 	require $gql . '/src/Utils/InstrumentSchema.php';
 	require $gql . '/src/Type/WPMutationType.php';
@@ -199,6 +204,7 @@ namespace {
 	if ('bootstrap-valid-account'===$case) { HandlerContractBoundary::$user=17; HandlerContractBoundary::$rows['17']=['cart'=>'account-placeholder']; $_SERVER['HTTP_WOOCOMMERCE_SESSION']='Session '.JWT::encode(['iss'=>get_bloginfo('url'),'iat'=>time()-2,'nbf'=>time()-2,'exp'=>time()+172800,'data'=>['customer_id'=>'17']],GRAPHQL_WOOCOMMERCE_SECRET_KEY,'HS256'); }
 	$fixture_hash = getenv( 'WL_INTEGRATION_FIXTURE_SHA' );
 	$source_cohort = [
+		'WPGraphQL' => '4190187a6b46b630089014c7da77f4965374ce5153f052e6f963f9d3cd00c71a', \GraphQL\Server\OperationParams::class => 'c0b9e23bf6b125fce8a338a1848d6763b373a6a5291412b0cfe63a00414fc52b',
 		'WP_Hook' => 'b839c0e5672246bca8db1ab781ec8835f7732f253c375a237cbf6ec536e8d12e',
 		'WPGraphQL\\Router' => getenv( 'WL_INTEGRATION_ADAPTER_SHA' ),
 		'WC_Customer' => $fixture_hash, 'WC_Cart' => $fixture_hash, 'WC_Cart_Session' => $fixture_hash, 'WC_Payment_Gateways' => $fixture_hash,
@@ -270,7 +276,7 @@ namespace {
 		try { do_action($hook); $returned=true; } catch (\GraphQL\Error\UserError $error) { $bootstrap_code=$error->getExtensions()['code']??null; }
 		$life=$handler->get_owned_lifecycle(); $hydration=(new ReflectionProperty($life,'cart_hydration'))->getValue($life);
 		if ($returned && $handler->has_session_rejection()) {
-			try { do_action('do_graphql_request'); } catch (\GraphQL\Error\UserError $error) { $request_code=$error->getExtensions()['code']??null; }
+			try { do_action('do_graphql_request',$request_params->query,$request_params->operation,$request_params->variables,$request_params); } catch (\GraphQL\Error\UserError $error) { $request_code=$error->getExtensions()['code']??null; }
 			$schema=BuildSchema::build('type Query { cart: String }');
 			$schema->getQueryType()->getField('cart')->resolveFn=static function(){integration_event('callback.bootstrap_cart');return 'must-not-publish';};
 			InstrumentSchema::instrument_resolvers($schema->getQueryType(),'Query');
@@ -289,7 +295,7 @@ namespace {
 	if ( $native_result_case || in_array( $case, [ 'later-filtered-input', 'detached-input-rejection', 'detached-unavailable-dominates' ], true ) ) { add_filter('graphql_mutation_input','integration_trusted_input',10,4); }
 	if ($refresh_case) { add_filter('graphql_pre_mutate_and_get_payload','refresh_pre',10,6); add_filter('graphql_mutation_input','refresh_input',10,4); add_filter('graphql_mutation_payload','refresh_payload',10,5); add_action('graphql_mutation_response','refresh_response_drift',10,6); }
 	$status = 200;
-	try { do_action( 'do_graphql_request' ); }
+	try { do_action( 'do_graphql_request', $request_params->query, $request_params->operation, $request_params->variables, $request_params ); }
 	catch ( \WPGraphQL\WooCommerce\Utils\Cart_Session_Error $error ) {
 		if ( (! $marker_case && 'refresh-invalid-cart'!==$case) || ['code'=>'WL_CART_SESSION_INVALID'] !== $error->getExtensions() ) { throw $error; }
 		// Request's surrounding catch is a controlled boundary. Also exercise the
