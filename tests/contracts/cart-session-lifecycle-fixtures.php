@@ -212,7 +212,7 @@ namespace {
 	foreach ( [ 'WPGraphQL\\Router', 'WC_Customer', 'WC_Cart', 'WC_Cart_Session', 'WC_Payment_Gateways', QL_Session_Handler::class ] as $class ) { $sources[ $class ] = $fixture_hash; }
 	if ( 'source-wrong' === $case ) { $sources['WC_Customer'] = str_repeat( '0', 64 ); }
 	if ( 'source-missing' === $case ) { unset( $sources['WC_Cart'] ); }
-	$sources['WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count'] = '79f1df60a36703c5e9faa307eefa0ea9eeae2577005218ca69d0d27ce14fc856';
+	$sources['WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count'] = '09a883c51832ecf8578cbdacbfa8ec6696fdb823cbd73ec3b0ba2ae46204c57a';
 	define( 'WOOGRAPHQL_CART_SESSION_SOURCE_COHORT', $sources );
 	$lifecycle = new Cart_Session_Lifecycle( $handler, 'woocommerce-session', [ 'cart-owned' ] );
 	register_shutdown_function( static function () use ( $ledger, $lifecycle, $handler ) {

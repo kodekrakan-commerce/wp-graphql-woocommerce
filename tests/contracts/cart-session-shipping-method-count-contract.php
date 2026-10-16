@@ -11,9 +11,15 @@ namespace WPGraphQL\WooCommerce\Utils {
  }
  final class Cart_Session_Lifecycle {
   public $count;
+  public ?\Closure $count_frame_entry=null;
   public function assert_shipping_count_dependencies(?array $hooks=null){
    if($hooks===[]){$hooks=['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'];}
-   foreach($hooks??Cart_Session_Method_Count::HOOKS as $hook){foreach(($GLOBALS['wp_filter'][$hook]->callbacks??[]) as $priority=>$rows){foreach($rows as $row){if(!$this->count->owns_callback($hook,$row['function'],$priority,$row['accepted_args'])){throw new \RuntimeException('Foreign callback');}}}}
+   foreach($hooks??Cart_Session_Method_Count::HOOKS as $hook){foreach(($GLOBALS['wp_filter'][$hook]->callbacks??[]) as $priority=>$rows){foreach($rows as $row){
+    // Recording-fixture admission for exactly the controlled native-frame entry;
+    // all other callbacks and every active configuration observation stay closed.
+    $frame_entry=!$this->count->active()&&$this->count_frame_entry!==null&&$hook==='pre_transient_wc_shipping_method_count'&&$priority===PHP_INT_MIN&&$row['accepted_args']===1&&$row['function']===$this->count_frame_entry;
+    if(!$frame_entry&&!$this->count->owns_callback($hook,$row['function'],$priority,$row['accepted_args'])){throw new \RuntimeException('Foreign callback');}
+   }}}
   }
   public function assert_shipping_configuration_empty_dependency(string $hook){$this->assert_shipping_count_dependencies([$hook]);}
   public function assert_shipping_count_write_dependencies(){ $this->assert_shipping_count_dependencies(Cart_Session_Method_Count::write_hooks()); }
@@ -59,7 +65,7 @@ namespace {
   $GLOBALS['wp_filter']=[];$GLOBALS['wp_current_filter']=[];$GLOBALS['wp_actions']=[];$GLOBALS['count_cache']=$cache;$GLOBALS['count_writes']=0;$GLOBALS['count_native_options']=false;$GLOBALS['count_options']=[];$GLOBALS['count_option_cache']=[];
   $handler=new \WPGraphQL\WooCommerce\Utils\QL_Session_Handler();$life=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Lifecycle();$count=$life->count=new \WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count($life,$handler);
   $woo=new Count_Woo();$woo->session=$handler;$woo->shipping=new WC_Shipping();$GLOBALS['count_woo']=$woo;$GLOBALS['wpdb']=new Count_DB();$count->install();
-  add_action('all',static function($hook)use($count){$count->dispatch($hook);},PHP_INT_MIN,1);return [$count,$handler,$woo,$GLOBALS['wpdb']];
+  add_action('all',static function($hook)use($count){$count->dispatch($hook);},PHP_INT_MIN,1);return [$count,$handler,$woo,$GLOBALS['wpdb'],$life];
  }
  function count_expect($value){if(!$value){throw new RuntimeException('Expectation failed');}}
  function count_reject(callable $call){try{$call();}catch(RuntimeException $e){return;}throw new RuntimeException('Expected refusal');}
@@ -79,8 +85,32 @@ namespace {
  };
  foreach(\WPGraphQL\WooCommerce\Utils\Cart_Session_Method_Count::EMPTY_READ_HOOKS as $hook){$cases['nested configuration dependency '.$hook.' refuses before callback']=function()use($hook){[$count,$h,$woo,$db]=count_fixture([]);$GLOBALS['count_nested_hook']=$hook;$calls=0;add_filter($hook,static function($v)use(&$calls){++$calls;return $v;});count_reject(static fn()=>$count->run());count_expect($calls===0&&!$count->active()&&$db->reads===0);};}
  foreach(['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'] as $hook){$cases['constructor entry '.$hook.' checks before foreign callback']=function()use($hook){[$count,$h,$woo,$db]=count_fixture([]);$calls=0;add_action($hook,static function()use(&$calls){++$calls;},10,0);count_reject(static fn()=>$count->run());count_expect($calls===0&&$db->reads===0&&!$count->active());};}
+ foreach(['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'] as $hook){
+  $cases['inactive owned loader '.$hook.' refuses inside native count frame']=function()use($hook,$warm){
+   [$count,$h,$woo,$db,$life]=count_fixture($warm);$count->run();$h->owned=$h->admitted=true;$entered=$completed=$calls=0;
+   // Enter from the suite's actual named native count body, after preflight is
+   // sealed. No substitute count function or production backtrace wrapper.
+   $life->count_frame_entry=static function($value)use($hook,&$entered,&$completed){++$entered;do_action($hook);++$completed;return $value;};
+   add_filter('pre_transient_wc_shipping_method_count',$life->count_frame_entry,PHP_INT_MIN,1);
+   add_action($hook,static function()use(&$calls){++$calls;},10,0);
+   count_reject(static fn()=>wc_get_shipping_method_count(true));
+   count_expect($entered===1&&$completed===0&&$calls===0&&$db->reads===0&&$db->optionWrites===0&&$woo->shipping->loads===0&&$GLOBALS['count_writes']===0&&$GLOBALS['count_cache']===$warm&&!$count->active());
+  };
+  $cases['inactive owned loader '.$hook.' remains unhandled outside count frame']=function()use($hook,$warm){
+   [$count,$h,$woo,$db]=count_fixture($warm);$count->run();$h->owned=$h->admitted=true;$calls=0;
+   count_expect($count->dispatch($hook)===false);add_action($hook,static function()use(&$calls){++$calls;},10,0);do_action($hook);
+   count_expect($calls===1&&$db->reads===0&&$db->optionWrites===0&&$woo->shipping->loads===0&&$GLOBALS['count_writes']===0&&$GLOBALS['count_cache']===$warm&&!$count->active());
+  };
+ }
+ $cases['inactive owned unrelated hook remains unhandled inside and outside native count frame']=function()use($warm){
+  [$count,$h,$woo,$db,$life]=count_fixture($warm);$count->run();$h->owned=$h->admitted=true;$hook='wl_count_unrelated_control';$calls=0;$inside=null;
+  count_expect($count->dispatch($hook)===false);add_action($hook,static function()use(&$calls){++$calls;},10,0);do_action($hook);
+  $life->count_frame_entry=static function($value)use($count,$hook,&$inside){$inside=$count->dispatch($hook);do_action($hook);return $value;};
+  add_filter('pre_transient_wc_shipping_method_count',$life->count_frame_entry,PHP_INT_MIN,1);
+  count_expect(wc_get_shipping_method_count(true)===6&&$inside===false&&$calls===2&&$db->reads===0&&$db->optionWrites===0&&$woo->shipping->loads===0&&$GLOBALS['count_writes']===0&&$GLOBALS['count_cache']===$warm&&!$count->active());
+ };
  $cases['preflight cannot run with a cart or customer']=function()use($warm){foreach(['cart','customer'] as $key){[$count,$h,$woo,$db]=count_fixture($warm);$woo->$key=new stdClass();count_reject(static fn()=>$count->run());count_expect($db->reads===0&&!$count->active());}};
  $cases['preflight cannot run in owned storage']=function()use($warm){[$count,$h,$woo,$db]=count_fixture($warm);$h->owned=true;count_reject(static fn()=>$count->run());count_expect($db->reads===0);};
  $failed=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $e){$failed[]=$name;fwrite(STDERR,$name.': '.$e->getMessage()."\n");}}
- echo json_encode(['suite'=>'shipping-count-preflight-snapshot','cases'=>count($cases),'failed'=>$failed,'limits'=>'Native Woo count/version and WP cold set_transient/add_option bodies plus native WP hooks. Other transient/option helpers, SQL, loader, admission/source checking and owner are recording substitutes; connected source/lifecycle/HTTP acceptance is separate.'])."\n";exit($failed?1:0);
+ echo json_encode(['suite'=>'shipping-count-preflight-snapshot','cases'=>count($cases),'failed'=>$failed,'limits'=>'Native Woo count/version and WP cold set_transient/add_option bodies plus native WP hooks. Other transient/option helpers, SQL, loader, admission/source checking and owner are recording substitutes. The controlled count-frame entry callback alone has exact identity/hook/priority/arity fixture admission outside active configuration; connected source/lifecycle/HTTP acceptance is separate.'])."\n";exit($failed?1:0);
 }

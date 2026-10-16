@@ -930,7 +930,7 @@
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Method_Count": {
       "owner": "woo",
       "path": "includes/utils/class-cart-session-method-count.php",
-      "sha256": "79f1df60a36703c5e9faa307eefa0ea9eeae2577005218ca69d0d27ce14fc856"
+      "sha256": "09a883c51832ecf8578cbdacbfa8ec6696fdb823cbd73ec3b0ba2ae46204c57a"
     },
     "WPGraphQL\\WooCommerce\\Utils\\Cart_Session_Operation": {
       "owner": "woo",
