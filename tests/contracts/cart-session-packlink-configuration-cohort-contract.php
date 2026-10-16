@@ -9,7 +9,6 @@ namespace WPGraphQL\WooCommerce\Utils {
   public function is_cart_operation_callback($hook,$callback,$priority,$arguments):bool{return false;}
   public function has_cart_coupon_invocation():bool{return $this->coupon;}
   public function has_cart_quote_invocation():bool{return $this->quote;}
-  public function has_cart_quote_invocation():bool{return false;}
   public function has_owned_scope():bool{return false;}
  }
  final class Cart_Session_Error extends \RuntimeException {public const UNAVAILABLE='WL_CART_SESSION_UNAVAILABLE';}
