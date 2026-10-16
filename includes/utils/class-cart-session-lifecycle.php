@@ -186,6 +186,7 @@ final class Cart_Session_Lifecycle {
     private $dispatch_binding_baseline;
 	private $empty_hooks = [];
 	private $empty_hook_baseline;
+    private ?array $cohort_hook_memo=null;
 	private $creation_context;
 	private $creation_loaders;
 	private $cookie_capsule;
@@ -596,6 +597,27 @@ final class Cart_Session_Lifecycle {
     }
 	/** Watch protected sanitizer families and explicit declarations, including absence. */
 	private function cohort_hooks(): array {
+        // Only names are reusable. Every caller still observes live registries.
+        // Noncanonical inputs retain the original builder's warning/throw path.
+        if(!class_exists(Cart_Session_Method_Count::class,false)||!is_array($GLOBALS['wp_filter']??[])
+            ||!is_array($this->empty_hooks)||!is_array($this->manifest)){return $this->build_cohort_hooks();}
+        $empty=[];$declared=[];
+        foreach($this->empty_hooks as $hook){if(!is_string($hook)){return $this->build_cohort_hooks();}$empty[]=(string)$hook;}
+        foreach($this->manifest as $record){
+            $hook=is_array($record)?($record['hook']??null):null;
+            if(!is_string($hook)){return $this->build_cohort_hooks();}
+            if(str_starts_with($hook,'sanitize_post_meta_')){$declared[]=(string)$hook;}
+        }
+        // Fresh scalar value vectors do not retain mutable PHP reference cells.
+        $key=[array_keys($GLOBALS['wp_filter']??[]),$empty,$declared,$this->packlink_binding_attempted,(bool)$this->shipping_count?->active()];
+        if($this->cohort_hook_memo!==null&&$this->cohort_hook_memo[0]===$key){return $this->cohort_hook_memo[1];}
+        $hooks=$this->build_cohort_hooks();
+        $this->cohort_hook_memo=[$key,$hooks];
+        return $hooks;
+    }
+
+    /** Original pure builder; malformed observations are never memoized. */
+    private function build_cohort_hooks(): array {
 		$hooks = self::COHORT_HOOKS;$hooks[]='woocommerce_cart_needs_shipping_address';
         foreach(Cart_Session_Method_Count::HOOKS as $hook){$hooks[]=$hook;}
         if($this->shipping_count?->active()){foreach(array_merge(['woocommerce_shipping_init','woocommerce_shipping_methods','woocommerce_load_shipping_methods'],Cart_Session_Method_Count::READ_CALLBACK_HOOKS,Cart_Session_Method_Count::write_hooks()) as $hook){if(!in_array($hook,$hooks,true)){$hooks[]=$hook;}}}

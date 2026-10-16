@@ -185,6 +185,69 @@ namespace {
    configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
   };
  }
+ $cases['memo repeated names and caller mutation retain original builder result']=static function(){
+  [$life]=configuration_inventory_fixture();$expected=configuration_call($life,'build_cohort_hooks');
+  $returned=configuration_call($life,'cohort_hooks');configuration_expect($returned===$expected);$returned[0]='caller_only_change';
+  configuration_expect(configuration_call($life,'cohort_hooks')===$expected&&configuration_call($life,'cohort_hooks')===$expected);
+ };
+ $cases['memo current global key order follows removal and reinsertion']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');$a='woocommerce_order_get_memo_a';$b='woocommerce_order_get_memo_b';
+  $GLOBALS['wp_filter'][$a]=new WP_Hook();$GLOBALS['wp_filter'][$b]=new WP_Hook();configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$a,$b]));
+  unset($GLOBALS['wp_filter'][$a]);$GLOBALS['wp_filter'][$a]=new WP_Hook();configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$b,$a]));
+  unset($GLOBALS['wp_filter'][$a],$GLOBALS['wp_filter'][$b]);configuration_expect(configuration_call($life,'cohort_hooks')===$base);
+ };
+ $cases['memo unrelated current keys and integer key types retain exact builder result']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');
+  foreach([491,'memo_unrelated_key'] as $key){$GLOBALS['wp_filter'][$key]=new WP_Hook();configuration_expect(configuration_call($life,'cohort_hooks')===$base&&configuration_call($life,'cohort_hooks')===configuration_call($life,'build_cohort_hooks'));unset($GLOBALS['wp_filter'][$key]);}
+  configuration_expect(configuration_call($life,'cohort_hooks')===$base);
+ };
+ $cases['memo consumed manifest hooks observe add remove rename and order']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');$a='sanitize_post_meta_memo_a';$b='sanitize_post_meta_memo_b';
+  foreach([[$a],[$a,$b],[$b,$a],[$b],[]] as $names){configuration_field($life,'manifest',array_map(static fn($hook)=>['hook'=>$hook],$names));configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,$names));}
+ };
+ $cases['memo declared empty names observe add remove and order']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');
+  foreach([['memo_empty_a'],['memo_empty_a','memo_empty_b'],['memo_empty_b','memo_empty_a'],['memo_empty_b'],[]] as $names){configuration_field($life,'empty_hooks',$names);configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,$names));}
+ };
+ $cases['memo does not alias referenced empty-hook name']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');$name='memo_empty_before';$names=[&$name];configuration_field($life,'empty_hooks',$names);
+  configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$name]));$name='memo_empty_after';configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$name]));
+ };
+ $cases['memo does not alias referenced manifest hook field']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');$name='sanitize_post_meta_memo_before';$records=[['hook'=>&$name]];configuration_field($life,'manifest',$records);
+  configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$name]));$name='sanitize_post_meta_memo_after';configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$name]));
+ };
+ $cases['memo does not alias referenced manifest record']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');$record=['hook'=>'sanitize_post_meta_record_before'];$records=[&$record];configuration_field($life,'manifest',$records);
+  configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$record['hook']]));$record=['hook'=>'sanitize_post_meta_record_after'];configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($base,[$record['hook']]));
+ };
+ $cases['memo name hit still rejects same-registry callback arity mutation']=static function(){
+  [$life,$handler]=configuration_cohort_fixture([],'extra_plugin_headers');add_filter('extra_plugin_headers','configuration_known',10,1);configuration_call($life,'cohort',true);$names=configuration_call($life,'cohort_hooks');
+  add_filter('extra_plugin_headers','configuration_known',10,2);configuration_expect(configuration_call($life,'cohort_hooks')===$names);configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+ };
+ $cases['memo name hit still rejects changed manifest descriptor source']=static function(){
+  [$life,$handler]=configuration_cohort_fixture([],'extra_plugin_headers');add_filter('extra_plugin_headers','configuration_known',10,1);configuration_call($life,'cohort',true);$names=configuration_call($life,'cohort_hooks');
+  $records=(new ReflectionProperty($life,'manifest'))->getValue($life);$records[0]['sha256']=str_repeat('0',64);configuration_field($life,'manifest',$records);
+  configuration_expect(configuration_call($life,'cohort_hooks')===$names);configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+ };
+ function configuration_inventory_outcome($life,string $method):array {
+  set_error_handler(static function($severity,$message,$file,$line){throw new ErrorException($message,0,$severity,$file,$line);});
+  try{return ['value'=>configuration_call($life,$method)];}catch(Throwable $error){return ['error'=>get_class($error),'message'=>$error->getMessage()];}finally{restore_error_handler();}
+ }
+ $cases['memo noncanonical observations retain original builder results and throws']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');
+  foreach([['manifest',['ignored']],['manifest',[['hook'=>false]]],['empty_hooks',[[]]],['manifest',null]] as [$field,$value]){
+   configuration_field($life,$field,$value);configuration_expect(configuration_inventory_outcome($life,'cohort_hooks')===configuration_inventory_outcome($life,'build_cohort_hooks'));configuration_field($life,$field,[]);
+  }
+  $registries=$GLOBALS['wp_filter'];$GLOBALS['wp_filter']=new stdClass();configuration_expect(configuration_inventory_outcome($life,'cohort_hooks')===configuration_inventory_outcome($life,'build_cohort_hooks'));$GLOBALS['wp_filter']=$registries;
+  configuration_expect(configuration_call($life,'cohort_hooks')===$base);
+ };
+ $cases['memo noncanonical warning reentry does not publish an outer stale result']=static function(){
+  [$life]=configuration_inventory_fixture();$base=configuration_call($life,'cohort_hooks');configuration_field($life,'manifest',null);$nested=null;$warnings=0;
+  set_error_handler(static function()use($life,&$nested,&$warnings){++$warnings;configuration_field($life,'manifest',[]);$GLOBALS['wp_filter']['woocommerce_order_get_reentered_memo']=new WP_Hook();$nested=configuration_call($life,'cohort_hooks');return true;});
+  try{$outer=configuration_call($life,'cohort_hooks');}finally{restore_error_handler();}
+  $expected=array_merge($base,['woocommerce_order_get_reentered_memo']);configuration_expect($warnings===1&&$nested===$expected&&$outer===$expected&&configuration_call($life,'cohort_hooks')===$expected);
+ };
  $failed=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $error){$failed[]=$name;fwrite(STDERR,$name.': '.$error->getMessage()."\n");}}
  echo json_encode(['suite'=>'packlink-configuration-cohort','cases'=>count($cases),'failed'=>$failed,'limits'=>'Actual Lifecycle finite empty/cohort lists, reviewed descriptor/receiver checks, frozen registry checks, Method Count run/dispatch and WP before-callback dispatch. Handler/Scope mode, named count entry and local source hashes are controlled. No active Pack bootstrap, native count/cache implementation, constructor, native SQL/HTTP or pricing acceptance.'])."\n";exit($failed?1:0);
 }
