@@ -212,3 +212,30 @@ and SQL snapshots under `qualification/m8-v87-20261016/fresh-shutdown-*.json`.
 This verifies the named abort shutdown path with explicit fresh-profile opt-in,
 not Composer consumption, all other profiles, or the original request's primary
 failure. The original stack and failed journey remain preserved.
+
+### Optional Stripe dependency checks at actual dispatch (2026-10-16)
+
+General cart query/mutation source qualification no longer probes the optional
+`WC_Subscriptions_Product` class. The absent-class lookup previously invoked
+autoloaders and cleared the successful raw-digest map before and after every
+query/lineage qualification, even when no shipping-address callback ran. A
+retained isolated trace reports79,527digest calls taking5.088exclusive seconds
+within an8.425second instrumented request. It does not separately count these
+invalidations or establish a speedup from this correction.
+
+The existing `all` dispatch guard still probes at every actual
+`woocommerce_cart_needs_shipping_address` invocation during a cart quote or
+mutation, before the native Stripe callback. Both autoload invalidations,
+post-autoload cohort/source checks, receiver/registry checks, all other query
+source checks and empty dependencies remain unchanged. Quote/mutation tokens
+exist before native hydration/cart work and survive through its finally block.
+No absent-class result, autoloader identity or callback admission is cached.
+
+The fourteen-case Stripe component contract passes on host PHP8.4.11, including
+repeat actual dispatch, an unchanged loader mutating a later call, source rewrites
+and memo population during autoload, throwing loaders, receiver substitution and
+wrong source pins. Its qualification-only composition control extracts the exact
+production method and records prerequisite/source seams; it does not substitute
+for full cart/checkout graph admission. The61digest controls also pass with zero
+skips. No HTTP, database or provider runs were performed for these source checks;
+native PHP8.2 and changed-input latency acceptance remain parent-owned evidence.

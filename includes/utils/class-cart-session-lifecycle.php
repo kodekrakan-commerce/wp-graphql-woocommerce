@@ -940,7 +940,9 @@ final class Cart_Session_Lifecycle {
     private function skip_unhydrated_cart_writers(): bool {return $this->cart_hydration!==null&&$this->cart_hydration->skip_writers();}
     public function qualify_cart_query_sources(): void {
         $this->assert_objects();$this->assert_checkout_origin_boundary();
-        $digests=[];foreach(self::CART_QUERY_SOURCES as $source){$this->qualified_source($source,$digests);}$this->assert_cart_shipping_address_dependency();$this->assert_cart_query_empty_dependencies();
+        // Optional Stripe availability is checked at its actual all-hook dispatch,
+        // before the native callback; unrelated source checks must not probe subscriptions.
+        $digests=[];foreach(self::CART_QUERY_SOURCES as $source){$this->qualified_source($source,$digests);}$this->assert_cart_query_empty_dependencies();
     }
     public function qualify_cart_hydration_sources(): void {
         $digests=[];foreach(Cart_Session_Hydration::SOURCES as $source){
