@@ -242,13 +242,15 @@ final class Cart_Session_Lifecycle {
 
     /** Deployed PHP is immutable during this request; only raw bytes are memoized. */
     private array $source_digests=[];
-	/** Every caller still compares its own expected pin; this is not admission state. */
+	/** Exact/canonical successful local paths share the same invalidation storage.
+	 * Every caller still compares its own expected pin; this is not admission state. */
 	private function source_digest( string $file, ?array &$digests = null ): string|false {
+		if ( isset( $this->source_digests[ $file ] ) ) { return $this->source_digests[ $file ]; }
 		$local = str_starts_with( $file, '/' ) && ! str_contains( $file, "\0" );
         $key=$local?realpath($file):false;
-        if($key!==false&&isset($this->source_digests[$key])){return $this->source_digests[$key];}
+        if($key!==false&&isset($this->source_digests[$key])){return $this->source_digests[$file]=$this->source_digests[$key];}
 		$digest = hash_file( 'sha256', $file );
-        if($key!==false&&is_string($digest)&&is_file($file)){$this->source_digests[$key]=$digest;}
+        if($key!==false&&is_string($digest)&&is_file($file)){$this->source_digests[$file]=$this->source_digests[$key]=$digest;}
 		if ( null !== $digests && $local && is_string( $digest ) ) { $digests[ $file ] = $digest; }
 		return $digest;
 	}

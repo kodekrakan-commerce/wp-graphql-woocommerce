@@ -1,9 +1,13 @@
 <?php
 /** Actual lifecycle/WP_Hook source checks with disposable PHP files and a native
- * hash_file forwarding counter. PHP bytes are immutable per Lifecycle request.
+ * hash_file/realpath forwarding counters. PHP bytes are immutable per Lifecycle request.
  * Handler/operation objects are explicit seams;
  * no WordPress bootstrap, DB, order, HTTP or installed-cohort qualification. */
 namespace WPGraphQL\WooCommerce\Utils {
+	function realpath( $filename ): string|false {
+		$GLOBALS['digest_realpaths'][ $filename ] = ( $GLOBALS['digest_realpaths'][ $filename ] ?? 0 ) + 1;
+		return \realpath( $filename );
+	}
 	function hash_file( $algorithm, $filename, $binary = false ): string|false {
 		$GLOBALS['digest_reads'][ $filename ] = ( $GLOBALS['digest_reads'][ $filename ] ?? 0 ) + 1;
 		return \hash_file( $algorithm, $filename, $binary );
@@ -78,9 +82,10 @@ namespace {
 			$callback = 'method' === $record['kind'] ? [ $record['class'], $record['method'] ] : $record['function'];
 			add_filter( $record['hook'], $callback, $record['priority'], $record['accepted_args'] );
 		}
-		$GLOBALS['digest_reads'] = []; return $lifecycle;
+		$GLOBALS['digest_reads'] = []; $GLOBALS['digest_realpaths'] = []; return $lifecycle;
 	}
 	function digest_reads( string $path ): int { return $GLOBALS['digest_reads'][ $path ] ?? 0; }
+	function digest_realpaths( string $path ): int { return $GLOBALS['digest_realpaths'][ $path ] ?? 0; }
 	function digest_loader( string $class, callable $action ): void {
 		global $autoloaders;
 		$loader = static function ( $requested ) use ( $class, $action ) { if ( $requested === $class ) { $action(); } };
@@ -134,6 +139,7 @@ namespace {
 		$l = digest_fixture( [ digest_record( 'wl_digest_alpha' ), digest_record( 'wl_digest_beta', 20 ) ] );
 		digest_call( $l, 'cohort', true ); digest_expect( 1 === digest_reads( $file ) && 1 === digest_reads( $hook_file ) );
 		digest_call( $l, 'cohort', false ); digest_expect( 1 === digest_reads( $file ) && 1 === digest_reads( $hook_file ) );
+		digest_expect( 1 === digest_realpaths( $file ) && 1 === digest_realpaths( $hook_file ), 'Repeated source qualification canonicalized a successful exact path' );
 	};
 	$cases['every record still compares its own conflicting expected digest'] = function () use ( $file ) {
 		$a = digest_record( 'wl_digest_alpha' ); $b = digest_record( 'wl_digest_beta', 20 ); $b['sha256'] = hash( 'sha256', 'different bytes' );
@@ -210,15 +216,30 @@ namespace {
 		$m->invokeArgs( $l, [ $file, &$digests ] ); $m->invokeArgs( $l, [ $alias, &$digests ] );
 		digest_expect( 1 === digest_reads( $file ) && 1 === digest_reads( $alias ) && 2 === count( $digests ) ); unlink( $alias );
 	};
+	$cases['canonical aliases share bytes and each successful exact path resolves once'] = function () use ( $file, $dir ) {
+		$canonical = realpath( $file ); digest_expect( is_string( $canonical ) );
+		$alias = $dir . '/symlink.php'; digest_expect( symlink( $file, $alias ) ); $l = digest_fixture();
+		$expected = hash_file( 'sha256', $file );
+		try {
+			foreach ( [ $alias, $canonical, $alias, $canonical ] as $path ) { digest_expect( $expected === digest_call( $l, 'source_digest', $path ) ); }
+			digest_expect( 1 === digest_reads( $alias ) && 0 === digest_reads( $canonical ) );
+			digest_expect( 1 === digest_realpaths( $alias ) && 0 === digest_realpaths( $canonical ) );
+			// Resolve an unseen alias against an already memoized canonical source.
+			$l = digest_fixture();
+			foreach ( [ $canonical, $alias, $alias, $canonical ] as $path ) { digest_expect( $expected === digest_call( $l, 'source_digest', $path ) ); }
+			digest_expect( 1 === digest_reads( $canonical ) && 0 === digest_reads( $alias ) );
+			digest_expect( 1 === digest_realpaths( $canonical ) && 1 === digest_realpaths( $alias ) );
+		} finally { unlink( $alias ); }
+	};
 	$cases['file wrappers retain uncached reads'] = function () use ( $file ) {
 		$l = digest_fixture(); $digests = []; $m = new ReflectionMethod( $l, 'source_digest' ); $wrapper = 'file://' . $file;
 		$m->invokeArgs( $l, [ $wrapper, &$digests ] ); $m->invokeArgs( $l, [ $wrapper, &$digests ] );
-		digest_expect( 2 === digest_reads( $wrapper ) && [] === $digests );
+		digest_expect( 2 === digest_reads( $wrapper ) && [] === $digests && 0 === digest_realpaths( $wrapper ) );
 	};
 	$cases['failed native reads are never cached as success'] = function () use ( $dir ) {
 		$l = digest_fixture(); $digests = []; $m = new ReflectionMethod( $l, 'source_digest' ); $missing = $dir . '/missing.php';
 		for ( $i = 0; $i < 2; ++$i ) { digest_expect( false === $m->invokeArgs( $l, [ $missing, &$digests ] ) ); }
-		digest_expect( 2 === digest_reads( $missing ) && [] === $digests );
+		digest_expect( 2 === digest_reads( $missing ) && [] === $digests && 2 === digest_realpaths( $missing ) );
 	};
 	foreach ( [ false, true ] as $throws ) {
 		$cases['autoload clears before and after resolution including foreign ' . ( $throws ? 'throw' : 'return' )] = function () use ( $file, $throws ) {
@@ -235,6 +256,8 @@ namespace {
 			catch ( LogicException $error ) { digest_expect( $throws ); }
 			digest_expect( [] === $digests, 'Autoloader digests crossed into resumed scan' );
             digest_expect((new ReflectionProperty($l,'source_digests'))->getValue($l)===[], 'Request memo survived autoloader');
+			$m->invoke( $l, $file );
+			digest_expect( 3 === digest_reads( $file ) && 3 === digest_realpaths( $file ), 'Autoload did not invalidate exact path before and after resolution' );
 		};
 	}
     $cases['new autoloaded class still requires its correct expected source pin'] = function () {
@@ -248,8 +271,26 @@ namespace {
     foreach([false,true] as $freeze){$cases['literal include invalidates raw request memo '.(int)$freeze]=function()use($file,$freeze){
         $l=digest_fixture([digest_record('wl_digest_alpha')]);digest_call($l,'cohort',$freeze);digest_expect(digest_reads($file)===1);
         $path=digest_class_file($freeze?'WlDigestFrozenInclude':'WlDigestUnfrozenInclude');digest_call($l,'include_source',$path);
-        digest_expect(digest_call($l,'qualified_callback','graphql_mutation_input','wl_digest_alpha',10,1));digest_expect(digest_reads($file)===2);
+        digest_expect(digest_call($l,'qualified_callback','graphql_mutation_input','wl_digest_alpha',10,1));digest_expect(digest_reads($file)===2&&digest_realpaths($file)===2);
     };}
+	foreach ( [ false, true ] as $throws ) {
+		$cases['literal include clears before and after foreign ' . ( $throws ? 'throw' : 'return' )] = function () use ( $file, $throws ) {
+			$l = digest_fixture(); digest_call( $l, 'source_digest', $file );
+			$path = digest_class_file( $throws ? 'WlDigestIncludeThrow' : 'WlDigestIncludeReturn' );
+			file_put_contents( $path, '<?php ($GLOBALS["digest_include_probe"])();' );
+			$GLOBALS['digest_include_probe'] = static function () use ( $l, $file, $throws ) {
+				digest_expect( [] === ( new ReflectionProperty( $l, 'source_digests' ) )->getValue( $l ), 'Request memo crossed into literal include' );
+				digest_call( $l, 'source_digest', $file );
+				if ( $throws ) { throw new LogicException( 'Controlled include failure' ); }
+			};
+			try { digest_call( $l, 'include_source', $path ); digest_expect( ! $throws ); }
+			catch ( LogicException $error ) { digest_expect( $throws ); }
+			finally { unset( $GLOBALS['digest_include_probe'] ); }
+			digest_expect( [] === ( new ReflectionProperty( $l, 'source_digests' ) )->getValue( $l ), 'Request memo survived literal include' );
+			digest_call( $l, 'source_digest', $file );
+			digest_expect( 3 === digest_reads( $file ) && 3 === digest_realpaths( $file ), 'Include did not invalidate exact path before and after execution' );
+		};
+	}
     $cases['literal include rechecks complete frozen registry before returning'] = function () {
         $l=digest_fixture([digest_record('wl_digest_alpha')]);digest_call($l,'cohort',true);$path=digest_class_file('WlDigestIncludeRegistry');
         file_put_contents($path,file_get_contents($path)."\nadd_filter('graphql_mutation_input',static fn(\$value)=>\$value,20,1);\n");
@@ -303,6 +344,6 @@ namespace {
 	}
 	echo json_encode( [ 'suite' => 'request-local-source-digests', 'cases' => count( $cases ), 'passed' => count( $cases ) - count( $failures ) - count( $skipped ),
 		'failed' => $failures, 'skipped' => $skipped, 'php' => PHP_VERSION,
-		'limits' => 'Actual lifecycle/WP_Hook/native SHA256; disposable callback/autoloader files and controlled handler/operation. Source digests are raw successful local-file hashes per Lifecycle request, every expected pin remains compared, and actual autoload/include invalidates them. Deployed PHP is assumed immutable between ordinary callbacks; file edits/removal/replacement are checked in fresh requests. No WordPress bootstrap, DB/order/HTTP or native latency attribution.' ], JSON_THROW_ON_ERROR ), "\n";
+		'limits' => 'Actual lifecycle/WP_Hook/native SHA256 and realpath forwarding counters; disposable callback/autoloader files and controlled handler/operation. Source digests are raw successful exact/canonical local-file hashes per Lifecycle request, every expected pin remains compared, and actual autoload/include invalidates them. Deployed PHP is assumed immutable between ordinary callbacks; file edits/removal/replacement are checked in fresh requests. No WordPress bootstrap, DB/order/HTTP or native latency attribution.' ], JSON_THROW_ON_ERROR ), "\n";
 	exit( $failures ? 1 : 0 );
 }
