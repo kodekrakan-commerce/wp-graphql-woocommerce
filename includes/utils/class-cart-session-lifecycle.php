@@ -607,8 +607,10 @@ final class Cart_Session_Lifecycle {
 			$hook = is_array( $record ) ? ( $record['hook'] ?? null ) : null;
 			if ( is_string( $hook ) && str_starts_with( $hook, 'sanitize_post_meta_' ) && ! in_array( $hook, $hooks, true ) ) { $hooks[] = $hook; }
 		}
+		// This loop invokes no callbacks; mode is stable only for this inventory.
+		$packlink_empty_active = $this->packlink_binding_attempted || $this->shipping_count?->active();
 		foreach ( array_keys( $GLOBALS['wp_filter'] ?? [] ) as $hook ) {
-			if(is_string($hook)&&$this->packlink_empty_family($hook)&&!in_array($hook,$hooks,true)){$hooks[]=$hook;}
+			if(is_string($hook)&&$packlink_empty_active&&$this->packlink_empty_family($hook)&&!in_array($hook,$hooks,true)){$hooks[]=$hook;}
 			if ( is_string( $hook ) && ( str_starts_with( $hook, 'sanitize_post_meta__woonuxt_deferred_payment_for_' )
 				|| str_starts_with( $hook, 'sanitize_post_meta__wl_checkout_operation_uuid_for_' )
 				|| str_starts_with( $hook, 'sanitize_post_meta__wl_ordinary_checkout_fingerprint_for_' )

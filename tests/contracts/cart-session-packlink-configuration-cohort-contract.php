@@ -118,6 +118,73 @@ namespace {
   $GLOBALS['wp_filter']['extra_plugin_headers']=clone $GLOBALS['wp_filter']['extra_plugin_headers'];
   configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
  };
+ // Isolate global-key discovery from explicit Pack declarations. Use the actual
+ // final Count getter, including null/inactive and independently changing modes.
+ function configuration_inventory_fixture():array {
+  [$life,$handler]=configuration_cohort_fixture();
+  configuration_field($life,'packlink_binding_attempted',false);configuration_field($life,'empty_hooks',[]);configuration_field($life,'manifest',[]);
+  $count=new Count($life,$handler);configuration_field($life,'shipping_count',$count);
+  return [$life,$handler,$count];
+ }
+ foreach(['null','inactive','pack','count','both'] as $mode){
+  $cases['global inventory exact ordered discovery '.$mode]=static function()use($mode){
+   [$life,$handler,$count]=configuration_inventory_fixture();
+   if($mode==='null'){configuration_field($life,'shipping_count',null);}
+   configuration_field($life,'packlink_binding_attempted',in_array($mode,['pack','both'],true));
+   configuration_field($count,'running',in_array($mode,['count','both'],true));
+   $base=configuration_call($life,'cohort_hooks');$expected=$base;
+   // The expected additions are literal independent cases, not the production
+   // classification expression. Numeric/unrelated keys and both exceptions stay out.
+   $keys=[
+    'default_option_woocommerce_flat_rate_491_settings'=>'active',
+    'sanitize_post_meta__woonuxt_deferred_payment_for_inventory'=>'always',
+    'option_siteurl'=>'never',
+    'sanitize_post_meta__wl_checkout_operation_uuid_for_inventory'=>'always',
+    'pre_option_gmt_offset'=>'never',
+    'sanitize_post_meta__wl_ordinary_checkout_fingerprint_for_inventory'=>'always',
+    'sanitize_post_meta_unrelated_inventory'=>'never',
+    'sanitize_post_meta__wl_ordinary_checkout_proof_for_inventory'=>'always',
+    'woocommerce_order_get_inventory_dynamic'=>'always',
+    'unrelated_inventory_hook'=>'never',
+   ];
+   $GLOBALS['wp_filter'][491]=new WP_Hook();
+   foreach($keys as $hook=>$classification){
+    $GLOBALS['wp_filter'][$hook]=new WP_Hook();
+    if(($classification==='always'||($classification==='active'&&in_array($mode,['pack','count','both'],true)))&&!in_array($hook,$expected,true)){$expected[]=$hook;}
+   }
+   configuration_expect(configuration_call($life,'cohort_hooks')===$expected&&$GLOBALS['configuration_calls']===0&&!$handler->failed);
+  };
+ }
+ $cases['inactive inventory rediscovers added and removed dynamic global keys']=static function(){
+  [$life,$handler]=configuration_inventory_fixture();$baseline=configuration_call($life,'cohort_hooks');
+  foreach(['sanitize_post_meta__wl_checkout_operation_uuid_for_later','woocommerce_order_get_later_inventory'] as $hook){
+   $GLOBALS['wp_filter'][$hook]=new WP_Hook();configuration_expect(configuration_call($life,'cohort_hooks')===array_merge($baseline,[$hook]));
+   unset($GLOBALS['wp_filter'][$hook]);configuration_expect(configuration_call($life,'cohort_hooks')===$baseline);
+  }
+  configuration_expect(!$handler->failed&&$GLOBALS['configuration_calls']===0);
+ };
+ foreach(['pack','count'] as $mode){
+  $cases['global inventory recomputes '.$mode.' activation and deactivation']=static function()use($mode){
+   [$life,$handler,$count]=configuration_inventory_fixture();$hook='default_option_woocommerce_flat_rate_491_settings';$GLOBALS['wp_filter'][$hook]=new WP_Hook();
+   $baseline=configuration_call($life,'cohort_hooks');configuration_expect(!in_array($hook,$baseline,true));
+   if($mode==='pack'){configuration_field($life,'packlink_binding_attempted',true);}else{configuration_field($count,'running',true);}
+   configuration_expect(in_array($hook,configuration_call($life,'cohort_hooks'),true));
+   if($mode==='pack'){configuration_field($life,'packlink_binding_attempted',false);}else{configuration_field($count,'running',false);}
+   configuration_expect(configuration_call($life,'cohort_hooks')===$baseline&&!$handler->failed&&$GLOBALS['configuration_calls']===0);
+  };
+  $cases['frozen inventory '.$mode.' activation observes foreign option callback']=static function()use($mode){
+   [$life,$handler,$count]=configuration_inventory_fixture();add_filter('default_option_woocommerce_flat_rate_491_settings','configuration_foreign',10,1);
+   configuration_call($life,'cohort',true);
+   if($mode==='pack'){configuration_field($life,'packlink_binding_attempted',true);}else{configuration_field($count,'running',true);}
+   configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+  };
+ }
+ foreach(['sanitize_post_meta__wl_checkout_operation_uuid_for_later','woocommerce_order_get_later_inventory'] as $hook){
+  $cases['frozen inactive inventory still observes new '.$hook]=static function()use($hook){
+   [$life,$handler]=configuration_inventory_fixture();configuration_call($life,'cohort',true);add_filter($hook,'configuration_foreign',10,1);
+   configuration_denied(static fn()=>configuration_call($life,'cohort',false),$handler);
+  };
+ }
  $failed=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $error){$failed[]=$name;fwrite(STDERR,$name.': '.$error->getMessage()."\n");}}
  echo json_encode(['suite'=>'packlink-configuration-cohort','cases'=>count($cases),'failed'=>$failed,'limits'=>'Actual Lifecycle finite empty/cohort lists, reviewed descriptor/receiver checks, frozen registry checks, Method Count run/dispatch and WP before-callback dispatch. Handler/Scope mode, named count entry and local source hashes are controlled. No active Pack bootstrap, native count/cache implementation, constructor, native SQL/HTTP or pricing acceptance.'])."\n";exit($failed?1:0);
 }
