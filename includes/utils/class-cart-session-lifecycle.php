@@ -699,10 +699,68 @@ final class Cart_Session_Lifecycle {
         'add_post_meta','added_post_meta','update_post_meta','updated_post_meta','update_postmeta','updated_postmeta','delete_post_meta','deleted_post_meta','delete_postmeta','deleted_postmeta',
         'added_order_meta','updated_order_meta','deleted_order_meta',
     ];
+    /** Immutable string membership only; ordered lists remain the declaration source. */
+    private const CART_COUPON_EMPTY_HOOK_SET = [
+        'pre_post_title'=>true,'title_save_pre'=>true,'pre_kses'=>true,
+        'wp_kses_allowed_html'=>true,'pre_option_blog_charset'=>true,'option_blog_charset'=>true,
+        'default_option_blog_charset'=>true,
+    ];
+    private const CART_MUTATION_EMPTY_HOOK_SET = [
+        'graphql_woocommerce_session_token_errors'=>true,'graphql_woocommerce_new_cart_item_data'=>true,'graphql_woocommerce_before_set_item_quantities'=>true,
+        'graphql_woocommerce_before_remove_item'=>true,'graphql_woocommerce_after_remove_item'=>true,'graphql_woocommerce_before_set_item_quantity'=>true,
+        'graphql_woocommerce_after_set_item_quantity'=>true,'graphql_woocommerce_before_empty_cart'=>true,'graphql_woocommerce_after_empty_cart'=>true,
+        'woocommerce_shipping_package_details_array'=>true,
+    ];
+    private const CART_QUERY_EMPTY_HOOK_SET = [
+        'graphql_woocommerce_cart_get_total'=>true,'wc_price_args'=>true,'raw_woocommerce_price'=>true,
+        'formatted_woocommerce_price'=>true,'woocommerce_price_trim_zeros'=>true,'graphql_woocommerce_price'=>true,
+        'wc_get_price_thousand_separator'=>true,'wc_get_price_decimal_separator'=>true,'wc_get_price_decimals'=>true,
+        'woocommerce_price_format'=>true,'woocommerce_currency_symbols'=>true,'woocommerce_currency_symbol'=>true,
+        'pre_option'=>true,'pre_wp_load_alloptions'=>true,'pre_cache_alloptions'=>true,
+        'alloptions'=>true,'woocommerce_cart_needs_shipping'=>true,'pre_option_woocommerce_ship_to_destination'=>true,
+        'option_woocommerce_ship_to_destination'=>true,'default_option_woocommerce_ship_to_destination'=>true,'pre_option_woocommerce_currency'=>true,
+        'option_woocommerce_currency'=>true,'default_option_woocommerce_currency'=>true,'pre_option_woocommerce_price_thousand_sep'=>true,
+        'option_woocommerce_price_thousand_sep'=>true,'default_option_woocommerce_price_thousand_sep'=>true,'pre_option_woocommerce_price_decimal_sep'=>true,
+        'option_woocommerce_price_decimal_sep'=>true,'default_option_woocommerce_price_decimal_sep'=>true,'pre_option_woocommerce_price_num_decimals'=>true,
+        'option_woocommerce_price_num_decimals'=>true,'default_option_woocommerce_price_num_decimals'=>true,'pre_option_woocommerce_currency_pos'=>true,
+        'option_woocommerce_currency_pos'=>true,'default_option_woocommerce_currency_pos'=>true,
+    ];
+    private const LOCAL_DISPATCH_HOOK_SET = [
+        'woocommerce_get_cart_contents'=>true,'woocommerce_cart_get_fees'=>true,'woocommerce_cart_hash'=>true,
+        'woocommerce_currency'=>true,'woocommerce_price_num_decimals'=>true,'woocommerce_shipping_rate_id'=>true,
+        'woocommerce_shipping_rate_method_id'=>true,'woocommerce_shipping_rate_instance_id'=>true,'woocommerce_shipping_rate_label'=>true,
+        'woocommerce_shipping_rate_cost'=>true,'woocommerce_shipping_rate_taxes'=>true,'woocommerce_data_stores'=>true,
+        'woocommerce_product_class'=>true,'woocommerce_order_class'=>true,'woocommerce_get_order_item_classname'=>true,
+        'woocommerce_product_data_store'=>true,'woocommerce_product-variation_data_store'=>true,'woocommerce_product-variable_data_store'=>true,
+        'woocommerce_coupon_data_store'=>true,'woocommerce_order_data_store'=>true,'woocommerce_order-item_data_store'=>true,
+        'woocommerce_order-item-product_data_store'=>true,'woocommerce_order-item-fee_data_store'=>true,'woocommerce_order-item-shipping_data_store'=>true,
+        'woocommerce_order-item-tax_data_store'=>true,'woocommerce_order-item-coupon_data_store'=>true,'get_post_metadata'=>true,
+        'get_order_item_metadata'=>true,'woocommerce_data_store_wp_post_read_meta'=>true,'woocommerce_data_store_wp_order_item_read_meta'=>true,
+        'woocommerce_product_variation_get_attributes'=>true,'get_object_subtype_post'=>true,'add_post_metadata'=>true,
+        'update_post_metadata_by_mid'=>true,'delete_post_metadata_by_mid'=>true,'get_post_metadata_by_mid'=>true,
+        'add_post_meta'=>true,'added_post_meta'=>true,'update_post_meta'=>true,
+        'updated_post_meta'=>true,'update_postmeta'=>true,'updated_postmeta'=>true,
+        'delete_post_meta'=>true,'deleted_post_meta'=>true,'delete_postmeta'=>true,
+        'deleted_postmeta'=>true,'added_order_meta'=>true,'updated_order_meta'=>true,
+        'deleted_order_meta'=>true,
+    ];
+    private const FIELD_DISPATCH_HOOK_SET = [
+        'graphql_before_resolve_field'=>true,'graphql_pre_resolve_field'=>true,'graphql_resolve_field'=>true,
+        'graphql_after_resolve_field'=>true,
+    ];
+    private const ORDER_GETTER_DISPATCH_HOOK_SET = [
+        'woocommerce_order_get_status'=>true,'woocommerce_order_get_payment_method'=>true,'woocommerce_order_get_transaction_id'=>true,
+        'woocommerce_order_get_discount_total'=>true,'woocommerce_order_get_discount_tax'=>true,'woocommerce_order_get_shipping_total'=>true,
+        'woocommerce_order_get_shipping_tax'=>true,'woocommerce_order_get_cart_tax'=>true,'woocommerce_order_get_total_tax'=>true,
+        'woocommerce_order_get_total_discount'=>true,'woocommerce_order_get_subtotal'=>true,'woocommerce_order_get_tax_totals'=>true,
+        'woocommerce_order_get_total'=>true,'woocommerce_order_get_currency'=>true,'woocommerce_order_get_customer_id'=>true,
+        'woocommerce_order_get_order_key'=>true,'woocommerce_order_get__woonuxt_deferred_payment'=>true,'woocommerce_order_get__stripe_source_id'=>true,
+        'woocommerce_order_get__stripe_intent_id'=>true,
+    ];
     private function local_dispatch_hook(string $hook): bool {
-        return in_array($hook,self::LOCAL_DISPATCH_HOOKS,true)
-            || in_array($hook,self::FIELD_DISPATCH_HOOKS,true)
-            || (str_starts_with($hook,'woocommerce_order_get_')&&in_array($hook,self::COHORT_HOOKS,true));
+        return isset(self::LOCAL_DISPATCH_HOOK_SET[$hook])
+            || isset(self::FIELD_DISPATCH_HOOK_SET[$hook])
+            || (str_starts_with($hook,'woocommerce_order_get_')&&isset(self::ORDER_GETTER_DISPATCH_HOOK_SET[$hook]));
     }
     /** Pure structural observation: no source reflection, callbacks or autoload. */
     private function dispatch_structure(): array {
@@ -877,10 +935,10 @@ final class Cart_Session_Lifecycle {
         if($this->shipping_count?->active()&&(in_array($hook,self::PACKLINK_EMPTY_HOOKS,true)||$this->packlink_empty_family($hook))){$this->assert_shipping_configuration_empty_dependency($hook);return;}
         if($this->packlink_scope&&$this->packlink_scope->mode()!=='configuration'&&in_array($hook,array_merge(Cart_Session_Method_Count::READ_CALLBACK_HOOKS,self::PACKLINK_REGISTRATION_ONLY_HOOKS),true)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if($this->packlink_scope?->has_rate_filter_invocation()&&in_array($hook,self::ISLAND_RATE_EMPTY_HOOKS,true)){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
-        if(in_array($hook,self::CART_COUPON_EMPTY_HOOKS,true)&&$this->handler->has_cart_coupon_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
-        if(in_array($hook,self::CART_MUTATION_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
+        if(isset(self::CART_COUPON_EMPTY_HOOK_SET[$hook])&&$this->handler->has_cart_coupon_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
+        if(isset(self::CART_MUTATION_EMPTY_HOOK_SET[$hook])&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_packlink_empty($hook);return;}
         if($hook==='woocommerce_cart_needs_shipping_address'&&$this->handler->has_cart_quote_invocation()){$this->cohort(false);$this->assert_cart_shipping_address_dependency();return;}
-        if(in_array($hook,self::CART_QUERY_EMPTY_HOOKS,true)&&$this->handler->has_cart_quote_invocation()){
+        if(isset(self::CART_QUERY_EMPTY_HOOK_SET[$hook])&&$this->handler->has_cart_quote_invocation()){
             $all=$GLOBALS['wp_filter']['all']??null;$callback=[$this,'guard_sanitizer_dispatch'];$id=_wp_filter_build_unique_id('all',$callback,PHP_INT_MIN);
             // Empty query dependencies cannot dispatch foreign code when all is owner-only.
             if($this->frozen!==null&&$this->dispatch_baseline!==null&&$all instanceof \WP_Hook&&get_class($all)==='WP_Hook'

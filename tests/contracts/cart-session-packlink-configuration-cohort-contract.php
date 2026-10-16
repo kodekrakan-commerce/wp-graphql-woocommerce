@@ -3,11 +3,12 @@
  * Scope mode are controlled; no binding bootstrap, native count, constructors or SQL. */
 namespace WPGraphQL\WooCommerce\Utils {
  final class QL_Session_Handler {
-  public bool $failed=false;
+  public bool $failed=false;public bool $coupon=false;public bool $quote=false;
   public function fail_checkout_order():never{$this->failed=true;throw new Cart_Session_Error(Cart_Session_Error::UNAVAILABLE);}
   public function protects_checkout_order():bool{return true;}
   public function is_cart_operation_callback($hook,$callback,$priority,$arguments):bool{return false;}
-  public function has_cart_coupon_invocation():bool{return false;}
+  public function has_cart_coupon_invocation():bool{return $this->coupon;}
+  public function has_cart_quote_invocation():bool{return $this->quote;}
   public function has_cart_quote_invocation():bool{return false;}
   public function has_owned_scope():bool{return false;}
  }
@@ -248,6 +249,34 @@ namespace {
   try{$outer=configuration_call($life,'cohort_hooks');}finally{restore_error_handler();}
   $expected=array_merge($base,['woocommerce_order_get_reentered_memo']);configuration_expect($warnings===1&&$nested===$expected&&$outer===$expected&&configuration_call($life,'cohort_hooks')===$expected);
  };
+ $cases['immutable membership sets exactly match original ordered string declarations']=static function(){
+  $class=new ReflectionClass(Lifecycle::class);
+  foreach(['CART_COUPON_EMPTY_HOOKS'=>'CART_COUPON_EMPTY_HOOK_SET','CART_MUTATION_EMPTY_HOOKS'=>'CART_MUTATION_EMPTY_HOOK_SET','CART_QUERY_EMPTY_HOOKS'=>'CART_QUERY_EMPTY_HOOK_SET','LOCAL_DISPATCH_HOOKS'=>'LOCAL_DISPATCH_HOOK_SET','FIELD_DISPATCH_HOOKS'=>'FIELD_DISPATCH_HOOK_SET'] as $list=>$set){
+   $names=$class->getConstant($list);$map=$class->getConstant($set);configuration_expect(array_keys($map)===$names&&array_values($map)===array_fill(0,count($names),true));
+  }
+  $getters=array_values(array_unique(array_filter($class->getConstant('COHORT_HOOKS'),static fn($hook)=>str_starts_with($hook,'woocommerce_order_get_'))));
+  configuration_expect(array_keys($class->getConstant('ORDER_GETTER_DISPATCH_HOOK_SET'))===$getters);
+ };
+ $cases['immutable local dispatch classification preserves strict string membership']=static function(){
+  [$life]=configuration_inventory_fixture();$class=new ReflectionClass(Lifecycle::class);$local=$class->getConstant('LOCAL_DISPATCH_HOOKS');$fields=$class->getConstant('FIELD_DISPATCH_HOOKS');$cohort=$class->getConstant('COHORT_HOOKS');
+  foreach(array_merge($local,$fields,$cohort,['','0','1','woocommerce_cart_get_fee','woocommerce_order_get_unseen','graphql_before_resolve_field_suffix',"graphql_before_resolve_field\0",' graphql_before_resolve_field']) as $hook){
+   $expected=in_array($hook,$local,true)||in_array($hook,$fields,true)||(str_starts_with($hook,'woocommerce_order_get_')&&in_array($hook,$cohort,true));
+   configuration_expect(configuration_call($life,'local_dispatch_hook',$hook)===$expected);
+  }
+ };
+ $cases['all-hook nonstring input still exits before immutable membership lookup']=static function(){
+  [$life,$handler]=configuration_inventory_fixture();$registries=$GLOBALS['wp_filter'];
+  foreach([null,false,true,0,1,1.5,[],new stdClass()] as $hook){configuration_expect(configuration_call($life,'guard_sanitizer_dispatch',$hook)===null);}
+  configuration_expect(!$handler->failed&&$GLOBALS['configuration_calls']===0&&$GLOBALS['wp_filter']===$registries);
+ };
+ foreach(['coupon'=>'pre_post_title','mutation'=>'graphql_woocommerce_new_cart_item_data','query'=>'wc_price_args'] as $family=>$hook){
+  $cases['immutable '.$family.' membership retains live empty and foreign-callback guards']=static function()use($family,$hook){
+   [$life,$handler]=configuration_inventory_fixture();configuration_call($life,'cohort',true);
+   if($family==='coupon'){$handler->coupon=true;}else{$handler->quote=true;}
+   configuration_expect(apply_filters($hook,'unchanged')==='unchanged'&&!$handler->failed&&$GLOBALS['configuration_calls']===0);
+   add_filter($hook,'configuration_foreign',10,1);configuration_denied(static fn()=>apply_filters($hook,'unchanged'),$handler);
+  };
+ }
  $failed=[];foreach($cases as $name=>$case){try{$case();}catch(Throwable $error){$failed[]=$name;fwrite(STDERR,$name.': '.$error->getMessage()."\n");}}
  echo json_encode(['suite'=>'packlink-configuration-cohort','cases'=>count($cases),'failed'=>$failed,'limits'=>'Actual Lifecycle finite empty/cohort lists, reviewed descriptor/receiver checks, frozen registry checks, Method Count run/dispatch and WP before-callback dispatch. Handler/Scope mode, named count entry and local source hashes are controlled. No active Pack bootstrap, native count/cache implementation, constructor, native SQL/HTTP or pricing acceptance.'])."\n";exit($failed?1:0);
 }
